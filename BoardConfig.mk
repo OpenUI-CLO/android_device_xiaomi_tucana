@@ -1,0 +1,88 @@
+# OpenUI, tucana (sm6150 / SDMMAGPIE). Valores: V4 de docs/vendor-android16.md, particiones de la GPT
+# de la MIUI R (docs/datos/miui-r/particiones.tsv). La GPT no se toca nunca.
+DEVICE_PATH := device/xiaomi/tucana
+
+# Arquitectura
+TARGET_ARCH := arm64
+TARGET_ARCH_VARIANT := armv8-2a-dotprod
+TARGET_CPU_ABI := arm64-v8a
+TARGET_CPU_VARIANT := cortex-a55
+TARGET_2ND_ARCH := arm
+TARGET_2ND_ARCH_VARIANT := armv8-2a
+TARGET_2ND_CPU_ABI := armeabi-v7a
+TARGET_2ND_CPU_ABI2 := armeabi
+TARGET_2ND_CPU_VARIANT := cortex-a55
+
+# Plataforma
+TARGET_BOARD_PLATFORM := sm6150
+TARGET_BOOTLOADER_BOARD_NAME := sm6150
+TARGET_NO_BOOTLOADER := true
+AB_OTA_UPDATER := false
+
+# Kernel, compilado dentro de m (DV16; device/xiaomi/tucana-kernel)
+TARGET_KERNEL_SOURCE := kernel/xiaomi/tucana
+TARGET_KERNEL_CONFIG := vendor/sdmsteppe-perf_defconfig vendor/tucana.config
+TARGET_KERNEL_DTB := qcom/sdmmagpie.dtb
+# Audio y Wi-Fi como modulos firmados llegan en los pasos 27 y 28 (D7 y D8).
+TARGET_KERNEL_MODULES :=
+include device/xiaomi/tucana-kernel/kernel-board.mk
+
+# boot.img v2 con el dtb dentro; sin offsets propios (V2). Ramdisk en gzip: el kernel no tiene RD_LZ4.
+BOARD_KERNEL_BASE := 0x00000000
+BOARD_KERNEL_PAGESIZE := 4096
+BOARD_KERNEL_IMAGE_NAME := Image.gz
+BOARD_KERNEL_SEPARATED_DTBO := true
+BOARD_INCLUDE_DTB_IN_BOOTIMG := true
+BOARD_BOOTIMG_HEADER_VERSION := 2
+BOARD_MKBOOTIMG_ARGS := --header_version $(BOARD_BOOTIMG_HEADER_VERSION)
+
+# Cmdline de stock sin buildvariant, mas boot_devices: con K2, /dev/block/by-name solo existe para el
+# dispositivo de arranque, y el ABL de tucana no lo manda.
+BOARD_KERNEL_CMDLINE := androidboot.hardware=qcom androidboot.memcg=1 lpm_levels.sleep_disabled=1
+BOARD_KERNEL_CMDLINE += video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237
+BOARD_KERNEL_CMDLINE += service_locator.enable=1 swiotlb=1 androidboot.usbcontroller=a600000.dwc3
+BOARD_KERNEL_CMDLINE += loop.max_part=7 androidboot.boot_devices=soc/1d84000.ufshc
+ifneq ($(TARGET_BUILD_VARIANT),user)
+BOARD_KERNEL_CMDLINE += androidboot.selinux=permissive
+endif
+
+# Particiones estaticas (DV15 hasta la medida de B1). product y system_ext, dentro de system.
+BOARD_FLASH_BLOCK_SIZE := 262144
+BOARD_BOOTIMAGE_PARTITION_SIZE := 134217728
+BOARD_RECOVERYIMAGE_PARTITION_SIZE := 134217728
+BOARD_DTBOIMG_PARTITION_SIZE := 33554432
+BOARD_CACHEIMAGE_PARTITION_SIZE := 402653184
+BOARD_SYSTEMIMAGE_PARTITION_SIZE := 4831838208
+BOARD_VENDORIMAGE_PARTITION_SIZE := 2147483648
+BOARD_CACHEIMAGE_FILE_SYSTEM_TYPE := ext4
+BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := ext4
+BOARD_VENDORIMAGE_FILE_SYSTEM_TYPE := ext4
+BOARD_USERDATAIMAGE_FILE_SYSTEM_TYPE := f2fs
+TARGET_COPY_OUT_VENDOR := vendor
+TARGET_USERIMAGES_USE_EXT4 := true
+TARGET_USERIMAGES_USE_F2FS := true
+BOARD_USES_METADATA_PARTITION := true
+
+# AVB: un solo vbmeta; en desarrollo, flags 2 y claves de prueba (DV18). En no A/B la recovery no se
+# encadena en vbmeta y necesita sus propias BOARD_AVB_RECOVERY_*.
+BOARD_AVB_ENABLE := true
+BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --flags 2
+BOARD_AVB_RECOVERY_KEY_PATH := external/avb/test/data/testkey_rsa4096.pem
+BOARD_AVB_RECOVERY_ALGORITHM := SHA256_RSA4096
+BOARD_AVB_RECOVERY_ROLLBACK_INDEX := 1
+BOARD_AVB_RECOVERY_ROLLBACK_INDEX_LOCATION := 1
+
+# Recovery de AOSP con fstab propio (el de LineageOS lleva avb=vbmeta_system, que tucana no tiene).
+TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/rootdir/etc/recovery.fstab
+TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
+
+# Vendor de la MIUI R: sin ella ro.vendor.build.security_patch queda vacia.
+VENDOR_SECURITY_PATCH := 2022-08-01
+# qcrild de la MIUI; sin ella el QSSI compila el rild de AOSP.
+ENABLE_VENDOR_RIL_SERVICE := true
+
+# VINTF (DV14): target-level 5; matriz de framework de QTI mas la nuestra, cuando haya HAL.
+DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/configs/vintf/manifest.xml
+
+BUILD_BROKEN_USES_BUILD_COPY_HEADERS := true
+BUILD_BROKEN_DUP_RULES := true

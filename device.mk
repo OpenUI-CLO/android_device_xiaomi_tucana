@@ -1,0 +1,14 @@
+# Lanzado con Android 9 (API 28): hwservicemanager y retrofit admitidos (DV14).
+$(call inherit-product, $(SRC_TARGET_DIR)/product/product_launched_with_p.mk)
+
+# Un solo fstab (V10). El ABL de tucana manda androidboot.fstab_suffix=default (T1 n.o 1).
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/rootdir/etc/fstab.default:$(TARGET_COPY_OUT_RAMDISK)/fstab.default \
+    $(LOCAL_PATH)/rootdir/etc/fstab.default:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.default
+
+# Sin USERFAULTFD hasta el paso 24: el GC de ART no puede usar uffd (V10).
+PRODUCT_ENABLE_UFFD_GC := false
+
+# Sin ella, con API 28 vold usa el formato 1 de dm-default-key y /data no monta (DV17).
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.crypto.dm_default_key.options_format.version=2
