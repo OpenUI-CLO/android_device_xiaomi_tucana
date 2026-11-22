@@ -86,6 +86,10 @@ ENABLE_VENDOR_RIL_SERVICE := true
 
 # VINTF (DV14): target-level 5; matriz de framework de QTI mas la nuestra, cuando haya HAL.
 DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/configs/vintf/manifest.xml
+# Matriz de framework de QTI (HAL vendor.qti que puede ofrecer el vendor) y matriz de device de QTI
+# (lo que el vendor pide al system), como sm6150.mk. La de vendor-common repite los mismos HAL.
+DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += vendor/qcom/opensource/core-utils/vendor_framework_compatibility_matrix.xml
+DEVICE_MATRIX_FILE := device/qcom/common/compatibility_matrix.xml
 
 # SELinux (V11). system_ext y product: la de QTI del QSSI. vendor: los directorios de sepolicy_vndr
 # (fork de LA.UM) desde aqui, sin su SEPolicy.mk, que repite la politica de plataforma del QSSI.
