@@ -1,0 +1,4 @@
+# A16 (API 34 y posteriores) ya no declara vendor_service. sepolicy_vndr (LA.UM, A11) lo sigue usando en
+# qva/vendor/common/service.te para vendor_hal_qvrd_service y vendor_hal_sxrd_service (QVR y SXR, que tucana
+# no tiene). Se declara aqui para no tocar el fork; no da permisos a nadie.
+attribute vendor_service;

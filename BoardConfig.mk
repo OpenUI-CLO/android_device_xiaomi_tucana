@@ -98,7 +98,8 @@ BOARD_VENDOR_SEPOLICY_DIRS += \
     device/qcom/sepolicy_vndr/generic/vendor/msmsteppe \
     device/qcom/sepolicy_vndr/qva/vendor/ssg \
     device/qcom/sepolicy_vndr/qva/vendor/common \
-    device/qcom/sepolicy_vndr/qva/vendor/msmsteppe
+    device/qcom/sepolicy_vndr/qva/vendor/msmsteppe \
+    $(DEVICE_PATH)/sepolicy/vendor
 
 BUILD_BROKEN_USES_BUILD_COPY_HEADERS := true
 BUILD_BROKEN_DUP_RULES := true
