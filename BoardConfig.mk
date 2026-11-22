@@ -87,5 +87,18 @@ ENABLE_VENDOR_RIL_SERVICE := true
 # VINTF (DV14): target-level 5; matriz de framework de QTI mas la nuestra, cuando haya HAL.
 DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/configs/vintf/manifest.xml
 
+# SELinux (V11). system_ext y product: la de QTI del QSSI. vendor: los directorios de sepolicy_vndr
+# (fork de LA.UM) desde aqui, sin su SEPolicy.mk, que repite la politica de plataforma del QSSI.
+# Sin los directorios de test de userdebug.
+TARGET_SEPOLICY_DIR := msmsteppe
+include device/qcom/sepolicy/SEPolicy.mk
+BOARD_VENDOR_SEPOLICY_DIRS += \
+    device/qcom/sepolicy_vndr/generic/vendor/common \
+    device/qcom/sepolicy_vndr/generic/vendor/common/attribute \
+    device/qcom/sepolicy_vndr/generic/vendor/msmsteppe \
+    device/qcom/sepolicy_vndr/qva/vendor/ssg \
+    device/qcom/sepolicy_vndr/qva/vendor/common \
+    device/qcom/sepolicy_vndr/qva/vendor/msmsteppe
+
 BUILD_BROKEN_USES_BUILD_COPY_HEADERS := true
 BUILD_BROKEN_DUP_RULES := true
