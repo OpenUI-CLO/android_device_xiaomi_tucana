@@ -91,6 +91,10 @@ DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/configs/vintf/manifest.xml
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += vendor/qcom/opensource/core-utils/vendor_framework_compatibility_matrix.xml
 DEVICE_MATRIX_FILE := device/qcom/common/compatibility_matrix.xml
 
+# Pantalla (DV19, V8): el display de LA.UM no se compila; vendra de L4. Su gralloc pide libqdMetaData,
+# que no define ningun modulo del arbol (V7). Hasta entonces, B1 sin HWC ni gralloc.
+TARGET_DISABLE_DISPLAY := true
+
 # SELinux (V11). system_ext y product: la de QTI del QSSI. vendor: los directorios de sepolicy_vndr
 # (fork de LA.UM) desde aqui, sin su SEPolicy.mk, que repite la politica de plataforma del QSSI.
 # Sin los directorios de test de userdebug.
