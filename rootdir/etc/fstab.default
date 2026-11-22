@@ -7,8 +7,8 @@
 /dev/block/by-name/cache                /cache               ext4   nosuid,noatime,nodev,barrier=1                             wait
 /dev/block/by-name/modem                /vendor/firmware_mnt vfat   ro,shortname=lower,uid=1000,gid=1000,dmask=227,fmask=337,context=u:object_r:firmware_file:s0 wait
 /dev/block/by-name/dsp                  /vendor/dsp          ext4   ro,nosuid,nodev,barrier=1                                  wait
-# Sin no_sehash_xattr: nuestro kernel no lo admite y persist no montaria.
-/dev/block/by-name/persist              /mnt/vendor/persist  ext4   noatime,nosuid,nodev,barrier=1                             wait,check
+# Solo lectura y sin check hasta H2: fsck podria escribir en persist (calibraciones). Sin no_sehash_xattr: nuestro kernel no lo admite.
+/dev/block/by-name/persist              /mnt/vendor/persist  ext4   ro,noatime,nosuid,nodev,barrier=1                          wait
 /dev/block/by-name/bluetooth            /vendor/bt_firmware  vfat   ro,shortname=lower,uid=1002,gid=3002,dmask=227,fmask=337,context=u:object_r:bt_firmware_file:s0 wait
 /dev/block/by-name/misc                 /misc                emmc   defaults                                                   defaults
 /devices/platform/soc/a600000.ssusb/a600000.dwc3/xhci-hcd.0.auto* /storage/usbotg vfat nosuid,nodev                           wait,voldmanaged=usbotg:auto
