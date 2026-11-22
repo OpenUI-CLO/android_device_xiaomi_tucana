@@ -2,3 +2,21 @@
 # qva/vendor/common/service.te para vendor_hal_qvrd_service y vendor_hal_sxrd_service (QVR y SXR, que tucana
 # no tiene). Se declara aqui para no tocar el fork; no da permisos a nadie.
 attribute vendor_service;
+
+# SXR (qva/vendor/common/sxrhalservice.te): el fork usa estos nombres sin el prefijo hal_ que pondria
+# hal_attribute(), y la politica de A16 no los declara. tucana no tiene SXR.
+attribute vendor_sxrhalservice;
+expandattribute vendor_sxrhalservice true;
+attribute vendor_sxrhalservice_client;
+expandattribute vendor_sxrhalservice_client true;
+attribute vendor_sxrhalservice_server;
+expandattribute vendor_sxrhalservice_server false;
+
+# Tipos de generic/vendor/test y qva/vendor/test (no se cargan: traen nombres que el vendor no puede
+# usar). Los nombran reglas userdebug_or_eng de common; sin etiquetas no se aplican a nada.
+type vendor_qti_debugfs, fs_type, debugfs_type;
+type vendor_qti_display_debugfs, fs_type, debugfs_type;
+type vtloopback_app;
+vendor_restricted_prop(vendor_sensors_dbg_prop)
+vendor_restricted_prop(vendor_qspm_dbg_prop)
+vendor_internal_prop(vendor_wfd_vendor_debug_prop)
