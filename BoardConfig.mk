@@ -95,6 +95,11 @@ DEVICE_MATRIX_FILE := device/qcom/common/compatibility_matrix.xml
 # que no define ningun modulo del arbol (V7). Hasta entonces, B1 sin HWC ni gralloc.
 TARGET_DISABLE_DISPLAY := true
 
+# Cifrado (V12): tucana usa FBE con wrappedkey (fstab.default). Sin FDE por hardware, vold no pide
+# libcryptfs_hw, cuya interfaz vendor.qti.hardware.cryptfshw@1.0 no esta en el arbol.
+TARGET_HW_DISK_ENCRYPTION := false
+TARGET_HW_DISK_ENCRYPTION_PERF := false
+
 # SELinux (V11). system_ext y product: la de QTI del QSSI. vendor: los directorios de sepolicy_vndr
 # (fork de LA.UM) desde aqui, sin su SEPolicy.mk, que repite la politica de plataforma del QSSI.
 # Sin los directorios de test de userdebug.
