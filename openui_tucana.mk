@@ -4,6 +4,10 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 # base.mk (QSSI) hereda build/target/product/verity.mk, que ya no existe en A16, si BOARD_AVB_ENABLE
 # no es true. El producto se evalua antes que BoardConfig.mk: se fija aqui con el mismo valor.
 BOARD_AVB_ENABLE := true
+# Nombre de plataforma de QTI para sm6150. Solo lo define device/qcom/sm6150/sm6150.mk, que no se hereda.
+# base.mk lo mete en QCOM_BOARD_PLATFORMS; sin el, is-vendor-board-platform,QCOM sale falso: los forks de
+# LA.UM se saltan sus HAL y vendor_bootjars.mk reincluye dex_preopt.mk, que A16 rechaza.
+MSMSTEPPE := sm6150
 $(call inherit-product, device/qcom/qssi/common64.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/non_ab_device.mk)
 # Casefold y projid en /data: pide CONFIG_UNICODE=y en el kernel (paso 26).
