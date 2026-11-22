@@ -100,6 +100,10 @@ TARGET_DISABLE_DISPLAY := true
 TARGET_HW_DISK_ENCRYPTION := false
 TARGET_HW_DISK_ENCRYPTION_PERF := false
 
+# Video OMX (V6, V7): fuera hasta tener libqdMetaData de vendor y los blobs de video (libMpeg4SwEncoder).
+# Interruptor propio del fork hardware/qcom/media. Quitar esta linea cuando esten.
+TARGET_DISABLE_OMX_VIDEO := true
+
 # SELinux (V11). system_ext y product: la de QTI del QSSI. vendor: los directorios de sepolicy_vndr
 # (fork de LA.UM) desde aqui, sin su SEPolicy.mk, que repite la politica de plataforma del QSSI.
 # Sin los directorios de test de userdebug.
