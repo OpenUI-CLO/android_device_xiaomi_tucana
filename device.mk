@@ -42,3 +42,11 @@ PRODUCT_PACKAGES += \
     libqdMetaData \
     libgralloc.qti \
     libdisplayconfig.qti
+
+# GPU (DV29): Adreno de la MIUI R. El cargador EGL de A16 solo busca libEGL_<ro.hardware.egl>.so en
+# /vendor/lib*/egl; sin la propiedad no carga ningun driver aunque los blobs esten. Valores de stock.
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.hardware.egl=adreno \
+    ro.hardware.vulkan=adreno \
+    ro.opengles.version=196610 \
+    debug.renderengine.backend=skiaglthreaded
