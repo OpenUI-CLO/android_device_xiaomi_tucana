@@ -1,0 +1,16 @@
+# OpenUI, tucana (V10): lo propio del dispositivo que init.qcom.rc importa como init.target.rc. De
+# momento, lo minimo para montar: sin el ningun rc instalado ejecuta mount_all, y /data, /cache y
+# persist no se montarian nunca (sin /data no se descomprimen los APEX: ni ART ni adbd).
+# Los servicios de QTI (rmt_storage, pd-mapper, thermal-engine...) entraran con sus blobs.
+
+on init
+    # Los scripts de QTI y ro.frp.pst usan /dev/block/bootdevice.
+    wait /dev/block/platform/soc/${ro.boot.bootdevice}
+    symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
+
+on fs
+    # Sin fichero: el fstab por defecto, fstab.default (androidboot.fstab_suffix=default).
+    mount_all --early
+
+on late-fs
+    mount_all --late

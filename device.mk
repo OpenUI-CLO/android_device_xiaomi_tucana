@@ -6,6 +6,10 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/fstab.default:$(TARGET_COPY_OUT_RAMDISK)/fstab.default \
     $(LOCAL_PATH)/rootdir/etc/fstab.default:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.default
 
+# init del dispositivo (V10): init.qcom.rc, de device/qcom/common, importa /vendor/etc/init/hw/init.target.rc.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/rootdir/etc/init.target.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.target.rc
+
 # Recovery depurable con adb aunque la interfaz no arranque (init lee /system/etc/init del ramdisk).
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/init.recovery.adb.rc:$(TARGET_COPY_OUT_RECOVERY)/root/system/etc/init/init.recovery.adb.rc
