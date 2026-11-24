@@ -50,3 +50,7 @@ PRODUCT_VENDOR_PROPERTIES += \
     ro.hardware.vulkan=adreno \
     ro.opengles.version=196610 \
     debug.renderengine.backend=skiaglthreaded
+
+# Blobs de la MIUI R (V6): la lista, en proprietary-files.txt; los ficheros, en el repo privado
+# vendor/xiaomi/tucana, que genera extract-files.py.
+$(call inherit-product, vendor/xiaomi/tucana/tucana-vendor.mk)
