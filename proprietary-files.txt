@@ -1,0 +1,42 @@
+# OpenUI, tucana: ficheros que se toman de la MIUI R V13.0.2.0.RFDMIXM, porque no tienen fuente ni
+# sustituto propio todavia (el porque de cada uno, en docs/sustitutos.md y docs/vendor-android16.md).
+# Rutas relativas a la ROM extraida. Los copia extract-files.py al repo privado vendor/xiaomi/tucana.
+# Cada biblioteca declara sus NEEDED y Soong comprueba que A16 los resuelve; no hay copias de la VNDK.
+
+# Pantalla (DV19, DV33): backend DRM del HWC de CLO, que no tiene fuente abierta. Solo lo abre el
+# composer, que es de 64 bits.
+vendor/lib64/libsdedrm.so
+
+# GPU (DV29): Adreno V@0502.0, GL y Vulkan, en 64 y 32 bits. Lo minimo para SurfaceFlinger y las apps:
+# fuera libllvm-qcom, libCB, C2D, OpenCL y RenderScript.
+vendor/lib64/egl/libEGL_adreno.so;SYMLINK=vendor/lib64/libEGL_adreno.so
+vendor/lib64/egl/libGLESv2_adreno.so;SYMLINK=vendor/lib64/libGLESv2_adreno.so
+vendor/lib64/egl/libGLESv1_CM_adreno.so
+vendor/lib64/egl/eglSubDriverAndroid.so
+vendor/lib64/egl/libq3dtools_adreno.so;SYMLINK=vendor/lib64/libq3dtools_adreno.so
+vendor/lib64/egl/libq3dtools_esx.so
+vendor/lib64/libgsl.so
+vendor/lib64/libadreno_utils.so
+vendor/lib64/libllvm-glnext.so
+vendor/lib64/libadreno_app_profiles.so
+vendor/lib64/hw/vulkan.adreno.so
+vendor/lib/egl/libEGL_adreno.so;SYMLINK=vendor/lib/libEGL_adreno.so
+vendor/lib/egl/libGLESv2_adreno.so;SYMLINK=vendor/lib/libGLESv2_adreno.so
+vendor/lib/egl/libGLESv1_CM_adreno.so
+vendor/lib/egl/eglSubDriverAndroid.so
+vendor/lib/egl/libq3dtools_adreno.so;SYMLINK=vendor/lib/libq3dtools_adreno.so
+vendor/lib/egl/libq3dtools_esx.so
+vendor/lib/libgsl.so
+vendor/lib/libadreno_utils.so
+vendor/lib/libllvm-glnext.so
+vendor/lib/libadreno_app_profiles.so
+vendor/lib/hw/vulkan.adreno.so
+
+# Firmware de la GPU (A618: chipid 0x06010800). El kernel lo carga de /vendor/firmware, sin ueventd; el
+# PIL pide el .mdt y los .bNN del zap, no el .elf.
+vendor/firmware/a630_sqe.fw
+vendor/firmware/a618_gmu.bin
+vendor/firmware/a615_zap.mdt
+vendor/firmware/a615_zap.b00
+vendor/firmware/a615_zap.b01
+vendor/firmware/a615_zap.b02

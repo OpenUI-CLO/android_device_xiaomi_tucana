@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""OpenUI, tucana: extrae de la MIUI R los ficheros de proprietary-files.txt y genera con ellos
+vendor/xiaomi/tucana (repo privado, nunca se publica): proprietary/, Android.bp, tucana-vendor.mk y
+SHA256SUMS.
+
+Uso (desde cualquier sitio):
+    python3 -I device/xiaomi/tucana/extract-files.py <ROM extraida> [<destino>]
+<ROM extraida> es el directorio que contiene vendor/ (por ejemplo ~/openui/miui/V13.0.2.0.RFDMIXM).
+<destino> es vendor/xiaomi/tucana del arbol si no se da.
+
+Formato de proprietary-files.txt: una ruta por linea, relativa a la ROM; '#' comenta.
+    vendor/lib64/egl/libEGL_adreno.so;SYMLINK=vendor/lib64/libEGL_adreno.so
+- vendor/lib*/[subdir/]X.so: modulo cc_prebuilt_library_shared "X" (las dos arquitecturas, si estan),
+  con sus NEEDED como shared_libs: Soong comprueba al compilar que todos existen en el vendor de A16 y
+  que no queda ningun simbolo sin resolver. Sin VNDK (V6 de docs/vendor-android16.md).
+- ;SYMLINK=ruta[,ruta]: enlaces instalados que apuntan al fichero (install_symlink).
+- cualquier otra ruta de vendor/: se copia tal cual con PRODUCT_COPY_FILES.
+Lo generado en el destino se rehace entero en cada pasada; prebuilt/ y LEEME.md no se tocan.
+"""
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+ARBOL = os.path.abspath(os.path.join(AQUI, '..', '..', '..'))
+READELF = os.path.join(ARBOL, 'prebuilts/clang/host/linux-x86/clang-r522817/bin/llvm-readelf')
+LISTA = os.path.join(AQUI, 'proprietary-files.txt')
+LIB = re.compile(r'^vendor/(lib|lib64)/(?:(.+)/)?([^/]+)\.so$')
+ARQ = {'lib': 'android_arm', 'lib64': 'android_arm64'}
+
+
+def dinamica(fichero):
+    """SONAME y NEEDED de un ELF."""
+    sal = subprocess.run([READELF, '-d', fichero], check=True, capture_output=True, text=True).stdout
+    soname = re.search(r'\(SONAME\).*\[(.+)\]', sal)
+    return (soname.group(1) if soname else None), re.findall(r'\(NEEDED\).*\[(.+)\]', sal)
+
+
+def lista_bp(nombres):
+    return '[' + ', '.join('"%s"' % n for n in nombres) + ']'
+
+
+def main():
+    if len(sys.argv) not in (2, 3):
+        sys.exit(__doc__)
+    rom = os.path.abspath(os.path.expanduser(sys.argv[1]))
+    dest = os.path.abspath(sys.argv[2]) if len(sys.argv) == 3 else os.path.join(ARBOL, 'vendor/xiaomi/tucana')
+    if not os.path.isdir(os.path.join(rom, 'vendor')):
+        sys.exit('no hay vendor/ en ' + rom)
+    if not os.path.isfile(os.path.join(dest, 'LEEME.md')):
+        sys.exit('el destino no parece vendor/xiaomi/tucana: ' + dest)
+
+    entradas = []
+    for n, linea in enumerate(open(LISTA, encoding='utf-8'), 1):
+        linea = linea.split('#', 1)[0].strip()
+        if not linea:
+            continue
+        ruta, *opciones = linea.split(';')
+        enlaces = []
+        for o in opciones:
+            if not o.startswith('SYMLINK='):
+                sys.exit('%s:%d: opcion desconocida %r' % (LISTA, n, o))
+            enlaces += o[len('SYMLINK='):].split(',')
+        if not ruta.startswith('vendor/') or '..' in ruta or any(not e.startswith('vendor/') or '..' in e for e in enlaces):
+            sys.exit('%s:%d: solo rutas dentro de vendor/' % (LISTA, n))
+        entradas.append((ruta, enlaces))
+    if len({r for r, _ in entradas}) != len(entradas):
+        sys.exit('rutas repetidas en ' + LISTA)
+
+    # Solo se borra lo que este script genera.
+    prop = os.path.join(dest, 'proprietary')
+    if os.path.isdir(prop):
+        shutil.rmtree(prop)
+    libs, copias, sumas = {}, [], []
+    for ruta, enlaces in entradas:
+        origen = os.path.join(rom, ruta)
+        if os.path.islink(origen) or not os.path.isfile(origen):
+            sys.exit('no es un fichero regular en la ROM: ' + ruta)
+        copia = os.path.join(prop, ruta)
+        os.makedirs(os.path.dirname(copia), exist_ok=True)
+        shutil.copyfile(origen, copia)
+        os.chmod(copia, 0o644)
+        sumas.append('%s  proprietary/%s' % (hashlib.sha256(open(copia, 'rb').read()).hexdigest(), ruta))
+        m = LIB.match(ruta)
+        if not m:
+            if enlaces:
+                sys.exit('SYMLINK solo vale para bibliotecas: ' + ruta)
+            copias.append(ruta)
+            continue
+        libdir, subdir, nombre = m.groups()
+        soname, needed = dinamica(copia)
+        if soname != nombre + '.so':
+            sys.exit('%s: SONAME %r no coincide con el nombre del fichero' % (ruta, soname))
+        lib = libs.setdefault(nombre, {'subdir': subdir, 'arq': {}, 'enlaces': []})
+        if lib['subdir'] != subdir:
+            sys.exit('%s: subdirectorio distinto entre arquitecturas' % nombre)
+        lib['arq'][libdir] = (ruta, [d[:-3] for d in needed])
+        lib['enlaces'] += [(libdir, e) for e in enlaces]
+
+    bp = ['// Generado por device/xiaomi/tucana/extract-files.py a partir de proprietary-files.txt. No editar.', '']
+    paquetes = []
+    for nombre in sorted(libs):
+        lib = libs[nombre]
+        bp += ['cc_prebuilt_library_shared {', '    name: "%s",' % nombre, '    owner: "xiaomi",', '    vendor: true,',
+               '    strip: {', '        none: true,', '    },', '    target: {']
+        for libdir in sorted(lib['arq']):
+            ruta, deps = lib['arq'][libdir]
+            bp += ['        %s: {' % ARQ[libdir], '            srcs: ["proprietary/%s"],' % ruta,
+                   '            shared_libs: %s,' % lista_bp(deps), '        },']
+        bp += ['    },', '    compile_multilib: "%s",' % ('both' if len(lib['arq']) == 2 else '64' if 'lib64' in lib['arq'] else '32')]
+        if lib['subdir']:
+            bp.append('    relative_install_path: "%s",' % lib['subdir'])
+        bp += ['}', '']
+        paquetes.append(nombre)
+        for libdir, enlace in lib['enlaces']:
+            mod = '%s_symlink_%s' % (nombre, os.path.dirname(enlace).replace('vendor/', '').replace('/', '_'))
+            bp += ['install_symlink {', '    name: "%s",' % mod, '    vendor: true,',
+                   '    installed_location: "%s",' % enlace[len('vendor/'):],
+                   '    symlink_target: "/%s",' % lib['arq'][libdir][0], '}', '']
+            paquetes.append(mod)
+
+    mk = ['# Generado por device/xiaomi/tucana/extract-files.py a partir de proprietary-files.txt. No editar.', '',
+          'PRODUCT_PACKAGES += \\'] + ['    %s \\' % p for p in paquetes[:-1]] + ['    %s' % paquetes[-1], '']
+    if copias:
+        lineas = ['    vendor/xiaomi/tucana/proprietary/%s:$(TARGET_COPY_OUT_VENDOR)/%s' % (c, c[len('vendor/'):]) for c in copias]
+        mk += ['PRODUCT_COPY_FILES += \\'] + [l + ' \\' for l in lineas[:-1]] + [lineas[-1], '']
+    for nombre, texto in (('Android.bp', bp), ('tucana-vendor.mk', mk), ('SHA256SUMS', sorted(sumas) + [''])):
+        with open(os.path.join(dest, nombre), 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n'.join(texto))
+    print('%d ficheros: %d bibliotecas (%d modulos), %d copias, %d enlaces' % (
+        len(entradas), sum(len(l['arq']) for l in libs.values()), len(libs), len(copias),
+        sum(len(l['enlaces']) for l in libs.values())))
+
+
+if __name__ == '__main__':
+    main()
