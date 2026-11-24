@@ -12,3 +12,17 @@ PRODUCT_ENABLE_UFFD_GC := false
 # Sin ella, con API 28 vold usa el formato 1 de dm-default-key y /data no monta (DV17).
 PRODUCT_VENDOR_PROPERTIES += \
     ro.crypto.dm_default_key.options_format.version=2
+
+# Pantalla (V8): composer 2.4 de AOSP en passthrough, que carga hwcomposer.qcom; mapper, allocator y
+# gralloc de hardware/qcom/display. Las tres bibliotecas de commonsys/display las cargan tambien los
+# blobs. libsdedrm.so, que el HWC abre al arrancar, va con los blobs de MIUI.
+PRODUCT_PACKAGES += \
+    android.hardware.graphics.composer@2.4-service \
+    android.hardware.graphics.mapper@3.0-impl-qti-display \
+    android.hardware.graphics.mapper@4.0-impl-qti-display \
+    vendor.qti.hardware.display.allocator-service \
+    gralloc.qcom \
+    hwcomposer.qcom \
+    libqdMetaData \
+    libgralloc.qti \
+    libdisplayconfig.qti

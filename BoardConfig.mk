@@ -91,9 +91,15 @@ DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/configs/vintf/manifest.xml
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += vendor/qcom/opensource/core-utils/vendor_framework_compatibility_matrix.xml
 DEVICE_MATRIX_FILE := device/qcom/common/compatibility_matrix.xml
 
-# Pantalla (DV19, V8): el display de LA.UM no se compila; vendra de L4. Su gralloc pide libqdMetaData,
-# que no define ningun modulo del arbol (V7). Hasta entonces, B1 sin HWC ni gralloc.
-TARGET_DISABLE_DISPLAY := true
+# Pantalla (DV19, V7, V8): hardware/qcom/display es el arbol sm8150 de LineageOS, en Android.bp. Sus
+# opciones son variables de soong (qtidisplay); los valores, los de LA.UM para sm6150
+# (config/display-board.mk). udfps (FOD_ZPOS) sigue apagada hasta que el kernel exponga el z-order
+# de la capa del FOD.
+SOONG_CONFIG_NAMESPACES += qtidisplay
+SOONG_CONFIG_qtidisplay += drmpp gralloc4 wide_color
+SOONG_CONFIG_qtidisplay_drmpp := true
+SOONG_CONFIG_qtidisplay_gralloc4 := true
+SOONG_CONFIG_qtidisplay_wide_color := true
 
 # Cifrado (V12): tucana usa FBE con wrappedkey (fstab.default). Sin FDE por hardware, vold no pide
 # libcryptfs_hw, cuya interfaz vendor.qti.hardware.cryptfshw@1.0 no esta en el arbol.
