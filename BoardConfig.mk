@@ -79,6 +79,10 @@ BOARD_AVB_RECOVERY_ROLLBACK_INDEX_LOCATION := 1
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/rootdir/etc/recovery.fstab
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
 
+# Panel de 1080x2340: 440, como la MIUI de stock (ro.sf.lcd_density de su system) y LineageOS. Da
+# ro.sf.lcd_density y elige los recursos xxhdpi y la fuente 18x32 de la recovery.
+TARGET_SCREEN_DENSITY := 440
+
 # Vendor de la MIUI R: sin ella ro.vendor.build.security_patch queda vacia.
 VENDOR_SECURITY_PATCH := 2022-08-01
 # qcrild de la MIUI; sin ella el QSSI compila el rild de AOSP.
