@@ -30,6 +30,12 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.gatekeeper@1.0-service.software
 
+# RescueParty, mientras dure T2: su ultimo nivel reinicia a la recovery borrando /data, y en userdebug
+# solo se desactiva solo con el USB activo. En T2 la recovery del telefono es la de MIUI, que no se
+# flashea. Quitar para publicar (V21).
+PRODUCT_SYSTEM_PROPERTIES += \
+    persist.sys.disable_rescue=true
+
 # Sin ella, con API 28 vold usa el formato 1 de dm-default-key y /data no monta (DV17).
 PRODUCT_VENDOR_PROPERTIES += \
     ro.crypto.dm_default_key.options_format.version=2
