@@ -24,6 +24,12 @@ PRODUCT_ENABLE_UFFD_GC := false
 PRODUCT_PACKAGES += \
     android.hardware.security.keymint-service
 
+# Gatekeeper (H1): el de software de AOSP, HIDL 1.0 (FCM 5). Sin el, gatekeeperd arranca pero no se
+# puede poner PIN, patron ni contrasena. Su etiqueta va en sepolicy/vendor/file_contexts. En H2, el de
+# la MIUI con su TA.
+PRODUCT_PACKAGES += \
+    android.hardware.gatekeeper@1.0-service.software
+
 # Sin ella, con API 28 vold usa el formato 1 de dm-default-key y /data no monta (DV17).
 PRODUCT_VENDOR_PROPERTIES += \
     ro.crypto.dm_default_key.options_format.version=2

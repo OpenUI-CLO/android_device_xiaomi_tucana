@@ -1,0 +1,6 @@
+# OpenUI, tucana. Binarios de AOSP que la politica de plataforma solo etiqueta sin su sufijo: sin
+# etiqueta quedarian como vendor_file, e init no arranca un servicio sin transicion de dominio, tampoco
+# en permisivo.
+
+# Gatekeeper de software (H1, hasta el de la MIUI en H2).
+/(vendor|system/vendor)/bin/hw/android\.hardware\.gatekeeper@1\.0-service\.software    u:object_r:hal_gatekeeper_default_exec:s0
