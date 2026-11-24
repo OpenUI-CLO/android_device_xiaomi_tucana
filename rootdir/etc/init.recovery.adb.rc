@@ -1,0 +1,6 @@
+# OpenUI, tucana: en builds depurables, adb en la recovery desde el arranque. La recovery de AOSP ya
+# lo activa (SetUsbConfig en recovery_main.cpp), pero despues de inicializar la pantalla: si minui o
+# DRM la hacen caer, no habria ni pantalla ni adb para ver por que. Con sys.usb.state ya en adb, la
+# recovery no vuelve a tocar el USB. En builds user la condicion no se cumple.
+on boot && property:ro.debuggable=1
+    setprop sys.usb.config adb

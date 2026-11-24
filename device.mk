@@ -6,6 +6,10 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/fstab.default:$(TARGET_COPY_OUT_RAMDISK)/fstab.default \
     $(LOCAL_PATH)/rootdir/etc/fstab.default:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.default
 
+# Recovery depurable con adb aunque la interfaz no arranque (init lee /system/etc/init del ramdisk).
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/rootdir/etc/init.recovery.adb.rc:$(TARGET_COPY_OUT_RECOVERY)/root/system/etc/init/init.recovery.adb.rc
+
 # Sin USERFAULTFD hasta el paso 24: el GC de ART no puede usar uffd (V10).
 PRODUCT_ENABLE_UFFD_GC := false
 
