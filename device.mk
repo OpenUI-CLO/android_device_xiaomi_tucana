@@ -21,6 +21,14 @@ PRODUCT_ENABLE_UFFD_GC := false
 PRODUCT_VENDOR_PROPERTIES += \
     ro.crypto.dm_default_key.options_format.version=2
 
+# USB (V10). init.qcom.usb.rc pone sys.usb.controller y sys.usb.configfs a partir de
+# vendor.usb.controller; sin ella el gadget de configfs no se enlaza al UDC. Y en builds que no son
+# user init.qcom.usb.sh elige diag,serial_cdev,rmnet,dpl,qdss,adb si persist.vendor.usb.config esta
+# vacia: se fija en adb hasta que haya IPA (H6), y queda la composicion de AOSP.
+PRODUCT_VENDOR_PROPERTIES += \
+    vendor.usb.controller=a600000.dwc3 \
+    persist.vendor.usb.config=adb
+
 # Pantalla (V8): composer 2.4 de AOSP en passthrough, que carga hwcomposer.qcom; mapper, allocator y
 # gralloc de hardware/qcom/display. Las tres bibliotecas de commonsys/display las cargan tambien los
 # blobs. libsdedrm.so, que el HWC abre al arrancar, va con los blobs de MIUI.
