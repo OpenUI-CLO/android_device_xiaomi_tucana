@@ -17,6 +17,13 @@ PRODUCT_COPY_FILES += \
 # Sin USERFAULTFD hasta el paso 24: el GC de ART no puede usar uffd (V10).
 PRODUCT_ENABLE_UFFD_GC := false
 
+# KeyMint (DV7 (i), H1): el de software de AOSP en C++ (libkeymint), con SecureClock, SharedSecret y RKP
+# en el mismo proceso. keystore2 es critical y entra en panico sin un IKeyMintDevice/default. No es
+# seguro: las claves viven en ese proceso (CDD 9.11). En H2, el keymaster 4.x de la MIUI, con qseecomd y
+# su TA. Trae su rc (class early_hal), sus fragmentos VINTF y su etiqueta en la politica de plataforma.
+PRODUCT_PACKAGES += \
+    android.hardware.security.keymint-service
+
 # Sin ella, con API 28 vold usa el formato 1 de dm-default-key y /data no monta (DV17).
 PRODUCT_VENDOR_PROPERTIES += \
     ro.crypto.dm_default_key.options_format.version=2
