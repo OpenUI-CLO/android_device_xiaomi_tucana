@@ -48,6 +48,12 @@ PRODUCT_VENDOR_PROPERTIES += \
     vendor.usb.controller=a600000.dwc3 \
     persist.vendor.usb.config=adb
 
+# Salud (DV21): el HAL AIDL de ejemplo de AOSP (libhealth_aidl_impl) hasta el propio. Sin IHealth,
+# BatteryService no arranca y system_server cae en cada arranque. Trae su rc, el modo charger y su
+# fragmento VINTF; su etiqueta esta en la politica de plataforma.
+PRODUCT_PACKAGES += \
+    android.hardware.health-service.example
+
 # Pantalla (V8): composer 2.4 de AOSP en passthrough, que carga hwcomposer.qcom; mapper, allocator y
 # gralloc de hardware/qcom/display. Las tres bibliotecas de commonsys/display las cargan tambien los
 # blobs. libsdedrm.so, que el HWC abre al arrancar, va con los blobs de MIUI.
