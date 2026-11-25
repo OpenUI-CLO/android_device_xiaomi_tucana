@@ -44,6 +44,12 @@ BOARD_KERNEL_CMDLINE += service_locator.enable=1 swiotlb=1 androidboot.usbcontro
 BOARD_KERNEL_CMDLINE += loop.max_part=7 androidboot.boot_devices=soc/1d84000.ufshc
 ifneq ($(TARGET_BUILD_VARIANT),user)
 BOARD_KERNEL_CMDLINE += androidboot.selinux=permissive
+# Sin el limite de /dev/kmsg (10 lineas cada 5 s por fichero abierto): si no, init y ueventd se quedan sin
+# registro en dmesg y en pstore, que es lo unico que queda de un arranque fallido sin adb (R1).
+BOARD_KERNEL_CMDLINE += printk.devkmsg=on
+# rc de bpfloader sin reboot_on_failure (fork de Connectivity): con el 4.14, hasta el paso 24 del kernel,
+# un fallo del bpfloader deja seguir el arranque con adb en vez de reiniciar en bucle (V12).
+$(call soong_config_set_bool,openui,bpfloader_no_reboot,true)
 endif
 
 # Particiones estaticas (DV15 hasta la medida de B1). product y system_ext, dentro de system.
