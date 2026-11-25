@@ -30,6 +30,13 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.gatekeeper@1.0-service.software
 
+# BPF (V12, D17): NetBpfLoad y el bpfloader de plataforma ven el kernel como 5.4.299 (parche de LineageOS
+# en el fork de Connectivity). Con el 4.14 de hoy siguen fallando: los programas necesitan el BPF que trae
+# el paso 24 del kernel. 5.4 y no 5.10: con 5.10 el bpfloader de plataforma exigiria programas que el
+# backport no tiene. Va en product, como en LineageOS.
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.bpf.kver_override=5.4.299
+
 # RescueParty, mientras dure T2: su ultimo nivel reinicia a la recovery borrando /data, y en userdebug
 # solo se desactiva solo con el USB activo. En T2 la recovery del telefono es la de MIUI, que no se
 # flashea. Quitar para publicar (V21).
