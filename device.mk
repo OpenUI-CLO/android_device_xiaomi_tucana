@@ -73,7 +73,10 @@ PRODUCT_PACKAGES += \
 # sin sonido) y r_submix. Sin HAL de audio, AudioFlinger::onFirstRef usa un DevicesFactoryHal nulo y
 # audioserver cae en bucle. En H4 se anade audio.primary.sm6150 (hw_get_module lo prefiere a .default)
 # y la configuracion de APM de CLO; el servicio y el manifest siguen igual. La politica de APM es la
-# generica de AOSP (primary + r_submix). Sin audio_effects.xml: 0 efectos.
+# generica de AOSP (primary + r_submix); sus prebuilt_etc estan en un soong_namespace, y sin anadirlo
+# m los ignora sin error y APM cae a su configuracion interna (solo primary). Sin audio_effects.xml de
+# vendor, el HAL de efectos lee el de /system (framework-audio_effects.xml, 7 bibliotecas de soundfx).
+PRODUCT_SOONG_NAMESPACES += frameworks/av/services/audiopolicy/config
 PRODUCT_PACKAGES += \
     android.hardware.audio.service \
     android.hardware.audio@7.1-impl \
