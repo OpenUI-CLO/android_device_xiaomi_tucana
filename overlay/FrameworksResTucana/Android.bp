@@ -1,0 +1,5 @@
+// Overlay de framework-res para tucana (H1): cutout, esquinas y brillo automatico.
+runtime_resource_overlay {
+    name: "FrameworksResTucana",
+    vendor: true,
+}

@@ -122,6 +122,12 @@ PRODUCT_PACKAGES += \
     ims-ext-common \
     ims_ext_common.xml
 
+# Overlay de framework-res (H1): gota (cutout) y radios de esquina de tucana, medidos en la MIUI R
+# (DevicesAndroidOverlay.apk, mismo panel), y brillo automatico apagado hasta que haya sensor de luz
+# (el overlay de qcom/common lo pone a true). RRO estatico en /vendor/overlay.
+PRODUCT_PACKAGES += \
+    FrameworksResTucana
+
 # Blobs de la MIUI R (V6): la lista, en proprietary-files.txt; los ficheros, en el repo privado
 # vendor/xiaomi/tucana, que genera extract-files.py.
 $(call inherit-product, vendor/xiaomi/tucana/tucana-vendor.mk)

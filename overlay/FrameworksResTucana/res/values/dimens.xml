@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Radios de esquina del panel de tucana (MIUI R). -->
+    <dimen name="rounded_corner_radius_top">102px</dimen>
+    <dimen name="rounded_corner_radius_bottom">102px</dimen>
+</resources>

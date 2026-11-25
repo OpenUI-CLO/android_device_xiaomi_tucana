@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Gota de tucana: path de la MIUI R, en pixeles (sin @dp), 146x72. -->
+    <string name="config_mainBuiltInDisplayCutout" translatable="false">M73,72 C34.5904014,71.9994844 10.2575195,71.9993984 0.00135404332,71.9997422 C-10.2556836,72.0000859 -34.5894683,72.0001719 -73,72 L-73,0 L73,0 L73,72 Z</string>
+
+    <!-- Sin sensor de luz en H1. -->
+    <bool name="config_automatic_brightness_available">false</bool>
+</resources>
