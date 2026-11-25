@@ -61,6 +61,14 @@ PRODUCT_VENDOR_PROPERTIES += \
 PRODUCT_PACKAGES += \
     android.hardware.health-service.example
 
+# Power (H1): el HAL AIDL de ejemplo de AOSP (IPower V6, getSupportInfo completo) hasta el propio
+# sobre libperfmgr. Sin IPower declarado, HintManagerService deja SupportInfo en null y system_server
+# cae en cada arranque. Trae su rc, su fragmento VINTF y su etiqueta en la politica de plataforma.
+# No anadir a la vez android.hardware.power-service de vendor/qcom/opensource/power: tambien declara
+# IPower/default.
+PRODUCT_PACKAGES += \
+    android.hardware.power-service.example
+
 # Pantalla (V8): composer 2.4 de AOSP en passthrough, que carga hwcomposer.qcom; mapper, allocator y
 # gralloc de hardware/qcom/display. Las tres bibliotecas de commonsys/display las cargan tambien los
 # blobs. libsdedrm.so, que el HWC abre al arrancar, va con los blobs de MIUI.
