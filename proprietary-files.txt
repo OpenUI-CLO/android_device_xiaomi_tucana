@@ -40,3 +40,7 @@ vendor/firmware/a615_zap.mdt
 vendor/firmware/a615_zap.b00
 vendor/firmware/a615_zap.b01
 vendor/firmware/a615_zap.b02
+
+# Haptico (TI DRV2604): drv260x_input lo pide en el probe. Sin el, solo encendido y apagado (RTP) y los
+# efectos dan -EINVAL. Lo carga el kernel desde /vendor/firmware.
+vendor/firmware/drv2604.bin
