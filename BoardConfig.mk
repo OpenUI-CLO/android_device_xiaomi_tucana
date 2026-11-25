@@ -47,6 +47,10 @@ BOARD_KERNEL_CMDLINE += androidboot.selinux=permissive
 # Sin el limite de /dev/kmsg (10 lineas cada 5 s por fichero abierto): si no, init y ueventd se quedan sin
 # registro en dmesg y en pstore, que es lo unico que queda de un arranque fallido sin adb (R1).
 BOARD_KERNEL_CMDLINE += printk.devkmsg=on
+# Y todo a las consolas, sea cual sea el console_loglevel: init.qcom.sh lo baja a 4 en late_start, y sin esto
+# la consola de pstore pierde las lineas INFO de init ("starting service", "exited with status") justo
+# cuando empiezan a fallar servicios. No hay consola serie ni fbcon (tty0 va sobre dummycon): no cuesta nada.
+BOARD_KERNEL_CMDLINE += ignore_loglevel
 # rc de bpfloader sin reboot_on_failure (fork de Connectivity): con el 4.14, hasta el paso 24 del kernel,
 # un fallo del bpfloader deja seguir el arranque con adb en vez de reiniciar en bucle (V12).
 $(call soong_config_set_bool,openui,bpfloader_no_reboot,true)
