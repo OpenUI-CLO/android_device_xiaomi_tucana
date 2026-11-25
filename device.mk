@@ -69,6 +69,24 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.power-service.example
 
+# Audio (H1, V17): el servicio HIDL de AOSP con el primary stub de libhardware (audio.primary.default,
+# sin sonido) y r_submix. Sin HAL de audio, AudioFlinger::onFirstRef usa un DevicesFactoryHal nulo y
+# audioserver cae en bucle. En H4 se anade audio.primary.sm6150 (hw_get_module lo prefiere a .default)
+# y la configuracion de APM de CLO; el servicio y el manifest siguen igual. La politica de APM es la
+# generica de AOSP (primary + r_submix). Sin audio_effects.xml: 0 efectos.
+PRODUCT_PACKAGES += \
+    android.hardware.audio.service \
+    android.hardware.audio@7.1-impl \
+    android.hardware.audio.effect@7.0-impl \
+    audio.primary.default \
+    audio.r_submix.default \
+    audio_policy_configuration.xml \
+    primary_audio_policy_configuration.xml \
+    r_submix_audio_policy_configuration.xml \
+    audio_policy_volumes.xml \
+    default_volume_tables.xml \
+    surround_sound_configuration_5_0.xml
+
 # Pantalla (V8): composer 2.4 de AOSP en passthrough, que carga hwcomposer.qcom; mapper, allocator y
 # gralloc de hardware/qcom/display. Las tres bibliotecas de commonsys/display las cargan tambien los
 # blobs. libsdedrm.so, que el HWC abre al arrancar, va con los blobs de MIUI.
