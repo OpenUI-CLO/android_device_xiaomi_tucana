@@ -112,6 +112,16 @@ PRODUCT_VENDOR_PROPERTIES += \
     ro.opengles.version=196610 \
     debug.renderengine.backend=skiaglthreaded
 
+# Bibliotecas compartidas de QTI (H1): SystemUI, Settings y TeleService piden com.qti.extphone.extphonelib,
+# y TeleService y Telecom ims-ext-common, como uses-library obligatoria. Sin ellas PackageManager las deja
+# sin la biblioteca en su classloader (intento 1: updateAllSharedLibrariesLPw failed). Solo las anade
+# device/qcom/common/base.mk, que no se hereda. telephony-ext sigue fuera de PRODUCT_BOOT_JARS.
+PRODUCT_PACKAGES += \
+    extphonelib \
+    extphonelib.xml \
+    ims-ext-common \
+    ims_ext_common.xml
+
 # Blobs de la MIUI R (V6): la lista, en proprietary-files.txt; los ficheros, en el repo privado
 # vendor/xiaomi/tucana, que genera extract-files.py.
 $(call inherit-product, vendor/xiaomi/tucana/tucana-vendor.mk)
