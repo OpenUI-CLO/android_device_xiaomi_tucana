@@ -3,4 +3,8 @@
     <!-- Radios de esquina del panel de tucana (MIUI R). -->
     <dimen name="rounded_corner_radius_top">102px</dimen>
     <dimen name="rounded_corner_radius_bottom">102px</dimen>
+    <!-- Margen lateral minimo del contenido de la barra de estado y del keyguard, que SystemUI lee del
+         framework. Con 0dp (AOSP) el reloj y la bateria quedan bajo la curva de las esquinas (H1-2).
+         19dp, como DevicesOverlay.apk de la MIUI R. -->
+    <dimen name="rounded_corner_content_padding">19dp</dimen>
 </resources>
