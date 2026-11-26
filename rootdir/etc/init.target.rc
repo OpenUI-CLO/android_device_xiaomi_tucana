@@ -11,6 +11,11 @@ on init
 on fs
     # Sin fichero: el fstab por defecto, fstab.default (androidboot.fstab_suffix=default).
     mount_all --early
+    # persist (H2): como el init.target.rc de la MIUI R. persist/data es de los listeners de qseecomd. Sin
+    # restorecon_recursive hasta H3 (enforcing): escribiria security.sehash en toda la particion.
+    chown root system /mnt/vendor/persist
+    chmod 0771 /mnt/vendor/persist
+    mkdir /mnt/vendor/persist/data 0700 system system
 
 on late-fs
     mount_all --late
