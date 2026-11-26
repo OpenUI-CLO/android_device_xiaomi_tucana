@@ -44,3 +44,37 @@ vendor/firmware/a615_zap.b02
 # Haptico (TI DRV2604): drv260x_input lo pide en el probe. Sin el, solo encendido y apagado (RTP) y los
 # efectos dan -EINVAL. Lo carga el kernel desde /vendor/firmware.
 vendor/firmware/drv2604.bin
+
+# TEE (H2, DV7): qseecomd y los listeners que abre con dlopen. RPMB y SSD son obligatorios: si fallan, no
+# arranca ningun listener, y keymaster y gatekeeper esperan para siempre a vendor.sys.listeners.registered.
+# Fuera libsecureui (secure UI; arrastra tui_comm) y libspl, que la MIUI no trae: LineageOS tampoco las lleva.
+vendor/bin/qseecomd
+vendor/etc/init/qseecomd.rc
+vendor/etc/gpfspath_oem_config.xml
+vendor/lib64/libQSEEComAPI.so
+vendor/lib64/libdrmfs.so
+vendor/lib64/libdrmtime.so
+vendor/lib64/libtime_genoff.so
+vendor/lib64/libdiag.so
+vendor/lib64/librpmb.so
+vendor/lib64/libssd.so
+vendor/lib64/libGPreqcancel.so
+vendor/lib64/libGPreqcancel_svc.so
+vendor/lib64/libops.so
+vendor/lib64/libqisl.so
+
+# Keymaster 4.0 de QTI (H2, DV30): el servicio envuelve libqtikeymaster4, que habla con la TA km4 (de la
+# particion keymaster, la carga el bootloader). Es el unico con rc en la MIUI y el que declara su manifest.
+# El 4.1, despues y con un rc propio.
+vendor/bin/hw/android.hardware.keymaster@4.0-service-qti
+vendor/etc/init/android.hardware.keymaster@4.0-service-qti.rc
+vendor/lib64/libqtikeymaster4.so
+vendor/lib64/libkeymasterdeviceutils.so
+vendor/lib64/libkeymasterutils.so
+vendor/lib64/libqcbor.so
+
+# Gatekeeper 1.0 de QTI (H2): passthrough; la implementacion usa la TA de keymaster. Entra a la vez que el
+# keymaster: este rechazaria los tokens del gatekeeper de software, firmados con una clave a ceros.
+vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
+vendor/etc/init/android.hardware.gatekeeper@1.0-service-qti.rc
+vendor/lib64/hw/android.hardware.gatekeeper@1.0-impl-qti.so
