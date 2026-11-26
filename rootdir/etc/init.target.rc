@@ -31,3 +31,16 @@ service vendor.configstore-hal /vendor/bin/hw/android.hardware.configstore@1.1-s
     user system
     group system
     disabled
+
+# Trazas de H2 en kmsg (y en pstore si no hay adb). Solo para las pruebas de T2: se quitan al cerrar H2.
+on property:vendor.sys.listeners.registered=*
+    write /dev/kmsg "openui-h2: listeners.registered=${vendor.sys.listeners.registered}"
+
+on property:keystore.module_hash.sent=*
+    write /dev/kmsg "openui-h2: module_hash.sent=${keystore.module_hash.sent}"
+
+on property:ro.crypto.state=*
+    write /dev/kmsg "openui-h2: crypto.state=${ro.crypto.state} type=${ro.crypto.type}"
+
+on property:sys.user.0.ce_available=*
+    write /dev/kmsg "openui-h2: user0.ce_available=${sys.user.0.ce_available}"
