@@ -17,18 +17,17 @@ PRODUCT_COPY_FILES += \
 # Sin USERFAULTFD hasta el paso 24: el GC de ART no puede usar uffd (V10).
 PRODUCT_ENABLE_UFFD_GC := false
 
-# KeyMint (DV7 (i), H1): el de software de AOSP en C++ (libkeymint), con SecureClock, SharedSecret y RKP
-# en el mismo proceso. keystore2 es critical y entra en panico sin un IKeyMintDevice/default. No es
-# seguro: las claves viven en ese proceso (CDD 9.11). En H2, el keymaster 4.x de la MIUI, con qseecomd y
-# su TA. Trae su rc (class early_hal), sus fragmentos VINTF y su etiqueta en la politica de plataforma.
-PRODUCT_PACKAGES += \
-    android.hardware.security.keymint-service
-
-# Gatekeeper (H1): el de software de AOSP, HIDL 1.0 (FCM 5). Sin el, gatekeeperd arranca pero no se
-# puede poner PIN, patron ni contrasena. Su etiqueta va en sepolicy/vendor/file_contexts. En H2, el de
-# la MIUI con su TA.
-PRODUCT_PACKAGES += \
-    android.hardware.gatekeeper@1.0-service.software
+# Keymaster y gatekeeper (H2, DV7 y DV30): los de QTI de la MIUI R, con qseecomd y la TA km4 (van en
+# proprietary-files.txt y se declaran en configs/vintf/manifest.xml). Sustituyen al KeyMint y al
+# gatekeeper de software de H1, y los dos a la vez: el keymaster real rechazaria los tokens del
+# gatekeeper de software. keystore2 los usa por km_compat.
+# keystore2 elige la estrategia de la clave de nivel de arranque por la version del keymaster y no debe
+# cambiarla una vez lanzado (boot_level_keys.rs). Se fija la del 4.0, para poder pasar al 4.1 sin formatear.
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.keystore.boot_level_key.strategy=TRUSTED_ENVIRONMENT:MAX_USES_PER_BOOT
+# La feature la ponia el KeyMint de software, con un 400 falso. Ahora, la del keymaster 4.0.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/permissions/android.hardware.hardware_keystore.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.hardware_keystore.xml
 
 # BPF (V12, D17): NetBpfLoad y el bpfloader de plataforma ven el kernel como 5.4.299 (parche de LineageOS
 # en el fork de Connectivity). Con el 4.14 de hoy siguen fallando: los programas necesitan el BPF que trae
