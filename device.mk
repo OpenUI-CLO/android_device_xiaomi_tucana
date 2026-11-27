@@ -83,6 +83,12 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.power-service.example
 
+# Memtrack propio (H3, hal/memtrack): IMemtrack V1, del ejemplo de AOSP con la cuenta de kgsl de
+# libmemtrack de LA.UM (/sys/class/kgsl/kgsl/proc/<pid>: gpumem_mapped, gpumem_unmapped e
+# imported_mem). Sin el, dumpsys meminfo da GL y Graphics a 0. sepolicy_vndr ya deja leer esos nodos.
+PRODUCT_PACKAGES += \
+    android.hardware.memtrack-service.tucana
+
 # Vibrador (H3, K6, V10): el HAL AIDL de CLO (fork openui/a16 de vendor/qcom/opensource/vibrator), en
 # IVibrator V1 y con el input drv260x:haptics del driver de Xiaomi. Trae su rc y su fragmento VINTF;
 # la etiqueta esta en sepolicy_vndr qva (file_contexts y hal_vibrator.te). No se hereda
