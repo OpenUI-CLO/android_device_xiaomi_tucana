@@ -82,6 +82,14 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/excluded-input-devices.xml:$(TARGET_COPY_OUT_VENDOR)/etc/excluded-input-devices.xml
 
+# Termica (H3, K5, DV24): el HAL HIDL 2.0 de CLO (fork openui/a16 de vendor/qcom/opensource/thermal-hal),
+# con xo_therm como piel y los umbrales de la bateria de tucana; la matriz del target-level 5 pide
+# thermal 2.0. Solo informa al framework: la mitigacion la siguen haciendo las zonas del kernel. Trae su
+# rc y su fragmento VINTF (1.0 y 2.0); la etiqueta esta en sepolicy_vndr generic (file_contexts).
+# El AIDL queda para T3.
+PRODUCT_PACKAGES += \
+    android.hardware.thermal@2.0-service.qti
+
 # Audio (H1, V17): el servicio HIDL de AOSP con el primary stub de libhardware (audio.primary.default,
 # sin sonido) y r_submix. Sin HAL de audio, AudioFlinger::onFirstRef usa un DevicesFactoryHal nulo y
 # audioserver cae en bucle. En H4 se anade audio.primary.sm6150 (hw_get_module lo prefiere a .default)
