@@ -4,3 +4,8 @@
 # recovery no vuelve a tocar el USB. En builds user la condicion no se cumple.
 on boot && property:ro.debuggable=1
     setprop sys.usb.config adb
+
+# pstore (H2b): el init.rc normal lo monta (init.rc:408), el de la recovery no. Sin esto, ni adb ni R1 ven
+# el console-ramoops del arranque que mando a la recovery.
+on init && property:ro.debuggable=1
+    mount pstore pstore /sys/fs/pstore nodev noexec nosuid
