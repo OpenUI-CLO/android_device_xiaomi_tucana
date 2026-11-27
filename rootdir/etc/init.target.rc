@@ -19,6 +19,9 @@ on fs
 
 on late-fs
     mount_all --late
+    # Traza de H2b: el resultado en cuanto vuelve mount_all. Una accion por propiedad iria a la cola detras
+    # de post-fs-data y, si este se queda en un wait_for_prop, no saldria nunca. Se quita al cerrar H2.
+    write /dev/kmsg "openui-h2: mount_all.late: crypto.type=${ro.crypto.type:-ninguno} crypto.state=${ro.crypto.state:-ninguno} metadata=${ro.crypto.metadata.enabled:-ninguno} fstype=${ro.fstype.data:-ninguno}"
 
 # configstore, parado (H1-1). base_vendor.mk lo instala por el API 28 de lanzamiento, pero solo esta en la
 # FCM 4: con target-level 5 no puede ir en el manifest, y sin el aborta al registrarse y cae en bucle.
