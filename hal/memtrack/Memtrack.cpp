@@ -59,10 +59,14 @@ ndk::ScopedAStatus Memtrack::getMemory(int pid, MemtrackType type,
     }
     _aidl_return->clear();
 
-    constexpr int32_t kAccounted = MemtrackRecord::FLAG_SMAPS_ACCOUNTED |
-                                   MemtrackRecord::FLAG_PRIVATE | MemtrackRecord::FLAG_NONSECURE;
-    constexpr int32_t kUnaccounted = MemtrackRecord::FLAG_SMAPS_UNACCOUNTED |
-                                     MemtrackRecord::FLAG_PRIVATE | MemtrackRecord::FLAG_NONSECURE;
+    // Each FLAG_ is its own anonymous enum in the NDK header: OR them as int32_t (C++20 deprecates
+    // bitwise operations between different enumeration types).
+    constexpr int32_t kPrivateNonsecure = static_cast<int32_t>(MemtrackRecord::FLAG_PRIVATE) |
+                                          static_cast<int32_t>(MemtrackRecord::FLAG_NONSECURE);
+    constexpr int32_t kAccounted =
+            static_cast<int32_t>(MemtrackRecord::FLAG_SMAPS_ACCOUNTED) | kPrivateNonsecure;
+    constexpr int32_t kUnaccounted =
+            static_cast<int32_t>(MemtrackRecord::FLAG_SMAPS_UNACCOUNTED) | kPrivateNonsecure;
     int64_t accounted = 0;
     int64_t unaccounted = 0;
 
