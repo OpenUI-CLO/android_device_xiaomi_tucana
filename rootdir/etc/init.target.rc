@@ -40,7 +40,7 @@ on property:keystore.module_hash.sent=*
     write /dev/kmsg "openui-h2: module_hash.sent=${keystore.module_hash.sent}"
 
 on property:ro.crypto.state=*
-    write /dev/kmsg "openui-h2: crypto.state=${ro.crypto.state} type=${ro.crypto.type}"
+    write /dev/kmsg "openui-h2: crypto.state=${ro.crypto.state} type=${ro.crypto.type:-ninguno}"
 
 on property:sys.user.0.ce_available=*
     write /dev/kmsg "openui-h2: user0.ce_available=${sys.user.0.ce_available}"
