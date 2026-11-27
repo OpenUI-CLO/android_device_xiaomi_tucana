@@ -57,8 +57,12 @@ PRODUCT_VENDOR_PROPERTIES += \
 # Salud (DV21): el HAL AIDL de ejemplo de AOSP (libhealth_aidl_impl) hasta el propio. Sin IHealth,
 # BatteryService no arranca y system_server cae en cada arranque. Trae su rc, el modo charger y su
 # fragmento VINTF; su etiqueta esta en la politica de plataforma.
+# El modo charger (vendor.charger, --charger) es un binario de vendor: sin animation.txt en vendor,
+# healthd_mode_charger usa la animacion por defecto de /vendor/etc/res/images/default/charger/
+# (battery_scale.png y battery_fail.png), que instala charger_res_images_vendor (H3).
 PRODUCT_PACKAGES += \
-    android.hardware.health-service.example
+    android.hardware.health-service.example \
+    charger_res_images_vendor
 
 # Power (H1): el HAL AIDL de ejemplo de AOSP (IPower V6, getSupportInfo completo) hasta el propio
 # sobre libperfmgr. Sin IPower declarado, HintManagerService deja SupportInfo en null y system_server
