@@ -2,11 +2,13 @@
 /dev/block/by-name/system               /system              ext4   ro,barrier=1                                               wait,avb
 /dev/block/by-name/vendor               /vendor              ext4   ro,barrier=1                                               wait,avb
 /dev/block/by-name/metadata             /metadata            ext4   noatime,nosuid,nodev,discard                               wait,check,formattable
-# H1, H2a y tambien H2b: /data sin cifrar aqui a proposito. Si init pide borrar, wipe_data hace make_f2fs
-# con project_quota (y casefold) y borra /metadata; con la linea de H2 solo haria wipe_block_device
-# (roots.cpp:255-273). La linea de H2, cuando pase H2b:
-#/dev/block/by-name/userdata             /data                f2fs   noatime,nosuid,nodev,discard                               wait,check,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized+wrappedkey_v0,metadata_encryption=aes-256-xts:wrappedkey_v0,keydirectory=/metadata/vold/metadata_encryption
-/dev/block/by-name/userdata             /data                f2fs   noatime,nosuid,nodev,discard                               wait,check,formattable
+# /data con la linea de DV17 (la de fstab.default). La recovery no monta /data: no tiene vold ni
+# keymaster. La linea sirve para que el borrado deje lo que vold espera: con keydirectory= y sin elegir
+# sistema de ficheros, format_volume solo hace wipe_block_device (roots.cpp:262-274), y wipe_data borra
+# tambien /metadata (wipe_data.cpp:96-103), con lo que la clave de metadatos desaparece. En el arranque
+# siguiente fs_mgr ve /data borrada y pide a vold encryptFstab con shouldFormat (fs_mgr.cpp:1672-1691):
+# vold formatea f2fs dentro de dm-default-key (MetadataCrypt.cpp:385-392), sin encrypt_inplace.
+/dev/block/by-name/userdata             /data                f2fs   noatime,nosuid,nodev,discard                               wait,check,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized+wrappedkey_v0,metadata_encryption=aes-256-xts:wrappedkey_v0,keydirectory=/metadata/vold/metadata_encryption
 /dev/block/by-name/cache                /cache               ext4   noatime,nosuid,nodev,barrier=1,data=ordered                wait,check
 /dev/block/by-name/boot                 /boot                emmc   defaults                                                   defaults
 /dev/block/by-name/recovery             /recovery            emmc   defaults                                                   defaults
