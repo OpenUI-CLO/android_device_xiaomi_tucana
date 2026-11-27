@@ -11,10 +11,13 @@ on init
 on fs
     # Sin fichero: el fstab por defecto, fstab.default (androidboot.fstab_suffix=default).
     mount_all --early
-    # persist (H2): como el init.target.rc de la MIUI R. persist/data es de los listeners de qseecomd. Sin
-    # restorecon_recursive hasta H3 (enforcing): escribiria security.sehash en toda la particion.
+    # persist (H2): como el init.target.rc de la MIUI R. persist/data es de los listeners de qseecomd.
+    # restorecon_recursive (H3, aprobado por el usuario el 27-11-2026), como el init.target.rc de CLO para
+    # sm6150: etiqueta los subdirectorios segun sepolicy_vndr para enforcing. Solo cambia xattr de SELinux
+    # (y escribe security.sehash), no el contenido.
     chown root system /mnt/vendor/persist
     chmod 0771 /mnt/vendor/persist
+    restorecon_recursive /mnt/vendor/persist
     mkdir /mnt/vendor/persist/data 0700 system system
 
 on late-fs
