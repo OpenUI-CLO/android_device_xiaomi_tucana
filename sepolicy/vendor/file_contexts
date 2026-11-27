@@ -2,5 +2,8 @@
 # etiqueta quedarian como vendor_file, e init no arranca un servicio sin transicion de dominio, tampoco
 # en permisivo.
 
-# Vacio desde H2: el gatekeeper de software de H1 se quito, y los binarios de QTI (keymaster, gatekeeper
-# y qseecomd) ya los etiqueta device/qcom/sepolicy_vndr.
+# Desde H2 no hay ninguno de QTI: el gatekeeper de software de H1 se quito, y los binarios de QTI
+# (keymaster, gatekeeper y qseecomd) ya los etiqueta device/qcom/sepolicy_vndr.
+
+# HAL propios de hal/ (H3). Los tipos los declara system/sepolicy/vendor/hal_*_default.te.
+/(vendor|system/vendor)/bin/hw/android\.hardware\.usb-service\.tucana       u:object_r:hal_usb_default_exec:s0

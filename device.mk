@@ -54,6 +54,17 @@ PRODUCT_VENDOR_PROPERTIES += \
     vendor.usb.controller=a600000.dwc3 \
     persist.vendor.usb.config=adb
 
+# HAL de USB propio (H3, hal/usb): IUsb V3, del ejemplo de AOSP, sobre /sys/class/dual_role_usb (el
+# policy engine de PD registra otg_default; el kernel no tiene la clase typec). El de CLO
+# (usb@1.2-service-qti) solo lee typec, y su vendor_product.mk no lo instala con 4.14. El gadget sigue
+# sin HAL: UsbHandlerLegacy con init.qcom.usb.rc. Sin usb.host, UsbHostManager no se crea (ni OTG ni
+# audio USB).
+PRODUCT_PACKAGES += \
+    android.hardware.usb-service.tucana
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.usb.accessory.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.accessory.xml \
+    frameworks/native/data/etc/android.hardware.usb.host.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.host.xml
+
 # Salud (DV21): el HAL AIDL de ejemplo de AOSP (libhealth_aidl_impl) hasta el propio. Sin IHealth,
 # BatteryService no arranca y system_server cae en cada arranque. Trae su rc, el modo charger y su
 # fragmento VINTF; su etiqueta esta en la politica de plataforma.
