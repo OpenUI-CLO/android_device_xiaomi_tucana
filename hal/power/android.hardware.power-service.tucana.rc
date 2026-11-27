@@ -1,0 +1,15 @@
+# The nodes are root 0644 in the kernel; the HAL runs as system.
+on early-boot
+    chown system system /sys/module/msm_performance/parameters/cpu_min_freq
+    chmod 0664 /sys/module/msm_performance/parameters/cpu_min_freq
+    chown system system /sys/module/msm_performance/parameters/cpu_max_freq
+    chmod 0664 /sys/module/msm_performance/parameters/cpu_max_freq
+    chown system system /proc/sys/kernel/sched_boost
+    chmod 0664 /proc/sys/kernel/sched_boost
+    chown system system /sys/class/kgsl/kgsl-3d0/max_pwrlevel
+    chmod 0664 /sys/class/kgsl/kgsl-3d0/max_pwrlevel
+
+service vendor.power-tucana /vendor/bin/hw/android.hardware.power-service.tucana
+    class hal
+    user system
+    group system

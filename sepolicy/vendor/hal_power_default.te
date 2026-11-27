@@ -1,0 +1,11 @@
+# OpenUI, tucana. Power HAL propio (hal/power, H3). El tipo y el dominio los declara
+# system/sepolicy/vendor/hal_power_default.te; aqui solo lo que escribe el HAL.
+
+# INTERACTION, LAUNCH, SUSTAINED_PERFORMANCE y LOW_POWER: /sys/module/msm_performance/parameters
+# (sepolicy_vndr generic genfs_contexts).
+allow hal_power_default vendor_sysfs_msm_perf:dir search;
+allow hal_power_default vendor_sysfs_msm_perf:file rw_file_perms;
+
+# Pendiente de S5, con la etiqueta que de ls -Z en el telefono: /proc/sys/kernel/sched_boost (no hay
+# genfscon propio en la politica) y /sys/class/kgsl/kgsl-3d0/max_pwrlevel (el nodo real esta bajo
+# /sys/devices/platform/soc/5000000.qcom,kgsl-3d0), y el chown de vendor_init del rc del HAL.

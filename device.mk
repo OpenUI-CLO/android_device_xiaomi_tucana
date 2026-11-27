@@ -75,13 +75,15 @@ PRODUCT_PACKAGES += \
     android.hardware.health-service.example \
     charger_res_images_vendor
 
-# Power (H1): el HAL AIDL de ejemplo de AOSP (IPower V6, getSupportInfo completo) hasta el propio
-# sobre libperfmgr. Sin IPower declarado, HintManagerService deja SupportInfo en null y system_server
-# cae en cada arranque. Trae su rc, su fragmento VINTF y su etiqueta en la politica de plataforma.
+# Power (H3, DV23, hal/power): HAL propio, IPower V6 sin ADPF y sin libperfmgr. Sustituye al de
+# ejemplo de AOSP de H1. Sin IPower declarado, HintManagerService deja SupportInfo en null y
+# system_server cae en cada arranque (H1): el nuestro devuelve siempre un SupportInfo completo, con
+# usesSessions=false, y las sesiones como no soportadas. Los boosts y modos van por msm_performance,
+# sched_boost y el nivel de kgsl. Para volver al de ejemplo, revertir este commit.
 # No anadir a la vez android.hardware.power-service de vendor/qcom/opensource/power: tambien declara
 # IPower/default.
 PRODUCT_PACKAGES += \
-    android.hardware.power-service.example
+    android.hardware.power-service.tucana
 
 # Memtrack propio (H3, hal/memtrack): IMemtrack V1, del ejemplo de AOSP con la cuenta de kgsl de
 # libmemtrack de LA.UM (/sys/class/kgsl/kgsl/proc/<pid>: gpumem_mapped, gpumem_unmapped e
