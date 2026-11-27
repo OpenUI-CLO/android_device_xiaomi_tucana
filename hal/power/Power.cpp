@@ -17,8 +17,10 @@
 // What the HAL does on tucana (sm6150, silver cpu0-5 and gold cpu6-7; msm-4.14 with WALT):
 // - INTERACTION: silver min 1248000 for durationMs (at least 100 ms, at most 5 s), on top of the
 //   40 ms touch boost of cpu_boost that post_boot sets to the same frequency.
-// - Mode LAUNCH: both clusters at their cpuinfo_max_freq as min, and sched_boost 1, until
-//   setMode(LAUNCH, false) or 3 s.
+// - Mode LAUNCH: both clusters at their cpuinfo_max_freq as min, until setMode(LAUNCH, false) or
+//   3 s. No sched_boost: /proc/sys/kernel/sched_boost is a root 0644 sysctl, procfs refuses chown
+//   and chmod on it (proc_sys_setattr) and only root passes its write check (test_perm), so a HAL
+//   running as system cannot write it.
 // - Mode SUSTAINED_PERFORMANCE: silver max 1248000, gold max 1555200, kgsl max_pwrlevel 3.
 // - Mode LOW_POWER: gold max 1555200, and no INTERACTION or LAUNCH boosts.
 // The limits go through msm_performance (cpu_min_freq/cpu_max_freq, "cpu:kHz" pairs, applied to
@@ -65,7 +67,6 @@ namespace {
 
 constexpr char kCpuMinFreqPath[] = "/sys/module/msm_performance/parameters/cpu_min_freq";
 constexpr char kCpuMaxFreqPath[] = "/sys/module/msm_performance/parameters/cpu_max_freq";
-constexpr char kSchedBoostPath[] = "/proc/sys/kernel/sched_boost";
 constexpr char kGpuMaxPwrlevelPath[] = "/sys/class/kgsl/kgsl-3d0/max_pwrlevel";
 constexpr char kLittleMaxFreqPath[] = "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq";
 constexpr char kBigMaxFreqPath[] = "/sys/devices/system/cpu/cpu6/cpufreq/cpuinfo_max_freq";
@@ -116,7 +117,6 @@ Power::Power()
       mBigMaxFreq(readFreq(kBigMaxFreqPath)),
       mCpuMinFreq{kCpuMinFreqPath, clusterPair(kNoMin, kNoMin), false},
       mCpuMaxFreq{kCpuMaxFreqPath, clusterPair(kNoMax, kNoMax), false},
-      mSchedBoost{kSchedBoostPath, "0", false},
       mGpuMaxPwrlevel{kGpuMaxPwrlevelPath, kDefaultGpuLevel, false} {
     LOG(INFO) << "cpuinfo_max_freq: silver " << mLittleMaxFreq << ", gold " << mBigMaxFreq;
     mThread = std::thread(&Power::worker, this);
@@ -162,7 +162,6 @@ void Power::applyLocked(steady_clock::time_point now) {
 
     updateLocked(&mCpuMinFreq, minFreq);
     updateLocked(&mCpuMaxFreq, maxFreq);
-    updateLocked(&mSchedBoost, launch ? "1" : "0");
     updateLocked(&mGpuMaxPwrlevel, mSustained ? kSustainedGpuLevel : kDefaultGpuLevel);
 }
 

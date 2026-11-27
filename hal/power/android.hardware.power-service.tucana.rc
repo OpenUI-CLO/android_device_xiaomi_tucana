@@ -4,8 +4,6 @@ on early-boot
     chmod 0664 /sys/module/msm_performance/parameters/cpu_min_freq
     chown system system /sys/module/msm_performance/parameters/cpu_max_freq
     chmod 0664 /sys/module/msm_performance/parameters/cpu_max_freq
-    chown system system /proc/sys/kernel/sched_boost
-    chmod 0664 /proc/sys/kernel/sched_boost
     chown system system /sys/class/kgsl/kgsl-3d0/max_pwrlevel
     chmod 0664 /sys/class/kgsl/kgsl-3d0/max_pwrlevel
 

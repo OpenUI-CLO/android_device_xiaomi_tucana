@@ -6,6 +6,6 @@
 allow hal_power_default vendor_sysfs_msm_perf:dir search;
 allow hal_power_default vendor_sysfs_msm_perf:file rw_file_perms;
 
-# Pendiente de S5, con la etiqueta que de ls -Z en el telefono: /proc/sys/kernel/sched_boost (no hay
-# genfscon propio en la politica) y /sys/class/kgsl/kgsl-3d0/max_pwrlevel (el nodo real esta bajo
-# /sys/devices/platform/soc/5000000.qcom,kgsl-3d0), y el chown de vendor_init del rc del HAL.
+# Pendiente de S5, con la etiqueta que de ls -Z en el telefono: /sys/class/kgsl/kgsl-3d0/max_pwrlevel
+# (el nodo real esta bajo /sys/devices/platform/soc/5000000.qcom,kgsl-3d0), y el chown de vendor_init
+# del rc del HAL. sched_boost no: es un sysctl que solo root puede escribir, y el HAL no lo toca.

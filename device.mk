@@ -78,8 +78,9 @@ PRODUCT_PACKAGES += \
 # Power (H3, DV23, hal/power): HAL propio, IPower V6 sin ADPF y sin libperfmgr. Sustituye al de
 # ejemplo de AOSP de H1. Sin IPower declarado, HintManagerService deja SupportInfo en null y
 # system_server cae en cada arranque (H1): el nuestro devuelve siempre un SupportInfo completo, con
-# usesSessions=false, y las sesiones como no soportadas. Los boosts y modos van por msm_performance,
-# sched_boost y el nivel de kgsl. Para volver al de ejemplo, revertir este commit.
+# usesSessions=false, y las sesiones como no soportadas. Los boosts y modos van por msm_performance
+# y el nivel de kgsl (sched_boost no: solo root lo escribe). Para volver al de ejemplo, revertir los
+# commits de hal/power.
 # No anadir a la vez android.hardware.power-service de vendor/qcom/opensource/power: tambien declara
 # IPower/default.
 PRODUCT_PACKAGES += \

@@ -15,7 +15,7 @@
  */
 
 // IPower V6 for tucana without ADPF (DV23): no hint sessions, no FMQ channel, no headroom. The
-// boosts and modes write msm_performance, sched_boost and the kgsl power level.
+// boosts and modes write msm_performance and the kgsl power level.
 
 #pragma once
 
@@ -94,7 +94,6 @@ class Power : public BnPower {
 
     Node mCpuMinFreq;
     Node mCpuMaxFreq;
-    Node mSchedBoost;
     Node mGpuMaxPwrlevel;
 
     std::thread mThread;
