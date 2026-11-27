@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 The OpenUI Project
+     SPDX-License-Identifier: Apache-2.0
+
+     [openui] V10/K6: input devices that InputManagerService must not open.
+     drv260x:haptics is the DRV2604L force-feedback device; the vibrator HAL
+     (vendor.qti.hardware.vibrator.service) owns it. Without this list
+     EventHub opens it as an input VIBRATOR and competes with the HAL.
+-->
+<devices>
+    <device name="drv260x:haptics"/>
+</devices>

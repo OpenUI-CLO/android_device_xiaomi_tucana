@@ -72,6 +72,16 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.power-service.example
 
+# Vibrador (H3, K6, V10): el HAL AIDL de CLO (fork openui/a16 de vendor/qcom/opensource/vibrator), en
+# IVibrator V1 y con el input drv260x:haptics del driver de Xiaomi. Trae su rc y su fragmento VINTF;
+# la etiqueta esta en sepolicy_vndr qva (file_contexts y hal_vibrator.te). No se hereda
+# vibrator-vendor-product.mk: copiaria el excluded-input-devices.xml de CLO, con otros nombres. El
+# nuestro saca drv260x:haptics de InputManager para que solo lo abra el HAL.
+PRODUCT_PACKAGES += \
+    vendor.qti.hardware.vibrator.service
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/excluded-input-devices.xml:$(TARGET_COPY_OUT_VENDOR)/etc/excluded-input-devices.xml
+
 # Audio (H1, V17): el servicio HIDL de AOSP con el primary stub de libhardware (audio.primary.default,
 # sin sonido) y r_submix. Sin HAL de audio, AudioFlinger::onFirstRef usa un DevicesFactoryHal nulo y
 # audioserver cae en bucle. En H4 se anade audio.primary.sm6150 (hw_get_module lo prefiere a .default)
