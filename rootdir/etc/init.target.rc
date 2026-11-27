@@ -19,9 +19,6 @@ on fs
 
 on late-fs
     mount_all --late
-    # Traza de H2b: el resultado en cuanto vuelve mount_all. Una accion por propiedad iria a la cola detras
-    # de post-fs-data y, si este se queda en un wait_for_prop, no saldria nunca. Se quita al cerrar H2.
-    write /dev/kmsg "openui-h2: mount_all.late: crypto.type=${ro.crypto.type:-ninguno} crypto.state=${ro.crypto.state:-ninguno} metadata=${ro.crypto.metadata.enabled:-ninguno} fstype=${ro.fstype.data:-ninguno}"
 
 # configstore, parado (H1-1). base_vendor.mk lo instala por el API 28 de lanzamiento, pero solo esta en la
 # FCM 4: con target-level 5 no puede ir en el manifest, y sin el aborta al registrarse y cae en bucle.
@@ -34,16 +31,3 @@ service vendor.configstore-hal /vendor/bin/hw/android.hardware.configstore@1.1-s
     user system
     group system
     disabled
-
-# Trazas de H2 en kmsg (y en pstore si no hay adb). Solo para las pruebas de T2: se quitan al cerrar H2.
-on property:vendor.sys.listeners.registered=*
-    write /dev/kmsg "openui-h2: listeners.registered=${vendor.sys.listeners.registered}"
-
-on property:keystore.module_hash.sent=*
-    write /dev/kmsg "openui-h2: module_hash.sent=${keystore.module_hash.sent}"
-
-on property:ro.crypto.state=*
-    write /dev/kmsg "openui-h2: crypto.state=${ro.crypto.state} type=${ro.crypto.type:-ninguno}"
-
-on property:sys.user.0.ce_available=*
-    write /dev/kmsg "openui-h2: user0.ce_available=${sys.user.0.ce_available}"
