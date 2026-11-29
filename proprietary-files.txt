@@ -88,3 +88,8 @@ vendor/firmware/ipa_fws.b01
 vendor/firmware/ipa_fws.b02
 vendor/firmware/ipa_fws.b03
 vendor/firmware/ipa_fws.b04
+
+# QG (H3, h3-2): hvdcp_opti es el demonio de QTI que calcula el SOC, la OCV y la ESR con los datos de
+# /dev/qg y los devuelve al kernel. Sin el, el porcentaje se queda en el del arranque. Solo pide bibliotecas
+# del sistema. Su rc es propio (init.target.rc), como en LineageOS: sin el rc ni el script de QTI.
+vendor/bin/hvdcp_opti

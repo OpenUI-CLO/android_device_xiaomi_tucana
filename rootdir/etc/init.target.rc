@@ -35,6 +35,19 @@ on post-fs-data
     # Registros de ipacm, como el ipacm-diag.rc de la MIUI.
     mkdir /data/vendor/ipa 0770 radio radio
 
+on charger
+    start vendor.hvdcp_opti
+
+# QG (H3, h3-2): hvdcp_opti, de la MIUI R, con un rc propio como el de LineageOS (root, sin el script de
+# QTI que cambia el propietario de los nodos de sysfs). sepolicy_vndr ya lo etiqueta (vendor_hvdcp) y
+# ueventd da /dev/qg y /dev/qg_battery a system. Guarda el estado de la bateria en
+# /mnt/vendor/persist/hvdcp_opti (lo crea init.qcom.rc).
+service vendor.hvdcp_opti /vendor/bin/hvdcp_opti
+    class main
+    user root
+    group system wakelock
+    capabilities BLOCK_SUSPEND WAKE_ALARM
+
 # configstore, parado (H1-1). base_vendor.mk lo instala por el API 28 de lanzamiento, pero solo esta en la
 # FCM 4: con target-level 5 no puede ir en el manifest, y sin el aborta al registrarse y cae en bucle.
 # disable_configstore no sirve en A16 (Soong no pasa a Make un modulo no instalable). Esta definicion se lee
