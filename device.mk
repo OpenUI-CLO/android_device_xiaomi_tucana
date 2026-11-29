@@ -169,6 +169,11 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     FrameworksResTucana
 
+# IPA (H3, h3-2): ipacm entra por dependencias, pero su IPACM_cfg.xml no (ipacm_vendor_product.mk no se
+# hereda). Es el de CLO, igual byte a byte al de la MIUI.
+PRODUCT_PACKAGES += \
+    IPACM_cfg.xml
+
 # Blobs de la MIUI R (V6): la lista, en proprietary-files.txt; los ficheros, en el repo privado
 # vendor/xiaomi/tucana, que genera extract-files.py.
 $(call inherit-product, vendor/xiaomi/tucana/tucana-vendor.mk)

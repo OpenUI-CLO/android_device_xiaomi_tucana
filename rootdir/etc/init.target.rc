@@ -23,6 +23,18 @@ on fs
 on late-fs
     mount_all --late
 
+# IPA (H3, h3-2): como el init.target.rc de CLO para sm6150. La escritura pone en cola la carga de ipa_fws
+# (ipa3_write) y, tras ella, ipa3_post_init, que despierta a ipacm (post-fs-data). Va con el firmware en
+# /vendor/firmware: sin el, el PIL falla e ipa_assert() hace BUG().
+on post-fs
+    # RLIMIT_MEMLOCK a 64 MB, como CLO.
+    setrlimit 8 67108864 67108864
+    write /dev/ipa 1
+
+on post-fs-data
+    # Registros de ipacm, como el ipacm-diag.rc de la MIUI.
+    mkdir /data/vendor/ipa 0770 radio radio
+
 # configstore, parado (H1-1). base_vendor.mk lo instala por el API 28 de lanzamiento, pero solo esta en la
 # FCM 4: con target-level 5 no puede ir en el manifest, y sin el aborta al registrarse y cae en bucle.
 # disable_configstore no sirve en A16 (Soong no pasa a Make un modulo no instalable). Esta definicion se lee
