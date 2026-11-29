@@ -1,0 +1,7 @@
+# OpenUI, tucana. Vendor property labels that sepolicy_vndr gets wrong or leaves out.
+
+# hvdcp_opti (MIUI R blob, h3-2) reads persist.vendor.std_pd.* with an underscore, but
+# sepolicy_vndr qva/vendor/common/property_contexts labels persist.vendor.std-pd. with a hyphen,
+# so these props would fall to the default context and, in enforcing, vendor_hvdcp could not
+# read them nor vendor_init set them. Same label as the rest of the hvdcp_opti props.
+persist.vendor.std_pd.                       u:object_r:vendor_hvdcp_opti_prop:s0
