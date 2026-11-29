@@ -42,6 +42,8 @@ on charger
 # QTI que cambia el propietario de los nodos de sysfs). sepolicy_vndr ya lo etiqueta (vendor_hvdcp) y
 # ueventd da /dev/qg y /dev/qg_battery a system. Guarda el estado de la bateria en
 # /mnt/vendor/persist/hvdcp_opti (lo crea init.qcom.rc).
+# OpenUI (h3-3): standard PD and PPS are turned off by property (persist.vendor.std_pd.disallowed and
+# persist.vendor.pps.disallowed in device.mk); it stays for the QG, SOH and connector protection.
 service vendor.hvdcp_opti /vendor/bin/hvdcp_opti
     class main
     user root
