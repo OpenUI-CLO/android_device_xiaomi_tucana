@@ -177,7 +177,7 @@ PRODUCT_PACKAGES += \
 # OpenUI (H3, h3-3): hvdcp_opti (MIUI R blob, rootdir/etc/init.target.rc) without its standard PD and
 # PPS modules. We only want it for the QG gauge, SOH and the connector thermal protection (CTM): the
 # pack is not genuine and the phone is charged from a 5 W charger, so it must not negotiate higher
-# PDOs through usbpd0/select_pdo. The names are the ones the blob reads (its strings); std_pd needs the
+# PDOs through usbpd0/select_pdo. The names are the ones the blob reads (its strings); std_pd gets its
 # label from sepolicy/vendor/property_contexts. Leave hvdcp_opti.disallowed, qg.disable and
 # soh.disable alone: they would stop the gauge. No cp/tb: neither module registers on tucana (no
 # parallel or charge_pump_master psy). log_level stays at its default so it does not flood dmesg.

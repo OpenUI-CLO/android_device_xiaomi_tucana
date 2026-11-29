@@ -2,6 +2,7 @@
 
 # hvdcp_opti (MIUI R blob, h3-2) reads persist.vendor.std_pd.* with an underscore, but
 # sepolicy_vndr qva/vendor/common/property_contexts labels persist.vendor.std-pd. with a hyphen,
-# so these props would fall to the default context and, in enforcing, vendor_hvdcp could not
-# read them nor vendor_init set them. Same label as the rest of the hvdcp_opti props.
+# so these props fall to vendor_default_prop (persist.vendor. in system/sepolicy). vendor_init
+# can set that and vendor_hvdcp can read it, but vendor_hvdcp cannot set it (neverallow outside
+# init/vendor_init). Same label as the rest of the hvdcp_opti props, which it may set.
 persist.vendor.std_pd.                       u:object_r:vendor_hvdcp_opti_prop:s0
