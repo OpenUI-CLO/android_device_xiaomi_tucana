@@ -196,6 +196,17 @@ PRODUCT_VENDOR_PROPERTIES += \
     persist.vendor.std_pd.disallowed=1 \
     persist.vendor.pps.disallowed=1
 
+# OpenUI (H4, h4-1): QRTR name service and service locator, built from source (qrtr/ and pd-mapper/,
+# copies of device/linaro/dragonboard/shared/utils with the msm-4.14 changes). The kernel has no
+# in-kernel name service (net/qrtr has no ns.c): without qrtr-ns no QMI lookup resolves, and without
+# pd-mapper audio waits 20 minutes for the service locator. vendor.qrtr-ns is in init.qcom.rc;
+# vendor.pd_mapper comes with pd-mapper (pd-mapper.rc). Both are labelled by sepolicy_vndr.
+# qrtr-lookup is a debug tool that lists the registered services.
+PRODUCT_PACKAGES += \
+    qrtr-ns \
+    qrtr-lookup \
+    pd-mapper
+
 # Blobs de la MIUI R (V6): la lista, en proprietary-files.txt; los ficheros, en el repo privado
 # vendor/xiaomi/tucana, que genera extract-files.py.
 $(call inherit-product, vendor/xiaomi/tucana/tucana-vendor.mk)
