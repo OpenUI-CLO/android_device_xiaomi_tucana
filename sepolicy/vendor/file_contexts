@@ -9,3 +9,11 @@
 /(vendor|system/vendor)/bin/hw/android\.hardware\.usb-service\.tucana       u:object_r:hal_usb_default_exec:s0
 /(vendor|system/vendor)/bin/hw/android\.hardware\.memtrack-service\.tucana  u:object_r:hal_memtrack_default_exec:s0
 /(vendor|system/vendor)/bin/hw/android\.hardware\.power-service\.tucana     u:object_r:hal_power_default_exec:s0
+
+# Non-A/B firmware partitions of tucana. CLO msmsteppe labels only the _[ab] names
+# (sepolicy_vndr generic/vendor/msmsteppe/file_contexts:62,67,73); same types as there. As plain
+# block_device, fsck could be allowed on them in permissive; with these labels it stays denied in
+# enforcing (sepolicy_vndr fsck.te only grants persist and qmcs).
+/dev/block/platform/soc/1d84000\.ufshc/by-name/modem        u:object_r:vendor_modem_block_device:s0
+/dev/block/platform/soc/1d84000\.ufshc/by-name/bluetooth    u:object_r:vendor_modem_block_device:s0
+/dev/block/platform/soc/1d84000\.ufshc/by-name/dsp          u:object_r:vendor_custom_ab_block_device:s0
