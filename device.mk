@@ -42,6 +42,13 @@ PRODUCT_PRODUCT_PROPERTIES += \
 PRODUCT_SYSTEM_PROPERTIES += \
     persist.sys.disable_rescue=true
 
+# OpenUI (S5): persist.backup.ntpServer (device/qcom/qssi/common64.mk) is a system property read by
+# NtpTrustedTime in system_server. From vendor/build.prop vendor_init cannot set it (default_prop,
+# neverallow outside init) and vendor cannot label a non-vendor name. Same place as QSSI's system.prop.
+PRODUCT_VENDOR_PROPERTY_BLACKLIST += persist.backup.ntpServer
+PRODUCT_SYSTEM_PROPERTIES += \
+    persist.backup.ntpServer=0.pool.ntp.org
+
 # Sin ella, con API 28 vold usa el formato 1 de dm-default-key y /data no monta (DV17).
 PRODUCT_VENDOR_PROPERTIES += \
     ro.crypto.dm_default_key.options_format.version=2
