@@ -1,0 +1,5 @@
+# OpenUI, tucana (S5). SurfaceFlinger::init reads service.sf.prime_shader_cache, which QSSI system_ext
+# labels system_display_prime_shader_prop (device/qcom/sepolicy generic/private/property_contexts) with
+# no reader. The upstream place is device/qcom/sepolicy generic/private/surfaceflinger.te; it goes here
+# because we do not fork that repo.
+get_prop(surfaceflinger, system_display_prime_shader_prop)
