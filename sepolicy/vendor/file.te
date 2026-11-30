@@ -1,0 +1,7 @@
+# OpenUI, tucana. Our own file types (S5).
+
+# /sys/block/sda/queue/discard_max_bytes, written by init (system/core/rootdir/init.rc, init.qcom.rc).
+type vendor_sysfs_block_discard, fs_type, sysfs_type;
+
+# /proc/last_kmsg of our kernel (fs/pstore, CONFIG_PSTORE_LAST_KMSG=y in vendor/tucana.config).
+type vendor_proc_last_kmsg, fs_type, proc_type;

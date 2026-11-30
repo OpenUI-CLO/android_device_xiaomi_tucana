@@ -1,0 +1,7 @@
+# OpenUI, tucana (S5).
+
+# discard_max_bytes (genfs_contexts). init may not write plain sysfs (private/init.te).
+allow init vendor_sysfs_block_discard:file w_file_perms;
+
+# init.rc chowns and chmods /proc/last_kmsg; init's generic setattr rule excludes proc_type.
+allow init vendor_proc_last_kmsg:file { getattr setattr };
