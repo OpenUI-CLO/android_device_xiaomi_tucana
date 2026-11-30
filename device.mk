@@ -122,8 +122,10 @@ PRODUCT_PACKAGES += \
 # audioserver cae en bucle. En H4 se anade audio.primary.sm6150 (hw_get_module lo prefiere a .default)
 # y la configuracion de APM de CLO; el servicio y el manifest siguen igual. La politica de APM es la
 # generica de AOSP (primary + r_submix); sus prebuilt_etc estan en un soong_namespace, y sin anadirlo
-# m los ignora sin error y APM cae a su configuracion interna (solo primary). Sin audio_effects.xml de
-# vendor, el HAL de efectos lee el de /system (framework-audio_effects.xml, 7 bibliotecas de soundfx).
+# m los ignora sin error y APM cae a su configuracion interna (solo primary).
+# OpenUI (S5): audio_effects.xml goes on vendor. The effects HAL (hal_audio_default) may not read
+# /system/etc (neverallow, private/domain.te). It is AOSP's generic one; its 7 soundfx libraries are
+# already in /vendor/lib*/soundfx. CLO's replaces it in H4.
 PRODUCT_SOONG_NAMESPACES += frameworks/av/services/audiopolicy/config
 PRODUCT_PACKAGES += \
     android.hardware.audio.service \
@@ -137,6 +139,8 @@ PRODUCT_PACKAGES += \
     audio_policy_volumes.xml \
     default_volume_tables.xml \
     surround_sound_configuration_5_0.xml
+PRODUCT_COPY_FILES += \
+    frameworks/av/media/libeffects/data/audio_effects.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_effects.xml
 
 # Pantalla (V8): composer 2.4 de AOSP en passthrough, que carga hwcomposer.qcom; mapper, allocator y
 # gralloc de hardware/qcom/display. Las tres bibliotecas de commonsys/display las cargan tambien los
