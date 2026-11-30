@@ -1,0 +1,11 @@
+# OpenUI, tucana (S5).
+
+# BootReceiver reads /proc/last_kmsg into dropbox (SYSTEM_LAST_KMSG); it already reads pstorefs.
+allow system_server vendor_proc_last_kmsg:file r_file_perms;
+
+# The QSSI framework probes QTI tuning properties (vendor.appcompact.*, ro.vendor.perf.*,
+# ro.vendor.qti.sys.fw.*, vendor.perf.*, ...) that nothing in our vendor sets, so they fall to
+# vendor_default_prop, which coredomain may not read (neverallow, private/property.te). AOSP dontaudits
+# only read for surfaceflinger, bootanim and apps; open, getattr and map are added because they only
+# show up in permissive. If a functional read of a vendor property ever hides here, label it instead.
+dontaudit system_server vendor_default_prop:file { read open getattr map };
