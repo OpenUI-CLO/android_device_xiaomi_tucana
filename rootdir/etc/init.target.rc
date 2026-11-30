@@ -29,7 +29,7 @@ on late-fs
 # subsysN is numbered in probe order (adsp, cdsp, modem, venus, npu, ipa_fws and a615_zap on tucana),
 # so 0-8 are all written, as LineageOS does; a missing one only logs an error. Vendor rc commands run
 # as vendor_init, which may write sysfs. post-fs: after the firmware mounts (fs) and before anything
-# boots a subsystem ("write /dev/ipa 1" below; boot_adsp and boot_cdsp in early-boot, init.qcom.rc).
+# boots a subsystem ("write /dev/ipa 1" below; boot_adsp in early-boot, init.qcom.rc; boot_cdsp below).
 on post-fs
     write /sys/bus/msm_subsys/devices/subsys0/restart_level related
     write /sys/bus/msm_subsys/devices/subsys1/restart_level related
@@ -40,6 +40,14 @@ on post-fs
     write /sys/bus/msm_subsys/devices/subsys6/restart_level related
     write /sys/bus/msm_subsys/devices/subsys7/restart_level related
     write /sys/bus/msm_subsys/devices/subsys8/restart_level related
+
+# OpenUI (H4, h4-1b): the CDSP boots only on request. init.qcom.rc no longer writes boot_cdsp in
+# early-boot: in h4-1, with the CDSP up and nothing using it (no cdsprpcd, no camera), the SoC never
+# reached aosd/cxsd/ddr. Unset or 0, the CDSP stays down (firmware visible, subsystem OFFLINING).
+# Persistent properties load in post-fs-data, so with =1 it boots then, after qrtr-ns and pd-mapper.
+# For the A/B on the phone: setprop persist.vendor.openui.boot_cdsp 1 and reboot.
+on property:persist.vendor.openui.boot_cdsp=1
+    write /sys/kernel/boot_cdsp/boot 1
 
 # IPA (H3, h3-2): como el init.target.rc de CLO para sm6150. La escritura pone en cola la carga de ipa_fws
 # (ipa3_write) y, tras ella, ipa3_post_init, que despierta a ipacm (post-fs-data). Va con el firmware en
