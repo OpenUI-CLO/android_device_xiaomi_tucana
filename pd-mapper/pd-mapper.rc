@@ -1,0 +1,11 @@
+# OpenUI (H4, h4-1): service locator for the kernel (service-locator.c) and the DSPs. Same service
+# name, class, user and group as the MIUI R init.target.rc. user/group system: the modem partition
+# is mounted with uid=gid=1000 and no access for others, and the *.jsn files are read from its
+# image/ directory (mounted in "on fs", long before class core starts in "on boot").
+# vendor.qrtr-ns (init.qcom.rc) is defined earlier and so starts first. Not oneshot on purpose: when
+# qrtr-ns binds the control port the kernel resets every QRTR socket (ENETRESET) and pd-mapper
+# exits; init restarts it and it publishes again.
+service vendor.pd_mapper /vendor/bin/pd-mapper
+    class core
+    user system
+    group system

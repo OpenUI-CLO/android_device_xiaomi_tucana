@@ -1,0 +1,36 @@
+// OpenUI (H4, h4-1): protection domain mapper (the QMI service locator the kernel waits for, service
+// 0x40 instance 1), from source. Copy of device/linaro/dragonboard/shared/utils/pd-mapper
+// (ks-aosp.lnx.16.0.r1-rel, 7922660). Changes, marked "OpenUI" in the code:
+//   pd-mapper.c: the *.jsn files are read from /vendor/firmware_mnt/image (or the directory given as
+//   argument) instead of being located through /sys/class/remoteproc, which msm-4.14 does not have.
+// Labelled vendor_pd_mapper_exec by sepolicy_vndr (generic/vendor/common/file_contexts).
+
+package {
+    default_applicable_licenses: [
+        "device_xiaomi_tucana_pd-mapper_license",
+    ],
+}
+
+license {
+    name: "device_xiaomi_tucana_pd-mapper_license",
+    visibility: [":__subpackages__"],
+    license_kinds: [
+        "SPDX-license-identifier-BSD",
+    ],
+    license_text: [
+        "LICENSE",
+    ],
+}
+
+cc_binary {
+    name: "pd-mapper",
+    vendor: true,
+    init_rc: ["pd-mapper.rc"],
+    srcs: [
+        "pd-mapper.c",
+        "assoc.c",
+        "json.c",
+        "servreg_loc.c",
+    ],
+    static_libs: ["libqrtr_tucana"],
+}
