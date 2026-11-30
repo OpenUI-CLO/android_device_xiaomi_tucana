@@ -1,0 +1,4 @@
+# OpenUI, tucana (S5). init.qcom.post_boot.sh (configure_memory_parameters) writes 1 to
+# /proc/sys/vm/watermark_scale_factor. Since A12 that node has its own platform type
+# (private/genfs_contexts); CLO's sepolicy_vndr (init_shell.te) only grants writes to proc.
+allow vendor_qti_init_shell proc_watermark_scale_factor:file w_file_perms;
