@@ -1,0 +1,3 @@
+# OpenUI, tucana (S5). libgui (QtiSurfaceExtension) reads vendor.display.enable_optimal_refresh_rate
+# in every Surface. sepolicy_vndr grants it to apps, system_server and surfaceflinger, but not to bootanim.
+get_prop(bootanim, vendor_display_prop)
