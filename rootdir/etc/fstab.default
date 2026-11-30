@@ -9,11 +9,15 @@
 /dev/block/by-name/userdata           /data                f2fs   noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,fsync_mode=nobarrier,inlinecrypt latemount,wait,check,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized+wrappedkey_v0,metadata_encryption=aes-256-xts:wrappedkey_v0,keydirectory=/metadata/vold/metadata_encryption,quota,reservedsize=128M,checkpoint=fs
 #/dev/block/by-name/userdata             /data                f2fs   noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,fsync_mode=nobarrier latemount,wait,check,formattable,quota,reservedsize=128M,checkpoint=fs
 /dev/block/by-name/cache                /cache               ext4   nosuid,noatime,nodev,barrier=1                             wait
-/dev/block/by-name/modem                /vendor/firmware_mnt vfat   ro,shortname=lower,uid=1000,gid=1000,dmask=227,fmask=337,context=u:object_r:firmware_file:s0 wait
-/dev/block/by-name/dsp                  /vendor/dsp          ext4   ro,nosuid,nodev,barrier=1                                  wait
+# OpenUI (S5, h3-4): the stock firmware partitions stay unmounted until their milestones (modem H6,
+# dsp H4, bluetooth H8), together with their mount points in vendor. Without the mount points the
+# mount fails with ENOENT and fs_mgr retries after check_fs, i.e. fsck_msdos -y on the stock modem
+# (seen in every boot from h2b to h3-3).
+#/dev/block/by-name/modem                /vendor/firmware_mnt vfat   ro,shortname=lower,uid=1000,gid=1000,dmask=227,fmask=337,context=u:object_r:firmware_file:s0 wait
+#/dev/block/by-name/dsp                  /vendor/dsp          ext4   ro,nosuid,nodev,barrier=1                                  wait
 # En escritura y con check desde H2, como stock (fstab.qcom de la MIUI R): los listeners de qseecomd guardan
 # ahi el estado de las TA (persist/data). Sin no_sehash_xattr: nuestro kernel no lo admite.
 /dev/block/by-name/persist              /mnt/vendor/persist  ext4   noatime,nosuid,nodev,barrier=1                             wait,check
-/dev/block/by-name/bluetooth            /vendor/bt_firmware  vfat   ro,shortname=lower,uid=1002,gid=3002,dmask=227,fmask=337,context=u:object_r:bt_firmware_file:s0 wait
+#/dev/block/by-name/bluetooth            /vendor/bt_firmware  vfat   ro,shortname=lower,uid=1002,gid=3002,dmask=227,fmask=337,context=u:object_r:bt_firmware_file:s0 wait
 /dev/block/by-name/misc                 /misc                emmc   defaults                                                   defaults
 /devices/platform/soc/a600000.ssusb/a600000.dwc3/xhci-hcd.0.auto* /storage/usbotg vfat nosuid,nodev                           wait,voldmanaged=usbotg:auto
