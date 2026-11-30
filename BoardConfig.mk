@@ -43,7 +43,11 @@ BOARD_KERNEL_CMDLINE += video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=
 BOARD_KERNEL_CMDLINE += service_locator.enable=1 swiotlb=1 androidboot.usbcontroller=a600000.dwc3
 BOARD_KERNEL_CMDLINE += loop.max_part=7 androidboot.boot_devices=soc/1d84000.ufshc
 ifneq ($(TARGET_BUILD_VARIANT),user)
+# OpenUI (S6, h3-5): SELinux enforcing. OPENUI_SELINUX_PERMISSIVE=true in the build environment brings
+# back a permissive userdebug image, for debugging (it also applies to recovery and R1).
+ifeq ($(OPENUI_SELINUX_PERMISSIVE),true)
 BOARD_KERNEL_CMDLINE += androidboot.selinux=permissive
+endif
 # Sin el limite de /dev/kmsg (10 lineas cada 5 s por fichero abierto): si no, init y ueventd se quedan sin
 # registro en dmesg y en pstore, que es lo unico que queda de un arranque fallido sin adb (R1).
 BOARD_KERNEL_CMDLINE += printk.devkmsg=on
