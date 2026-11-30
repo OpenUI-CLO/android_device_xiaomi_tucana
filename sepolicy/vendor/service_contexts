@@ -1,0 +1,5 @@
+# OpenUI, tucana (S5). QTI ActiveServices calls isDeclared() on it at boot. With a label the query
+# answers false instead of hitting default_android_service (neverallow, private/domain.te).
+# system_server is already vendor_hal_srvctracker_client (sepolicy_vndr qva/vendor/common/system_server.te),
+# so hal_attribute_service gives it find.
+vendor.qti.hardware.servicetrackeraidl.IServicetracker/default    u:object_r:vendor_hal_srvctracker_service:s0

@@ -1,0 +1,4 @@
+# OpenUI, tucana (S5). AIDL service of the QTI servicetracker HAL (the HIDL one is
+# vendor_hal_srvctracker_hwservice in sepolicy_vndr). tucana does not ship that HAL.
+type vendor_hal_srvctracker_service, hal_service_type, protected_service, service_manager_type;
+hal_attribute_service(vendor_hal_srvctracker, vendor_hal_srvctracker_service)
