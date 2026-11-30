@@ -9,12 +9,23 @@
 /dev/block/by-name/userdata           /data                f2fs   noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,fsync_mode=nobarrier,inlinecrypt latemount,wait,check,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized+wrappedkey_v0,metadata_encryption=aes-256-xts:wrappedkey_v0,keydirectory=/metadata/vold/metadata_encryption,quota,reservedsize=128M,checkpoint=fs
 #/dev/block/by-name/userdata             /data                f2fs   noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,fsync_mode=nobarrier latemount,wait,check,formattable,quota,reservedsize=128M,checkpoint=fs
 /dev/block/by-name/cache                /cache               ext4   nosuid,noatime,nodev,barrier=1                             wait
-# OpenUI (S5, h3-4): the stock firmware partitions stay unmounted until their milestones (modem H6,
-# dsp H4, bluetooth H8), together with their mount points in vendor. Without the mount points the
-# mount fails with ENOENT and fs_mgr retries after check_fs, i.e. fsck_msdos -y on the stock modem
-# (seen in every boot from h2b to h3-3).
-#/dev/block/by-name/modem                /vendor/firmware_mnt vfat   ro,shortname=lower,uid=1000,gid=1000,dmask=227,fmask=337,context=u:object_r:firmware_file:s0 wait
-#/dev/block/by-name/dsp                  /vendor/dsp          ext4   ro,nosuid,nodev,barrier=1                                  wait
+# OpenUI (H4, h4-1): modem and dsp are mounted again, read-only, with the options of stock and CLO
+# (MIUI R fstab.qcom:39-40, device/qcom/sm6150/fstab_non_AB_variant.qti:42-43). modem comes in H4, not
+# H6: adsp.mdt, cdsp.mdt and the .jsn files that pd-mapper reads are in its image/ directory, which
+# ueventd serves as firmware (ueventd.qcom.rc). dsp has the fastrpc shells and the dynamic modules.
+# AndroidBoard.mk creates both mount points in vendor.img. They must be there: when a mount fails
+# (ENOENT from h2b to h3-3), fs_mgr retries it after check_fs, i.e. fsck_msdos -y or e2fsck -y on the
+# stock partition (fs_mgr.cpp, mount_with_alternatives), and no fstab flag turns that retry off;
+# pruebas/h1-paquete.sh refuses to pack a vendor.img without them. Second write path, ext4 only and
+# even with the mount point and in enforcing: if the dsp superblock has needs_recovery or is not
+# VALID, prepare_fs_for_mount calls check_fs before the real mount, and check_fs mounts it read-write
+# (journal replay) and then runs e2fsck -y; 'noload' here would not prevent it. Hence gate h4-0
+# (pruebas/h4-previo.sh): dsp on the phone must be the stock dspso.bin, which is clean, before this
+# fstab is flashed. If it is not, drop the dsp line and mount it from init.target.rc (ro, noload):
+# init's mount never calls check_fs. No 'check' and no 'formattable' here. bluetooth stays
+# unmounted, without mount point, until H8.
+/dev/block/by-name/modem                /vendor/firmware_mnt vfat   ro,shortname=lower,uid=1000,gid=1000,dmask=227,fmask=337,context=u:object_r:firmware_file:s0 wait
+/dev/block/by-name/dsp                  /vendor/dsp          ext4   ro,nosuid,nodev,barrier=1                                  wait
 # En escritura y con check desde H2, como stock (fstab.qcom de la MIUI R): los listeners de qseecomd guardan
 # ahi el estado de las TA (persist/data). Sin no_sehash_xattr: nuestro kernel no lo admite.
 /dev/block/by-name/persist              /mnt/vendor/persist  ext4   noatime,nosuid,nodev,barrier=1                             wait,check
