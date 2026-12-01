@@ -1,7 +1,8 @@
 # OpenUI, tucana (V10): lo propio del dispositivo que init.qcom.rc importa como init.target.rc. De
 # momento, lo minimo para montar: sin el ningun rc instalado ejecuta mount_all, y /data, /cache y
 # persist no se montarian nunca (sin /data no se descomprimen los APEX: ni ART ni adbd).
-# Los servicios de QTI (rmt_storage, pd-mapper, thermal-engine...) entraran con sus blobs.
+# Los servicios de QTI que solo existen como blob (rmt_storage, thermal-engine...) entraran con sus
+# blobs; qrtr-ns y pd-mapper se compilan de fuente (device.mk) y traen su propio rc.
 
 on init
     # Los scripts de QTI y ro.frp.pst usan /dev/block/bootdevice.
@@ -29,7 +30,8 @@ on late-fs
 # subsysN is numbered in probe order (adsp, cdsp, modem, venus, npu, ipa_fws and a615_zap on tucana),
 # so 0-8 are all written, as LineageOS does; a missing one only logs an error. Vendor rc commands run
 # as vendor_init, which may write sysfs. post-fs: after the firmware mounts (fs) and before anything
-# boots a subsystem ("write /dev/ipa 1" below; boot_adsp in early-boot, init.qcom.rc; boot_cdsp below).
+# boots a subsystem ("write /dev/ipa 1" below; boot_cdsp and boot_adsp, by property, from
+# post-fs-data on; init.qcom.rc no longer writes either of them).
 on post-fs
     write /sys/bus/msm_subsys/devices/subsys0/restart_level related
     write /sys/bus/msm_subsys/devices/subsys1/restart_level related
@@ -48,6 +50,46 @@ on post-fs
 # For the A/B on the phone: setprop persist.vendor.openui.boot_cdsp 1 and reboot.
 on property:persist.vendor.openui.boot_cdsp=1
     write /sys/kernel/boot_cdsp/boot 1
+
+# OpenUI (H4, h4-2a): audio kernel modules, ADSP and FastRPC daemons on request. With none of these
+# properties set the phone boots as in h4-1b: no module is loaded (so /sys/kernel/boot_adsp does not
+# exist), the ADSP and the CDSP stay down and no FastRPC daemon runs. Everything is behind a switch
+# because a DSP that is up with nothing serving it can keep the SoC out of deep sleep (the CDSP in
+# h4-1), and an oops while loading a module reboots the phone (panic_on_oops).
+#   vendor.openui.audio_modules=1          modprobe of /vendor/lib/modules/modules.load (26 modules)
+#   vendor.openui.boot_adsp=1              boot the ADSP and start both adsprpcd; waits for the modules
+#   persist.vendor.openui.audio_modules=1  the same on every boot
+#   persist.vendor.openui.boot_adsp=1      the same on every boot
+#   persist.vendor.openui.cdsprpcd=1       start cdsprpcd (the CDSP itself: persist.vendor.openui.boot_cdsp)
+# The vendor.openui.* ones last until the next reboot, which is the way back. The persistent ones
+# load in post-fs-data, with the firmware partitions already mounted, and only set the volatile
+# ones, so both paths run the same actions. The order in which the two are set does not matter: the
+# ADSP action also needs audio_modules_loaded.
+# Loading the modules does not boot the ADSP: the probe of adsp_loader only creates
+# /sys/kernel/boot_adsp/boot, and the firmware is requested when 1 is written there.
+# -s copies what modprobe says to the kernel log, so a module that fails to load is named in dmesg.
+# Known limit: init does not stop an action when an exec fails, so audio_modules_loaded=1 means
+# "modprobe ran", not "every module loaded". If the load fails and boot_adsp is 1, the write goes
+# to a node that may not exist (one error in the log) and both adsprpcd start with no ADSP. init
+# has no condition on files: pruebas/h1-paquete.sh checks the modules of the package against its
+# kernel before flashing, and pruebas/h1-explorar.sh compares /proc/modules with the list.
+on property:vendor.openui.audio_modules=1
+    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s --all=/vendor/lib/modules/modules.load
+    setprop vendor.openui.audio_modules_loaded 1
+
+on property:persist.vendor.openui.audio_modules=1
+    setprop vendor.openui.audio_modules 1
+
+on property:vendor.openui.boot_adsp=1 && property:vendor.openui.audio_modules_loaded=1
+    write /sys/kernel/boot_adsp/boot 1
+    start vendor.adsprpcd
+    start vendor.adsprpcd_audiopd
+
+on property:persist.vendor.openui.boot_adsp=1
+    setprop vendor.openui.boot_adsp 1
+
+on property:persist.vendor.openui.cdsprpcd=1
+    start vendor.cdsprpcd
 
 # OpenUI (H4, h4-2a): FastRPC daemons, MIUI R blobs (proprietary-files.txt). They serve the requests
 # of their DSP (files of /vendor/dsp, the dynamic libraries of its protection domains). Users and
