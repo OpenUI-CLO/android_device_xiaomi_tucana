@@ -58,8 +58,10 @@ on property:persist.vendor.openui.boot_cdsp=1
 # h4-1), and an oops while loading a module reboots the phone (panic_on_oops).
 #   vendor.openui.audio_modules=1          modprobe of /vendor/lib/modules/modules.load (26 modules)
 #   vendor.openui.boot_adsp=1              boot the ADSP and start both adsprpcd; waits for the modules
+#   vendor.openui.sensorspd=1              also start the adsprpcd of the sensors PD (h4-2a2, see below)
 #   persist.vendor.openui.audio_modules=1  what an armed boot copies to vendor.openui.audio_modules
 #   persist.vendor.openui.boot_adsp=1      what an armed boot copies to vendor.openui.boot_adsp
+#   persist.vendor.openui.sensorspd=1      what an armed boot copies to vendor.openui.sensorspd
 #   persist.vendor.openui.armed=1          arm the next boot, and only that one
 #   persist.vendor.openui.cdsprpcd=1       start cdsprpcd (the CDSP itself: persist.vendor.openui.boot_cdsp)
 # The vendor.openui.* ones last until the next reboot, which is the way back. The order in which the
@@ -92,8 +94,26 @@ on property:vendor.openui.audio_modules=1
 on early-boot && property:persist.vendor.openui.armed=1
     setprop persist.vendor.openui.armed 0
     setprop vendor.openui.armed 1
+    setprop vendor.openui.sensorspd ${persist.vendor.openui.sensorspd:-0}
     setprop vendor.openui.audio_modules ${persist.vendor.openui.audio_modules:-0}
     setprop vendor.openui.boot_adsp ${persist.vendor.openui.boot_adsp:-0}
+
+# OpenUI (H4, h4-2a2): the daemon of the sensors PD, on request. In h4-2a the ADSP of MIUI crashed
+# 40.06 s after every "Brought out of reset" with "sensor_process ... USER-PD DOG detects stalled
+# initialization": its sensors PD comes up (PDR says msm/adsp/sensor_pd is up) but never finishes
+# its initialization. Stock runs "adsprpcd sensorspd" as class core, so it is already there when
+# the ADSP boots; this switch is to find out whether that daemon is what the PD waits for.
+# It starts only when the ADSP was asked for (same conditions as the action below), never alone: a
+# daemon with no DSP only retries every 25 ms. This action is written before the one that boots
+# the ADSP on purpose: init queues the actions that a property change makes true in file order
+# (ActionManager::ExecuteOneCommand), so when the last of the three properties is set the daemon
+# is started first and is already retrying when the ADSP leaves reset, as in stock, and none of
+# the 40 s of the watchdog are spent. If vendor.openui.sensorspd is set when the ADSP is already
+# up, the daemon starts then: in time if that is within 40 s of the reset, and otherwise it is
+# there for the next restart of the ADSP (the other two adsprpcd kept their pid across restarts).
+# Without the switch nothing changes from h4-2a. There is no switch to stop it.
+on property:vendor.openui.sensorspd=1 && property:vendor.openui.boot_adsp=1 && property:vendor.openui.audio_modules_loaded=1
+    start vendor.adsprpcd_sensorspd
 
 on property:vendor.openui.boot_adsp=1 && property:vendor.openui.audio_modules_loaded=1
     write /sys/kernel/boot_adsp/boot 1
@@ -107,9 +127,16 @@ on property:persist.vendor.openui.cdsprpcd=1
 # of their DSP (files of /vendor/dsp, the dynamic libraries of its protection domains). Users and
 # groups are those of the stock rc files (vendor.qti.adsprpc-sscrpc-service.rc and
 # vendor.qti.cdsprpc-service.rc), but every service is disabled: nothing starts them at boot, because
-# a daemon whose DSP is down has nothing to serve and only keeps retrying. No sensors PD
-# (vendor.adsprpcd_sensorspd) until there are sensors (H5). sepolicy_vndr labels both binaries
-# (vendor_adsprpcd, vendor_cdsprpcd) and ueventd.qcom.rc gives /dev/adsprpc-smd to system.
+# a daemon whose DSP is down has nothing to serve and only keeps retrying. sepolicy_vndr labels both
+# binaries (vendor_adsprpcd, vendor_cdsprpcd) and ueventd.qcom.rc gives /dev/adsprpc-smd to system.
+# vendor.adsprpcd_sensorspd (h4-2a2) is the same binary with another argument, so the same domain;
+# the kernel takes "sensorspd" as an attach to the static sensors PD (FASTRPC_INIT_ATTACH_SENSORS,
+# drivers/char/adsprpc.c). Through it the PD reads and writes its registry: adsprpcd.te already
+# allows vendor_persist_sensors_file (create) and mnt_vendor_file, every domain may read
+# vendor_configs_file and vendor_sysfs_soc, and /mnt/vendor/persist/sensors should still belong to
+# system from MIUI (its init chowns it on every boot; ours leaves that directory alone, to be
+# checked on the phone). We ship none of /vendor/etc/sensors (sns_reg_config, config/*.json) yet:
+# the sensors themselves are H5.
 service vendor.adsprpcd /vendor/bin/adsprpcd
     class main
     user system
@@ -120,6 +147,12 @@ service vendor.adsprpcd_audiopd /vendor/bin/adsprpcd audiopd
     class main
     user media
     group media
+    disabled
+
+service vendor.adsprpcd_sensorspd /vendor/bin/adsprpcd sensorspd
+    class core
+    user system
+    group system
     disabled
 
 service vendor.cdsprpcd /vendor/bin/cdsprpcd
