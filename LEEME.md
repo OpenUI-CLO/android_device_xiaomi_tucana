@@ -64,6 +64,27 @@ sirve para comprobar si lo que le falta es su demonio de Android, que en stock e
   `vendor_sysfs_graphics`; la nuestra no). Si el demonio solo no basta, lo siguiente es `sns_reg_config` y
   los `.json`, y la regla de sepolicy cuando salga su avc.
 
+Guion de la prueba (con `adb root`; el orden de los `setprop` importa):
+
+1. `adb shell setprop vendor.openui.audio_modules 1`
+2. `adb shell setprop vendor.openui.sensorspd 1`, ANTES que el del ADSP.
+3. `adb shell setprop vendor.openui.boot_adsp 1`
+4. Enseguida, antes de que el bufer de logcat ruede, el logcat del demonio a un fichero, por su pid completo:
+   `adb shell "ps -A -o PID,ARGS | grep '[a]dsprpcd'"` (con `[a]`, grep no se lista a si mismo; el pid es el
+   de la linea que acaba en `sensorspd`) y `adb logcat -d --pid=<pid> > sensorspd-logcat.txt`.
+5. Que init ha corrido la accion: en `adb shell dmesg | grep 'processing action (vendor.openui'`. init la
+   imprime con las propiedades ordenadas por nombre, no en el orden del rc:
+   `processing action (vendor.openui.audio_modules_loaded=1 && vendor.openui.boot_adsp=1 && vendor.openui.sensorspd=1)`,
+   y la del demonio sale antes que la del ADSP, que es
+   `(vendor.openui.audio_modules_loaded=1 && vendor.openui.boot_adsp=1)`. Despues,
+   `starting service 'vendor.adsprpcd_sensorspd'`.
+6. Con el ADSP mas de un minuto arriba, `bash h1-explorar.sh`: sin caida a los 40 s, el demonio era lo que
+   faltaba.
+7. OBLIGATORIO antes de dar la prueba por fallida: mirar las avc de `adsprpcd`, en
+   `adb shell dmesg | grep 'avc: ' | grep adsprpcd` y en `adb logcat -d -b all | grep 'avc: ' | grep adsprpcd`
+   (h1-explorar.sh tambien las cuenta por dominio). Si hay alguna, lo que falla puede ser la sepolicy y no el
+   demonio: «el demonio solo no basta» no se puede concluir hasta permitirlas y repetir.
+
 ## Pendiente
 
 - dtbo propia desde nuestras overlays (hoy, la de stock de vendor/xiaomi/tucana);

@@ -64,8 +64,9 @@ on property:persist.vendor.openui.boot_cdsp=1
 #   persist.vendor.openui.sensorspd=1      what an armed boot copies to vendor.openui.sensorspd
 #   persist.vendor.openui.armed=1          arm the next boot, and only that one
 #   persist.vendor.openui.cdsprpcd=1       start cdsprpcd (the CDSP itself: persist.vendor.openui.boot_cdsp)
-# The vendor.openui.* ones last until the next reboot, which is the way back. The order in which the
-# two are set does not matter: the ADSP action also needs audio_modules_loaded.
+# The vendor.openui.* ones last until the next reboot, which is the way back. audio_modules and
+# boot_adsp can be set in either order (the ADSP action also needs audio_modules_loaded), but
+# sensorspd has to be set before boot_adsp: see the action of the sensors PD daemon below.
 # The persistent ones are single use. An oops while a module loads, or an ADSP whose restart fails,
 # is a panic; if the persistent properties alone repeated the load on every boot, that would be a
 # boot loop with fastboot and a reflash as the only way out, and it would come back with the next
