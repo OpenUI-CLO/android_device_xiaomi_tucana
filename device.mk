@@ -207,6 +207,26 @@ PRODUCT_PACKAGES += \
     qrtr-lookup \
     pd-mapper
 
+# OpenUI (H4, h4-2a3): sns_reg_config, the file that tells the sensors PD of the ADSP where its
+# registry is. The PD asks for /vendor/etc/sensors/sns_reg_config through "adsprpcd sensorspd"; in
+# h4-2a2, without it, the PD was left with an empty registry path, tried /../sns_reg_version on the
+# read-only root and asserted (SNS_REG_INIT, sns_registry_sensor.c:94), taking the ADSP down every
+# 1.7 s. The file is ours (configs/sensors), not a copy from the private repo: it is ten lines of
+# key=value that the firmware of the ADSP defines, so the keys and paths cannot differ from the
+# stock ones. No comments inside it: nothing says the parser of the PD skips them.
+#   version=1    compared with registry/sns_reg_version in persist; a different value makes the PD
+#                parse every .json again. 1 is what MIUI wrote there, so nothing is rebuilt.
+#   file=<name>  the sysfs node of each key of the "config" block of the .json files (all 37 match
+#                on hw_platform TUCANA and soc_id 365, which is what our kernel reports).
+#   file=output  the parsed registry, in the persist partition: the PD reads AND writes it.
+#   property=    two flag files of stock; nothing we ship creates them.
+# There is no file=input: the firmware defaults to /vendor/etc/sensors/config, the .json files of
+# MIUI (proprietary-files.txt). Both are plain files that nothing reads until the daemon of the
+# sensors PD runs, and that is behind vendor.openui.sensorspd (init.target.rc). Label:
+# vendor_configs_file, from /vendor/etc(/.*)? of the platform file_contexts, readable by every domain.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/sensors/sns_reg_config:$(TARGET_COPY_OUT_VENDOR)/etc/sensors/sns_reg_config
+
 # Blobs de la MIUI R (V6): la lista, en proprietary-files.txt; los ficheros, en el repo privado
 # vendor/xiaomi/tucana, que genera extract-files.py.
 $(call inherit-product, vendor/xiaomi/tucana/tucana-vendor.mk)
