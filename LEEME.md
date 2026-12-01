@@ -13,7 +13,7 @@ y el CDSP no arrancan y no corre ningun demonio de FastRPC. Hacen falta `adb roo
 | `persist.vendor.openui.boot_cdsp` | arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
 | `vendor.openui.audio_modules` | `modprobe` de `/vendor/lib/modules/modules.load` (26 modulos de audio) | h4-2a |
 | `vendor.openui.boot_adsp` | arranca el ADSP y los dos `adsprpcd`; espera a que los modulos esten cargados | h4-2a |
-| `vendor.openui.sensorspd` | arranca ademas `vendor.adsprpcd_sensorspd` (`adsprpcd sensorspd`); solo si el ADSP se pidio | h4-2a2 |
+| `vendor.openui.sensorspd` | arranca ademas `vendor.adsprpcd_sensorspd` (`adsprpcd sensorspd`); solo si el ADSP se pidio. Desde h4-2a3 el PD encuentra su registro y puede escribir en `persist/sensors` | h4-2a2 |
 | `persist.vendor.openui.audio_modules` | un arranque armado pone `vendor.openui.audio_modules` | h4-2a |
 | `persist.vendor.openui.boot_adsp` | un arranque armado pone `vendor.openui.boot_adsp` | h4-2a |
 | `persist.vendor.openui.sensorspd` | un arranque armado pone `vendor.openui.sensorspd` | h4-2a2 |
@@ -64,6 +64,9 @@ sirve para comprobar si lo que le falta es su demonio de Android, que en stock e
   `vendor_sysfs_graphics`; la nuestra no). Si el demonio solo no basta, lo siguiente es `sns_reg_config` y
   los `.json`, y la regla de sepolicy cuando salga su avc.
 
+Resultado en el telefono (h4-2a2, 01-12-2026): el demonio era lo que faltaba para el «stalled
+initialization», pero el PD llega entonces a su registro y aborta (`SNS_REG_INIT`): ver el apartado siguiente.
+
 Guion de la prueba (con `adb root`; el orden de los `setprop` importa):
 
 1. `adb shell setprop vendor.openui.audio_modules 1`
@@ -85,13 +88,72 @@ Guion de la prueba (con `adb root`; el orden de los `setprop` importa):
    (h1-explorar.sh tambien las cuenta por dominio). Si hay alguna, lo que falla puede ser la sepolicy y no el
    demonio: «el demonio solo no basta» no se puede concluir hasta permitirlas y repetir.
 
+### Registro del PD de sensores (h4-2a3)
+
+En h4-2a2, con el demonio, el ADSP se cayo 94 veces en 157 s (una cada 1,7 s) con
+`sensor_process ... SNS_REG_INIT ... sns_registry_sensor.c:94:SNS_RC_SUCCESS == rc`. El logcat del demonio
+dice por que: `apps_std_fopen_with_env failed with 0x2 for /vendor/etc/sensors/sns_reg_config`, y despues
+`/../sns_reg_version (Read-only file system)` y `failed to opendir ,errno is No such file or directory`: sin
+ese fichero el PD no sabe donde esta su registro. No hubo ninguna avc de `vendor_adsprpcd`.
+
+Que entra:
+
+- `/vendor/etc/sensors/sns_reg_config`: propio (`configs/sensors/sns_reg_config`, por `device.mk`). Son diez
+  lineas clave=valor que define el firmware del ADSP, asi que no pueden diferir de las de stock: `version=1`,
+  los seis nodos de `/sys/devices/soc0` con los que el PD filtra los `.json`, `file=output` (el registro, en
+  `/mnt/vendor/persist/sensors/registry/registry`) y dos `property=`.
+- `/vendor/etc/sensors/config/*.json`: los 37 de la MIUI (`proprietary-files.txt`, repo privado). El firmware
+  lleva esa ruta fija (cadenas de `adsp.b14` y `adsp.b16`); `sns_reg_config` de stock no tiene `file=input`.
+  Todos listan `TUCANA` y `365`, que es lo que da nuestro kernel en `hw_platform` y `soc_id`.
+- Sin sepolicy nueva: `/vendor/etc/sensors` es `vendor_configs_file` (legible por todos los dominios),
+  `/sys/devices/soc0/*` es `vendor_sysfs_soc` o `vendor_sysfs_public` (lo mismo) y `adsprpcd.te` ya da crear
+  y escribir en `vendor_persist_sensors_file`. No se anade ninguna regla sin su avc.
+- Sin `chown` ni `chmod` sobre `/mnt/vendor/persist/sensors`. Stock cambia el propietario de diez rutas en
+  cada arranque; aqui no, porque es la particion persist del usuario y el listado de h4-2a2 no muestra que
+  haga falta: `registry` es `drwxrwxr-x system system` y el demonio corre como `system:system`. Lo que hay
+  dentro de `registry/` no se ha listado: es el paso 2 del guion.
+- Nada arranca solo: los ficheros son datos que nadie lee sin `vendor.openui.sensorspd=1`.
+
+Que puede escribir el PD: `registry/sns_reg_version` y los ficheros de `registry/registry/` (uno por grupo
+del registro). Si la version guardada no es `1`, o si decide que los `.json` han cambiado, vuelve a volcar
+los `.json` sobre el registro; los valores que los sensores calibraron despues llevan una version mayor y se
+conservan (deduccion del formato, campo `ver` de cada dato; no comprobado). La copia de
+`persist/sensors` del 01-12-2026 (157 entradas, en el ThinkPad) es la vuelta atras.
+
+Guion de la prueba (con `adb root`, el cable puesto y sin dejar que el telefono duerma):
+
+1. Los ficheros estan y con su etiqueta: `adb shell ls -lZ /vendor/etc/sensors` (`sns_reg_config`, 553 bytes,
+   y `config`) y `adb shell "ls /vendor/etc/sensors/config | wc -l"` (37). Todo `vendor_configs_file`.
+2. Estado de persist antes, solo nombres, propietarios y fechas (no contenidos):
+   `adb shell ls -lZR /mnt/vendor/persist/sensors > persist-antes.txt`. Todo lo de `registry/` tiene que ser
+   de `system`; si algo es de `root` y sin permiso para `system`, no seguir: anotarlo.
+   `adb shell cat /mnt/vendor/persist/sensors/registry/sns_reg_version`: se espera `1`.
+3. `adb logcat -G 16M`, para que un bucle no se coma el primer ciclo.
+4. `adb shell setprop vendor.openui.audio_modules 1`, `adb shell setprop vendor.openui.sensorspd 1` y, el
+   ultimo, `adb shell setprop vendor.openui.boot_adsp 1`.
+5. A los 10 s: `adb shell cat /sys/bus/msm_subsys/devices/subsys0/crash_count`. Se espera `0`. Si pasa de 3
+   y sigue subiendo, el bucle continua: guardar el logcat (paso 6) y `adb reboot` enseguida. No hacer
+   reposo, ni quitar el cable, ni armar las `persist.*` con el ADSP en bucle.
+6. Logcat del demonio por su pid (`adb shell "ps -A -o PID,ARGS | grep '[a]dsprpcd'"`, la linea que acaba en
+   `sensorspd`): `adb logcat -d --pid=<pid> > sensorspd-logcat.txt`. Se espera
+   `Successfully opened file /vendor/etc/sensors/sns_reg_config`, aperturas de
+   `/mnt/vendor/persist/sensors/registry/...` y de `/vendor/etc/sensors/config/...`, y ningun
+   `Permission denied` ni `Read-only file system`.
+7. Las avc: `adb shell dmesg | grep 'avc: ' | grep adsprpcd` y
+   `adb logcat -d -b all | grep 'avc: ' | grep adsprpcd`. Esperables, porque stock las permite y aqui aun no:
+   lectura de `vendor_sysfs_graphics` (brillo del panel, para el sensor de luz). Cada una, con su linea,
+   antes de escribir la regla.
+8. Con el ADSP dos minutos arriba y `crash_count` quieto: `bash h1-explorar.sh`. Despues,
+   `adb shell ls -lZR /mnt/vendor/persist/sensors > persist-despues.txt` y comparar con el de antes.
+9. Solo si el ADSP aguanta: reiniciar y repetir con las `persist.*` armadas, y el reposo con el ADSP.
+
 ## Pendiente
 
 - dtbo propia desde nuestras overlays (hoy, la de stock de vendor/xiaomi/tucana);
 - audio: la tarjeta de sonido depende del ADSP y del WCD937x (h4-2); el HAL sigue siendo el stub de AOSP y el
   amplificador TFA9874 y los cambios de Xiaomi del techpack son de h4-3;
-- sensores (H5; de momento solo el demonio del PD, detras de `vendor.openui.sensorspd`: faltan
-  `/vendor/etc/sensors`, `sensors.qti` y el HAL), modem y Wi-Fi como modulo (H6, paso 28), Bluetooth (H8), huella (H9) y camara (H10);
+- sensores (H5; de momento el demonio del PD, detras de `vendor.openui.sensorspd`, y su registro,
+  `/vendor/etc/sensors/sns_reg_config` y `config/*.json`: faltan `sensors.qti`, el HAL y `/data/vendor/sensors`), modem y Wi-Fi como modulo (H6, paso 28), Bluetooth (H8), huella (H9) y camara (H10);
 - HAL de salud propio (hoy, el de ejemplo de AOSP: DV21) y video OMX (`TARGET_DISABLE_OMX_VIDEO`);
 - enlaces `/firmware`, `/dsp` y `/bt_firmware` de la raiz, solo si un blob los pide (`BOARD_ROOT_EXTRA_SYMLINKS`);
 - `PRODUCT_ADB_KEYS` y el super si hiciera falta (DV15).

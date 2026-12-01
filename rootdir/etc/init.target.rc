@@ -133,11 +133,19 @@ on property:persist.vendor.openui.cdsprpcd=1
 # vendor.adsprpcd_sensorspd (h4-2a2) is the same binary with another argument, so the same domain;
 # the kernel takes "sensorspd" as an attach to the static sensors PD (FASTRPC_INIT_ATTACH_SENSORS,
 # drivers/char/adsprpc.c). Through it the PD reads and writes its registry: adsprpcd.te already
-# allows vendor_persist_sensors_file (create) and mnt_vendor_file, every domain may read
-# vendor_configs_file and vendor_sysfs_soc, and /mnt/vendor/persist/sensors should still belong to
-# system from MIUI (its init chowns it on every boot; ours leaves that directory alone, to be
-# checked on the phone). We ship none of /vendor/etc/sensors (sns_reg_config, config/*.json) yet:
-# the sensors themselves are H5.
+# allows vendor_persist_sensors_file (create) and mnt_vendor_file, and every domain may read
+# vendor_configs_file and vendor_sysfs_soc.
+# h4-2a3: with the daemon the PD got as far as its registry and asserted there (SNS_REG_INIT) for
+# want of /vendor/etc/sensors/sns_reg_config. That file (ours) and the 37 .json of MIUI are now in
+# the image (device.mk, proprietary-files.txt); they are data, nothing reads them without this
+# daemon. Not the HAL, sensors.qti or /data/vendor/sensors: H5.
+# No chown or chmod of /mnt/vendor/persist/sensors here, on purpose. Stock chowns ten paths of it
+# to system on every boot (init.vendor.sensors.rc), but that is the user's persist partition and
+# nothing shows it is needed: in h4-2a2 "ls -lZ" gave the registry directory as drwxrwxr-x system
+# system and the files the PD owns (sensors_list.txt, sensors_settings) as system, all labelled
+# vendor_persist_sensors_file, and the daemon runs as system:system. If the PD ever fails with
+# "Permission denied" on a path of persist, the fix is a chown of that path inside the action of
+# vendor.openui.sensorspd above, never in "on fs" or "on boot".
 service vendor.adsprpcd /vendor/bin/adsprpcd
     class main
     user system
