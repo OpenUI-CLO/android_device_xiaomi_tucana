@@ -13,12 +13,22 @@ y el CDSP no arrancan y no corre ningun demonio de FastRPC. Hacen falta `adb roo
 | `persist.vendor.openui.boot_cdsp` | arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
 | `vendor.openui.audio_modules` | `modprobe` de `/vendor/lib/modules/modules.load` (26 modulos de audio) | h4-2a |
 | `vendor.openui.boot_adsp` | arranca el ADSP y los dos `adsprpcd`; espera a que los modulos esten cargados | h4-2a |
-| `persist.vendor.openui.audio_modules` | pone `vendor.openui.audio_modules` en cada arranque | h4-2a |
-| `persist.vendor.openui.boot_adsp` | pone `vendor.openui.boot_adsp` en cada arranque | h4-2a |
+| `persist.vendor.openui.audio_modules` | un arranque armado pone `vendor.openui.audio_modules` | h4-2a |
+| `persist.vendor.openui.boot_adsp` | un arranque armado pone `vendor.openui.boot_adsp` | h4-2a |
+| `persist.vendor.openui.armed` | arma el siguiente arranque, y solo ese | h4-2a |
 | `persist.vendor.openui.cdsprpcd` | arranca `cdsprpcd` (el CDSP, con `boot_cdsp`) | h4-2a |
 
 - Las `vendor.openui.*` duran hasta el siguiente reinicio: reiniciar es la vuelta atras. Las `persist.*` se
   quitan con `setprop <propiedad> 0` y un reinicio; se leen en post-fs-data.
+- `persist.vendor.openui.audio_modules` y `persist.vendor.openui.boot_adsp` son de un solo uso: no hacen nada
+  sin `persist.vendor.openui.armed=1`, y el arranque armado lo primero que hace (early-boot) es volver a
+  escribir `armed=0` en /data, antes de cargar nada. Si ese arranque acaba en panic (un oops al cargar un
+  modulo, un reinicio fallido del ADSP), el siguiente es como h4-1b: no hay bucle ni hace falta fastboot.
+  Para repetir: `setprop persist.vendor.openui.armed 1` y reiniciar. `vendor.openui.armed=1` dice que este
+  arranque uso su armado. Ponerlas desde la shell no hace nada hasta el reinicio. En modo cargador no se
+  aplica ni se gasta el armado.
+- `persist.vendor.openui.boot_cdsp` y `persist.vendor.openui.cdsprpcd` no son de un solo uso: valen en cada
+  arranque hasta que se ponen a 0.
 - `vendor.openui.audio_modules_loaded` la pone init despues del `modprobe`. Significa que se intento, no que
   todos los modulos cargaran (init no corta la accion si `modprobe` falla): lo cargado se mira en
   `/proc/modules`.
