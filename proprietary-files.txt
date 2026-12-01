@@ -107,3 +107,48 @@ vendor/lib64/vendor.qti.hardware.dsp@1.0.so
 vendor/bin/cdsprpcd
 vendor/lib64/libcdsprpc.so
 vendor/lib64/libcdsp_default_listener.so
+
+# Registro de sensores (H4, h4-2a3): los 37 .json de /vendor/etc/sensors/config. El PD de sensores del ADSP
+# los pide por "adsprpcd sensorspd" (su firmware nombra /vendor/etc/sensors/config) y con ellos rehace su
+# registro de /mnt/vendor/persist/sensors/registry. Son datos de Xiaomi y de QTI sin fuente abierta para
+# tucana: buses, GPIO, railes, orientacion y calibracion de fabrica de cada sensor (lsm6dso, ak991x,
+# tcs3701, adux1050, vl53l1, sm6150_power) y los parametros de los algoritmos del SSC (sns_*.json). Los 37
+# llevan TUCANA en hw_platform y 365 en soc_id. sns_reg_config no va aqui: es propio (configs/sensors).
+# Fuera hals.conf, proto/ y scripts/, que son del HAL de sensores y de herramientas de Android (H5).
+vendor/etc/sensors/config/adux1050_0.json
+vendor/etc/sensors/config/ak991x_dri_0.json
+vendor/etc/sensors/config/lsm6dso_0.json
+vendor/etc/sensors/config/sm6150_adux1050_0.json
+vendor/etc/sensors/config/sm6150_ak991x_0.json
+vendor/etc/sensors/config/sm6150_lsm6dso_0.json
+vendor/etc/sensors/config/sm6150_power_0.json
+vendor/etc/sensors/config/sm6150_tcs3701.json
+vendor/etc/sensors/config/sm6150_vl53l1_tof_0.json
+vendor/etc/sensors/config/sns_amd.json
+vendor/etc/sensors/config/sns_amd_sw_disabled.json
+vendor/etc/sensors/config/sns_aod.json
+vendor/etc/sensors/config/sns_basic_gestures.json
+vendor/etc/sensors/config/sns_bring_to_ear.json
+vendor/etc/sensors/config/sns_ccd.json
+vendor/etc/sensors/config/sns_cm.json
+vendor/etc/sensors/config/sns_dae.json
+vendor/etc/sensors/config/sns_device_orient.json
+vendor/etc/sensors/config/sns_diag_filter.json
+vendor/etc/sensors/config/sns_distance_bound.json
+vendor/etc/sensors/config/sns_dpc.json
+vendor/etc/sensors/config/sns_facing.json
+vendor/etc/sensors/config/sns_fmv.json
+vendor/etc/sensors/config/sns_geomag_rv.json
+vendor/etc/sensors/config/sns_gyro_cal.json
+vendor/etc/sensors/config/sns_mag_cal.json
+vendor/etc/sensors/config/sns_multishake.json
+vendor/etc/sensors/config/sns_nonui.json
+vendor/etc/sensors/config/sns_pedometer.json
+vendor/etc/sensors/config/sns_rmd.json
+vendor/etc/sensors/config/sns_rotv.json
+vendor/etc/sensors/config/sns_smd.json
+vendor/etc/sensors/config/sns_tilt.json
+vendor/etc/sensors/config/sns_tilt_sw_enabled.json
+vendor/etc/sensors/config/sns_tilt_to_wake.json
+vendor/etc/sensors/config/tcs3701.json
+vendor/etc/sensors/config/vl53l1_tof_0.json
