@@ -93,3 +93,17 @@ vendor/firmware/ipa_fws.b04
 # /dev/qg y los devuelve al kernel. Sin el, el porcentaje se queda en el del arranque. Solo pide bibliotecas
 # del sistema. Su rc es propio (init.target.rc), como en LineageOS: sin el rc ni el script de QTI.
 vendor/bin/hvdcp_opti
+
+# FastRPC (H4, h4-2a): adsprpcd y cdsprpcd, los demonios que atienden las peticiones del ADSP y del CDSP
+# (ficheros de /vendor/dsp, bibliotecas dinamicas de sus PD). El 4.14 habla el ABI de /dev/adsprpc-smd;
+# external/fastrpc, que si tiene fuente, usa /dev/fastrpc-* y los ioctl de upstream. Cada demonio abre su
+# listener con dlopen; libadsprpc y libcdsprpc enlazan vendor.qti.hardware.dsp@1.0, sin fuente en el arbol.
+# Solo 64 bits (los demonios lo son; las copias de 32, cuando haya clientes de 32). Sin el rc de stock,
+# que arranca tambien el PD de sensores, y sin dspservice: los servicios estan, parados, en init.target.rc.
+vendor/bin/adsprpcd
+vendor/lib64/libadsprpc.so
+vendor/lib64/libadsp_default_listener.so
+vendor/lib64/vendor.qti.hardware.dsp@1.0.so
+vendor/bin/cdsprpcd
+vendor/lib64/libcdsprpc.so
+vendor/lib64/libcdsp_default_listener.so

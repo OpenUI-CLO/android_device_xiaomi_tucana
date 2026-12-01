@@ -49,6 +49,31 @@ on post-fs
 on property:persist.vendor.openui.boot_cdsp=1
     write /sys/kernel/boot_cdsp/boot 1
 
+# OpenUI (H4, h4-2a): FastRPC daemons, MIUI R blobs (proprietary-files.txt). They serve the requests
+# of their DSP (files of /vendor/dsp, the dynamic libraries of its protection domains). Users and
+# groups are those of the stock rc files (vendor.qti.adsprpc-sscrpc-service.rc and
+# vendor.qti.cdsprpc-service.rc), but every service is disabled: nothing starts them at boot, because
+# a daemon whose DSP is down has nothing to serve and only keeps retrying. No sensors PD
+# (vendor.adsprpcd_sensorspd) until there are sensors (H5). sepolicy_vndr labels both binaries
+# (vendor_adsprpcd, vendor_cdsprpcd) and ueventd.qcom.rc gives /dev/adsprpc-smd to system.
+service vendor.adsprpcd /vendor/bin/adsprpcd
+    class main
+    user system
+    group media
+    disabled
+
+service vendor.adsprpcd_audiopd /vendor/bin/adsprpcd audiopd
+    class main
+    user media
+    group media
+    disabled
+
+service vendor.cdsprpcd /vendor/bin/cdsprpcd
+    class main
+    user system
+    group system
+    disabled
+
 # IPA (H3, h3-2): como el init.target.rc de CLO para sm6150. La escritura pone en cola la carga de ipa_fws
 # (ipa3_write) y, tras ella, ipa3_post_init, que despierta a ipacm (post-fs-data). Va con el firmware en
 # /vendor/firmware: sin el, el PIL falla e ipa_assert() hace BUG().
