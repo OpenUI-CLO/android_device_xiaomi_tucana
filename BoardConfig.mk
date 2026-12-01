@@ -23,9 +23,74 @@ AB_OTA_UPDATER := false
 TARGET_KERNEL_SOURCE := kernel/xiaomi/tucana
 TARGET_KERNEL_CONFIG := vendor/sdmsteppe-perf_defconfig vendor/tucana.config
 TARGET_KERNEL_DTB := qcom/sdmmagpie.dtb
-# Audio y Wi-Fi como modulos firmados llegan en los pasos 27 y 28 (D7 y D8).
-TARGET_KERNEL_MODULES :=
+# OpenUI (H4, h4-2a; kernel step 27a, D7): the 30 signed modules of techpack/audio go to
+# /vendor/lib/modules. boot.img and vendor.img must come from the same build: the signing key is
+# the one of that kernel build. Wi-Fi as a module comes with step 28 (D8).
+TARGET_KERNEL_MODULES := \
+    adsp_loader_dlkm.ko \
+    apr_dlkm.ko \
+    bolero_cdc_dlkm.ko \
+    hdmi_dlkm.ko \
+    machine_dlkm.ko \
+    mbhc_dlkm.ko \
+    native_dlkm.ko \
+    pinctrl_lpi_dlkm.ko \
+    pinctrl_wcd_dlkm.ko \
+    platform_dlkm.ko \
+    q6_dlkm.ko \
+    q6_notifier_dlkm.ko \
+    q6_pdr_dlkm.ko \
+    rx_macro_dlkm.ko \
+    snd_event_dlkm.ko \
+    stub_dlkm.ko \
+    swr_ctrl_dlkm.ko \
+    swr_dlkm.ko \
+    tx_macro_dlkm.ko \
+    usf_dlkm.ko \
+    va_macro_dlkm.ko \
+    wcd934x_dlkm.ko \
+    wcd937x_dlkm.ko \
+    wcd937x_slave_dlkm.ko \
+    wcd9xxx_dlkm.ko \
+    wcd_core_dlkm.ko \
+    wcd_spi_dlkm.ko \
+    wglink_dlkm.ko \
+    wsa881x_dlkm.ko \
+    wsa_macro_dlkm.ko
 include device/xiaomi/tucana-kernel/kernel-board.mk
+# modules.load: the 26 that tucana needs, dependencies first (build/make writes them in this order;
+# their dependency closure is these same 26). Nothing loads them at boot: init.target.rc runs
+# modprobe on this list only when asked to. Left out, installed but not loaded: pinctrl_wcd, usf,
+# wcd_spi and wglink, which nothing on tucana uses. machine_dlkm imports symbols of wcd934x,
+# wsa881x and wsa_macro, so those load although the board has no such hardware.
+# No file_contexts entry for /vendor/lib/modules: vendor_modprobe may only load vendor_file.
+BOARD_VENDOR_KERNEL_MODULES_LOAD := $(addprefix $(KERNEL_MODULES_OUT)/, \
+    q6_pdr_dlkm.ko \
+    q6_notifier_dlkm.ko \
+    snd_event_dlkm.ko \
+    apr_dlkm.ko \
+    adsp_loader_dlkm.ko \
+    q6_dlkm.ko \
+    platform_dlkm.ko \
+    native_dlkm.ko \
+    pinctrl_lpi_dlkm.ko \
+    swr_dlkm.ko \
+    swr_ctrl_dlkm.ko \
+    wcd_core_dlkm.ko \
+    wcd9xxx_dlkm.ko \
+    mbhc_dlkm.ko \
+    wsa881x_dlkm.ko \
+    wcd934x_dlkm.ko \
+    stub_dlkm.ko \
+    hdmi_dlkm.ko \
+    bolero_cdc_dlkm.ko \
+    va_macro_dlkm.ko \
+    rx_macro_dlkm.ko \
+    tx_macro_dlkm.ko \
+    wsa_macro_dlkm.ko \
+    wcd937x_dlkm.ko \
+    wcd937x_slave_dlkm.ko \
+    machine_dlkm.ko)
 
 # boot.img v2 con el dtb dentro; sin offsets propios (V2). Ramdisk en gzip: el kernel no tiene RD_LZ4.
 BOARD_KERNEL_BASE := 0x00000000
