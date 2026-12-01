@@ -3,8 +3,36 @@
 Producto `openui_tucana` (V4 de docs/vendor-android16.md): `lunch openui_tucana-bp2a-userdebug`.
 El kernel lo compila `device/xiaomi/tucana-kernel` dentro de `m` (DV16).
 
-Pendiente:
+## Interruptores (H4)
+
+Propiedades que lee `rootdir/etc/init.target.rc`. Sin ninguna, no se carga ningun modulo del kernel, el ADSP
+y el CDSP no arrancan y no corre ningun demonio de FastRPC. Hacen falta `adb root` para ponerlas.
+
+| Propiedad | Que hace con `1` | Desde |
+|---|---|---|
+| `persist.vendor.openui.boot_cdsp` | arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
+| `vendor.openui.audio_modules` | `modprobe` de `/vendor/lib/modules/modules.load` (26 modulos de audio) | h4-2a |
+| `vendor.openui.boot_adsp` | arranca el ADSP y los dos `adsprpcd`; espera a que los modulos esten cargados | h4-2a |
+| `persist.vendor.openui.audio_modules` | pone `vendor.openui.audio_modules` en cada arranque | h4-2a |
+| `persist.vendor.openui.boot_adsp` | pone `vendor.openui.boot_adsp` en cada arranque | h4-2a |
+| `persist.vendor.openui.cdsprpcd` | arranca `cdsprpcd` (el CDSP, con `boot_cdsp`) | h4-2a |
+
+- Las `vendor.openui.*` duran hasta el siguiente reinicio: reiniciar es la vuelta atras. Las `persist.*` se
+  quitan con `setprop <propiedad> 0` y un reinicio; se leen en post-fs-data.
+- `vendor.openui.audio_modules_loaded` la pone init despues del `modprobe`. Significa que se intento, no que
+  todos los modulos cargaran (init no corta la accion si `modprobe` falla): lo cargado se mira en
+  `/proc/modules`.
+- Cargar los modulos no arranca el ADSP. No hay interruptor para descargar ni para apagar un DSP: en h4-1,
+  `echo 0 > /sys/kernel/boot_cdsp/boot` hizo caer el CDSP.
+- `boot.img` y `vendor.img` tienen que salir del mismo build: los modulos van firmados con la clave de ese
+  kernel.
+
+## Pendiente
+
 - dtbo propia desde nuestras overlays (hoy, la de stock de vendor/xiaomi/tucana);
-- sepolicy (`device/qcom/sepolicy` y `sepolicy_vndr`, V11) y matriz de framework de QTI;
-- base.mk mete `health@2.0-service` y `thermal@2.0`: DV21 y DV24 los cambian (V9);
-- `PRODUCT_ADB_KEYS`, `PRODUCT_SOONG_NAMESPACES` y el super si B1 lo pide (DV15).
+- audio: la tarjeta de sonido depende del ADSP y del WCD937x (h4-2); el HAL sigue siendo el stub de AOSP y el
+  amplificador TFA9874 y los cambios de Xiaomi del techpack son de h4-3;
+- sensores (H5), modem y Wi-Fi como modulo (H6, paso 28), Bluetooth (H8), huella (H9) y camara (H10);
+- HAL de salud propio (hoy, el de ejemplo de AOSP: DV21) y video OMX (`TARGET_DISABLE_OMX_VIDEO`);
+- enlaces `/firmware`, `/dsp` y `/bt_firmware` de la raiz, solo si un blob los pide (`BOARD_ROOT_EXTRA_SYMLINKS`);
+- `PRODUCT_ADB_KEYS` y el super si hiciera falta (DV15).
