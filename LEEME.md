@@ -5,33 +5,66 @@ El kernel lo compila `device/xiaomi/tucana-kernel` dentro de `m` (DV16).
 
 ## Interruptores (H4)
 
-Propiedades que lee `rootdir/etc/init.target.rc`. Sin ninguna, no se carga ningun modulo del kernel, el ADSP
-y el CDSP no arrancan y no corre ningun demonio de FastRPC. Hacen falta `adb root` para ponerlas.
+Propiedades que lee `rootdir/etc/init.target.rc`. Hace falta `adb root` para ponerlas.
 
-| Propiedad | Que hace con `1` | Desde |
+Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 26 modulos, el ADSP, los tres
+`adsprpcd` y la tarjeta `sm6150-idp-snd-card` (en h4-2a3, a los 14,6 s). El CDSP sigue apagado salvo que se pida.
+
+| Propiedad | Que hace | Desde |
 |---|---|---|
-| `persist.vendor.openui.boot_cdsp` | arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
-| `vendor.openui.audio_modules` | `modprobe` de `/vendor/lib/modules/modules.load` (26 modulos de audio) | h4-2a |
-| `vendor.openui.boot_adsp` | arranca el ADSP y los dos `adsprpcd`; espera a que los modulos esten cargados | h4-2a |
-| `vendor.openui.sensorspd` | arranca ademas `vendor.adsprpcd_sensorspd` (`adsprpcd sensorspd`); solo si el ADSP se pidio. Desde h4-2a3 el PD encuentra su registro y puede escribir en `persist/sensors` | h4-2a2 |
-| `persist.vendor.openui.audio_modules` | un arranque armado pone `vendor.openui.audio_modules` | h4-2a |
-| `persist.vendor.openui.boot_adsp` | un arranque armado pone `vendor.openui.boot_adsp` | h4-2a |
-| `persist.vendor.openui.sensorspd` | un arranque armado pone `vendor.openui.sensorspd` | h4-2a2 |
-| `persist.vendor.openui.armed` | arma el siguiente arranque, y solo ese | h4-2a |
-| `persist.vendor.openui.cdsprpcd` | arranca `cdsprpcd` (el CDSP, con `boot_cdsp`) | h4-2a |
+| `persist.vendor.openui.audio_off` | con `1`, el arranque NO enciende el audio (apagado manual) | h4-2b |
+| `persist.vendor.openui.audio_pending` | el freno contra bucles de arranque. La escribe init; el usuario solo la pone a `0` para rearmar | h4-2b |
+| `vendor.openui.audio_gate` | lo que leyo este arranque: `pending` y `audio_off`, en ese orden. `00` = audio encendido. Solo informa | h4-2b |
+| `vendor.openui.audio_skipped` | `1`: este arranque se salto el audio por el freno; `2`: por `audio_off`. Solo informa | h4-2b |
+| `vendor.openui.audio_modules` | con `1`, `modprobe` de `/vendor/lib/modules/modules.load` (26 modulos de audio) | h4-2a |
+| `vendor.openui.boot_adsp` | con `1`, arranca el ADSP y los dos `adsprpcd`; espera a que los modulos esten cargados | h4-2a |
+| `vendor.openui.sensorspd` | con `1`, arranca ademas `vendor.adsprpcd_sensorspd` (`adsprpcd sensorspd`); solo si el ADSP se pidio. El PD lee y escribe su registro en `persist/sensors` | h4-2a2 |
+| `persist.vendor.openui.boot_cdsp` | con `1`, arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
+| `persist.vendor.openui.cdsprpcd` | con `1`, arranca `cdsprpcd` (el CDSP, con `boot_cdsp`) | h4-2a |
 
-- Las `vendor.openui.*` duran hasta el siguiente reinicio: reiniciar es la vuelta atras. Las `persist.*` se
-  quitan con `setprop <propiedad> 0` y un reinicio; se leen en post-fs-data.
-- `persist.vendor.openui.audio_modules`, `persist.vendor.openui.boot_adsp` y `persist.vendor.openui.sensorspd`
-  son de un solo uso: no hacen nada
-  sin `persist.vendor.openui.armed=1`, y el arranque armado lo primero que hace (early-boot) es volver a
-  escribir `armed=0` en /data, antes de cargar nada. Si ese arranque acaba en panic (un oops al cargar un
-  modulo, un reinicio fallido del ADSP), el siguiente es como h4-1b: no hay bucle ni hace falta fastboot.
-  Para repetir: `setprop persist.vendor.openui.armed 1` y reiniciar. `vendor.openui.armed=1` dice que este
-  arranque uso su armado. Ponerlas desde la shell no hace nada hasta el reinicio. En modo cargador no se
-  aplica ni se gasta el armado.
-- `persist.vendor.openui.boot_cdsp` y `persist.vendor.openui.cdsprpcd` no son de un solo uso: valen en cada
-  arranque hasta que se ponen a 0.
+### Encendido por defecto y freno (h4-2b)
+
+- En early-boot init calcula la puerta: `vendor.openui.audio_gate` = `audio_pending` seguido de `audio_off`,
+  cada una como `0` si no existe. Con `00` pone `vendor.openui.sensorspd`, `vendor.openui.audio_modules` y
+  `vendor.openui.boot_adsp` a `1`, en ese orden: el mismo camino del arranque armado probado en h4-2a3 (los
+  modulos se cargan despues de las acciones de `boot`, con `pd-mapper` ya en marcha).
+- **Freno.** `panic_on_oops` vale 1 y el kernel reinicia a los 5 s de un panico: un oops en un probe de audio en
+  cada arranque seria un bucle. Antes de encender nada, init escribe `persist.vendor.openui.audio_pending=1`
+  (el `setprop` no vuelve hasta que el fichero de /data esta en disco, con fsync), y la devuelve a `0` cuando
+  `sys.boot_completed=1`. Si un arranque la encuentra a `1`, el anterior encendio el audio y no llego a
+  completarse: no enciende nada, deja `vendor.openui.audio_skipped=1` y el telefono arranca como h4-1b.
+- **El freno es pegajoso.** `audio_pending` se queda a `1`, arranque tras arranque, hasta que se rearma a mano:
+  `adb shell setprop persist.vendor.openui.audio_pending 0` y reiniciar. No se rearma solo: reintentar por su
+  cuenta convertiria un bucle en un bucle cada dos arranques. Antes de rearmar conviene sacar el motivo del
+  arranque fallido (`bash h3-reposo.sh pstore`, `h1-explorar.sh`).
+- El freno salta tambien si el arranque anterior se corto por otra causa antes de `boot_completed` (apagar con
+  el boton durante el arranque, bateria). Se rearma igual.
+- En un arranque saltado los tres interruptores `vendor.openui.*` se pueden poner a mano, como en h4-2a
+  (`sensorspd` antes que `boot_adsp`). El freno sigue puesto: si esa prueba acaba en panico, el arranque
+  siguiente tambien se salta.
+- **Apagado manual:** `adb shell setprop persist.vendor.openui.audio_off 1` y reiniciar. Ese arranque deja
+  `vendor.openui.audio_skipped=2` y no toca `audio_pending`. Para volver: `audio_off 0` y reiniciar.
+- Una puerta que no sea `00`, `10`, `11` ni `01` (un valor distinto de 0 o 1 en alguna de las dos) no enciende
+  nada y no pone `audio_skipped`.
+- En modo cargador early-boot no corre: no hay puerta, no se carga nada y `audio_pending` no se toca.
+- El freno solo cubre el arranque. Un panico despues de `boot_completed` es un reinicio normal, y el siguiente
+  arranque vuelve a encender el audio.
+- Si el ADSP entra en bucle de caidas (no es un panico: se recarga solo), reiniciar no lo arregla, porque el
+  arranque siguiente lo vuelve a encender: primero `audio_off 1`, despues reiniciar.
+- `persist.vendor.openui.armed`, `persist.vendor.openui.audio_modules`, `persist.vendor.openui.boot_adsp` y
+  `persist.vendor.openui.sensorspd` (h4-2a) ya no existen para init. Si siguen a `1` en el telefono, no hacen
+  nada.
+- **Vuelta atras:** `audio_off=1` y reiniciar; o flashear el `vendor.img` de h4-2a3 (con su `boot.img`: los
+  modulos van firmados con la clave de ese kernel), donde nada se enciende sin pedirlo.
+
+### Lo demas
+
+- Los guiones de h4-2a2 y h4-2a3 de mas abajo ponen los interruptores a mano. En h4-2b eso solo tiene sentido
+  en un arranque saltado (`audio_off=1`); lo que dicen del arranque armado y de sus `persist.*` es historia.
+- Las `vendor.openui.*` duran hasta el siguiente reinicio. Las `persist.*` se cambian con `setprop` y valen
+  desde el reinicio siguiente; se leen en post-fs-data.
+- `persist.vendor.openui.boot_cdsp` y `persist.vendor.openui.cdsprpcd` valen en cada arranque hasta que se
+  ponen a 0.
 - `vendor.openui.audio_modules_loaded` la pone init despues del `modprobe`. Significa que se intento, no que
   todos los modulos cargaran (init no corta la accion si `modprobe` falla): lo cargado se mira en
   `/proc/modules`.
