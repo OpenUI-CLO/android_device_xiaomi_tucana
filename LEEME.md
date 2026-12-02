@@ -27,12 +27,24 @@ Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 26
 - En early-boot init calcula la puerta: `vendor.openui.audio_gate` = `audio_pending` seguido de `audio_off`,
   cada una como `0` si no existe. Con `00` pone `vendor.openui.sensorspd`, `vendor.openui.audio_modules` y
   `vendor.openui.boot_adsp` a `1`, en ese orden: el mismo camino del arranque armado probado en h4-2a3 (los
-  modulos se cargan despues de las acciones de `boot`, con `pd-mapper` ya en marcha).
+  modulos se cargan despues de las acciones de `boot`, con `pd-mapper` ya en marcha), nunca antes que alli y
+  una pasada de la cola de init mas tarde (alli los ponia la propia accion de early-boot). Los tiempos de
+  h4-2a3 (carga a los 12,3 s, tarjeta a los 14,6 s) hay que volver a medirlos.
 - **Freno.** `panic_on_oops` vale 1 y el kernel reinicia a los 5 s de un panico: un oops en un probe de audio en
   cada arranque seria un bucle. Antes de encender nada, init escribe `persist.vendor.openui.audio_pending=1`
-  (el `setprop` no vuelve hasta que el fichero de /data esta en disco, con fsync), y la devuelve a `0` cuando
-  `sys.boot_completed=1`. Si un arranque la encuentra a `1`, el anterior encendio el audio y no llego a
-  completarse: no enciende nada, deja `vendor.openui.audio_skipped=1` y el telefono arranca como h4-1b.
+  (el `setprop` no vuelve hasta que init ha escrito el fichero de /data y ha hecho fsync de el y de su
+  directorio), y la devuelve a `0` cuando `sys.boot_completed=1`. Si un arranque la encuentra a `1`, el
+  anterior encendio el audio y no llego a completarse: no enciende nada, deja `vendor.openui.audio_skipped=1`
+  y el telefono arranca como h4-1b.
+- **Que llega a disco: leido en el codigo, sin probar con un panico real.** /data es f2fs con
+  `fsync_mode=nobarrier`: el fsync del fichero no manda vaciar la cache del UFS (`fs/f2fs/file.c`). Lo que
+  cuenta es el fsync del directorio: f2fs hace ahi un checkpoint (`need_do_checkpoint`, `CP_NON_REGULAR`), y el
+  checkpoint sale con `REQ_PREFLUSH | REQ_FUA` porque la opcion de montaje `nobarrier` no esta puesta
+  (`fs/f2fs/data.c`, `META_FLUSH`). Si `pending=1` se perdiera en un panico con reinicio duro, el arranque
+  siguiente volveria a encender: el bucle que el freno debe cortar. Prueba pendiente en el telefono, sin audio
+  de por medio: con el arranque completado, `setprop persist.vendor.openui.audio_pending 1` y enseguida
+  `echo c > /proc/sysrq-trigger`; el arranque siguiente tiene que salir saltado por el freno. Si no, quitar
+  `fsync_mode=nobarrier` de /data o forzar un `sync` tras el `setprop`.
 - **El freno es pegajoso.** `audio_pending` se queda a `1`, arranque tras arranque, hasta que se rearma a mano:
   `adb shell setprop persist.vendor.openui.audio_pending 0` y reiniciar. No se rearma solo: reintentar por su
   cuenta convertiria un bucle en un bucle cada dos arranques. Antes de rearmar conviene sacar el motivo del
@@ -48,7 +60,12 @@ Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 26
   nada y no pone `audio_skipped`.
 - En modo cargador early-boot no corre: no hay puerta, no se carga nada y `audio_pending` no se toca.
 - El freno solo cubre el arranque. Un panico despues de `boot_completed` es un reinicio normal, y el siguiente
-  arranque vuelve a encender el audio.
+  arranque vuelve a encender el audio. Se rearma en `boot_completed`, no cuando el audio ha demostrado ser
+  estable: el unico fallo del ADSP visto en este telefono llegaba 40 s despues de salir de reset (h4-2a), que
+  puede ser despues de `boot_completed`. Aquel era una recarga del subsistema, no un panico; uno asi que
+  acabara en panico seria un bucle con el freno rearmado en cada vuelta (adb responde unos segundos cada vez:
+  `audio_off 1`). `h1-explorar.sh` anota a que uptime llegan la puerta, el rearme y el reset del ADSP; si el
+  rearme llega antes de reset + 40 s, valorar retrasarlo.
 - Si el ADSP entra en bucle de caidas (no es un panico: se recarga solo), reiniciar no lo arregla, porque el
   arranque siguiente lo vuelve a encender: primero `audio_off 1`, despues reiniciar.
 - `persist.vendor.openui.armed`, `persist.vendor.openui.audio_modules`, `persist.vendor.openui.boot_adsp` y
