@@ -85,9 +85,13 @@ on property:vendor.openui.audio_modules=1
     setprop vendor.openui.audio_modules_loaded 1
 
 # OpenUI (H4, h4-2b): the gate. Every normal boot turns the audio on through the three switches
-# above, on the path and at the point of the armed boot of h4-2a3 (set from early-boot, so the
-# modules load after the "boot" actions, when pd-mapper is already running: the wait branch of
-# audio_pdr has still never run on the phone, and loading earlier would exercise it).
+# above, on the path of the armed boot of h4-2a3 and never earlier than it, but one pass of the
+# event queue later: there the three switches were set by the early-boot action itself; here
+# early-boot only sets the gate, and the switches are set when the action of gate 00 runs, behind
+# the property changes already queued and after the write of pending. Either way the modules load
+# after the "boot" actions, when pd-mapper is already running (the wait branch of audio_pdr has
+# still never run on the phone, and loading earlier would exercise it). The times of h4-2a3
+# (modules at 12.3 s, sound card at 14.6 s) have to be measured again.
 # panic_on_oops is 1 and the kernel reboots 5 s after a panic, so an oops in an audio probe on
 # every boot would be a boot loop with fastboot and a reflash as the only way out. The brake:
 #   - early-boot reads persist.vendor.openui.audio_pending and persist.vendor.openui.audio_off
@@ -96,11 +100,22 @@ on property:vendor.openui.audio_modules=1
 #     ${x:-0} expansions (ExpandProps, init/util.cpp) and one action per value of the gate.
 #     Persistent properties are loaded in post-fs-data (init.rc), before early-boot.
 #   - gate 00: persist.vendor.openui.audio_pending is set to 1 BEFORE any switch. That setprop
-#     returns only after /data/property/persistent_properties and its directory are fsynced
-#     (HandlePropertySet and WritePersistentPropertyFile, init/property_service.cpp and
-#     persistent_properties.cpp; ro.property_service.async_persist_writes is not set, and with it
-#     the reply would still wait for the write). modprobe runs later, in the action of
-#     vendor.openui.audio_modules. sensorspd is set before boot_adsp, as its action asks.
+#     returns only after init has written /data/property/persistent_properties.tmp, fsynced it,
+#     renamed it and fsynced the directory (HandlePropertySet and WritePersistentPropertyFile,
+#     init/property_service.cpp and persistent_properties.cpp;
+#     ro.property_service.async_persist_writes is not set, and with it the reply would still wait
+#     for the write). How durable that is, read in the code and NOT yet tested with a real panic:
+#     /data is f2fs with fsync_mode=nobarrier (fstab), so the fsync of the file sends no cache
+#     flush to the UFS (f2fs_do_sync_file, fs/f2fs/file.c). The fsync of the directory is what
+#     counts: for anything that is not a regular file f2fs writes a checkpoint (need_do_checkpoint,
+#     CP_NON_REGULAR, then f2fs_sync_fs), and the checkpoint goes out with REQ_PREFLUSH | REQ_FUA
+#     unless the "nobarrier" mount option is set, which it is not (f2fs_submit_merged_write with
+#     META_FLUSH, fs/f2fs/data.c). init ignores the result of both fsync, and with checkpoints
+#     disabled (SBI_CP_DISABLED, an fs_mgr checkpoint=fs boot after an OTA) f2fs_sync_fs does
+#     nothing: then, or if the write fails (/data full), pending may not survive a panic with a
+#     hard reset and the next boot would turn the audio on again.
+#     modprobe runs later, in the action of vendor.openui.audio_modules. sensorspd is set before
+#     boot_adsp, as its action asks.
 #   - sys.boot_completed=1 in a boot whose gate was 00 writes pending back to 0.
 #   - gate 10 or 11: the previous boot turned the audio on and did not reach boot_completed.
 #     Nothing is turned on, vendor.openui.audio_skipped is 1 and pending STAYS at 1, boot after
@@ -114,6 +129,12 @@ on property:vendor.openui.audio_modules=1
 #     matches, nothing is turned on and audio_skipped stays unset.
 # In charger mode early-boot does not run: there is no gate, nothing is loaded and pending is not
 # touched. The brake only covers the boot: after boot_completed a panic is an ordinary reboot.
+# Known limit: the brake is rearmed at boot_completed, not when the audio has proved stable. The
+# only ADSP failure seen on this phone came 40 s after "Brought out of reset" (h4-2a, below), which
+# may be after boot_completed; it was a subsystem restart, not a panic, but a failure of that kind
+# that did end in a panic would loop with the brake rearmed on every turn (adb is reachable for
+# some seconds each time: audio_off=1). When boot_completed arrives on this ROM is not measured
+# yet; pruebas/h1-explorar.sh notes it next to the reset of the ADSP.
 # vendor_init may set both kinds of property (vendor_default_prop) and read sys.boot_completed
 # (boot_status_prop, system/sepolicy/private/vendor_init.te), as init.qcom.rc already does.
 # Way back: audio_off=1 and a reboot, or the vendor.img of h4-2a3.
