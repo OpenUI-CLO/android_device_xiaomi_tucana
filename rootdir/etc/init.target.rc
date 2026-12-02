@@ -59,27 +59,13 @@ on property:persist.vendor.openui.boot_cdsp=1
 #   vendor.openui.audio_modules=1          modprobe of /vendor/lib/modules/modules.load (26 modules)
 #   vendor.openui.boot_adsp=1              boot the ADSP and start both adsprpcd; waits for the modules
 #   vendor.openui.sensorspd=1              also start the adsprpcd of the sensors PD (h4-2a2, see below)
-#   persist.vendor.openui.audio_modules=1  what an armed boot copies to vendor.openui.audio_modules
-#   persist.vendor.openui.boot_adsp=1      what an armed boot copies to vendor.openui.boot_adsp
-#   persist.vendor.openui.sensorspd=1      what an armed boot copies to vendor.openui.sensorspd
-#   persist.vendor.openui.armed=1          arm the next boot, and only that one
 #   persist.vendor.openui.cdsprpcd=1       start cdsprpcd (the CDSP itself: persist.vendor.openui.boot_cdsp)
 # The vendor.openui.* ones last until the next reboot, which is the way back. audio_modules and
 # boot_adsp can be set in either order (the ADSP action also needs audio_modules_loaded), but
 # sensorspd has to be set before boot_adsp: see the action of the sensors PD daemon below.
-# The persistent ones are single use. An oops while a module loads, or an ADSP whose restart fails,
-# is a panic; if the persistent properties alone repeated the load on every boot, that would be a
-# boot loop with fastboot and a reflash as the only way out, and it would come back with the next
-# flash, because they live in /data. So they do nothing unless persist.vendor.openui.armed is 1,
-# and the first thing the armed boot does is to write 0 back: init answers that setprop only after
-# the file in /data/property is written and fsynced (property_service.cpp, PropertySet with
-# WritePersistentProperty), and modprobe runs later, in the action of the volatile property. A
-# boot that dies after that point is followed by a boot like h4-1b. To test again: set armed to 1
-# again and reboot. vendor.openui.armed=1 marks a boot that used its arming.
-# The action is tied to early-boot, not to the properties: an "on property:" action would also run
-# when the property is set from a shell, and would use up the arming before the reboot it is meant
-# for. Persistent properties are loaded in post-fs-data (init.rc), so they are all there in
-# early-boot. In charger mode early-boot does not run: nothing is loaded and the arming is kept.
+# The single use persistent copies of h4-2a (persist.vendor.openui.audio_modules, boot_adsp,
+# sensorspd and armed) are gone: nothing reads them any more, and a phone that still has them at
+# 1 from the h4-2a tests is not affected.
 # Loading the modules does not boot the ADSP: the probe of adsp_loader only creates
 # /sys/kernel/boot_adsp/boot, and the firmware is requested when 1 is written there.
 # -s copies what modprobe says to the kernel log, so a module that fails to load is named in dmesg.
@@ -91,13 +77,6 @@ on property:persist.vendor.openui.boot_cdsp=1
 on property:vendor.openui.audio_modules=1
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s --all=/vendor/lib/modules/modules.load
     setprop vendor.openui.audio_modules_loaded 1
-
-on early-boot && property:persist.vendor.openui.armed=1
-    setprop persist.vendor.openui.armed 0
-    setprop vendor.openui.armed 1
-    setprop vendor.openui.sensorspd ${persist.vendor.openui.sensorspd:-0}
-    setprop vendor.openui.audio_modules ${persist.vendor.openui.audio_modules:-0}
-    setprop vendor.openui.boot_adsp ${persist.vendor.openui.boot_adsp:-0}
 
 # OpenUI (H4, h4-2a2): the daemon of the sensors PD, on request. In h4-2a the ADSP of MIUI crashed
 # 40.06 s after every "Brought out of reset" with "sensor_process ... USER-PD DOG detects stalled
