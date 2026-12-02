@@ -154,6 +154,9 @@ manual y el armado) y el PD lee su registro. Sepolicy que salio de la prueba:
   `backlight` (`vendor_sysfs_graphics`) al pedir el `max_brightness` del panel. Regla en
   `sepolicy/vendor/adsprpcd.te`, solo `dir search`. La lectura del fichero no tiene avc todavia (el
   `search` denegado no deja llegar a el): si sale en la prueba siguiente, se anade entonces con su linea.
+- `system_suspend`: 160 avc `{ read }` en el arranque armado, que son 16 fuentes de wakeup de los modulos
+  de audio por 10 ficheros cada una, en `sysfs` a secas (los 14 misc `msm_*` de los decodificadores y
+  `rx_swr_ctrl`/`tx_swr_ctrl` de bolero). Etiquetadas `sysfs_wakeup` en `sepolicy/vendor/genfs_contexts`.
 
 ## Pendiente
 
