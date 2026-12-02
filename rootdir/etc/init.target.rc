@@ -51,18 +51,24 @@ on post-fs
 on property:persist.vendor.openui.boot_cdsp=1
     write /sys/kernel/boot_cdsp/boot 1
 
-# OpenUI (H4, h4-2a): audio kernel modules, ADSP and FastRPC daemons on request. With none of these
-# properties set the phone boots as in h4-1b: no module is loaded (so /sys/kernel/boot_adsp does not
-# exist), the ADSP and the CDSP stay down and no FastRPC daemon runs. Everything is behind a switch
-# because a DSP that is up with nothing serving it can keep the SoC out of deep sleep (the CDSP in
-# h4-1), and an oops while loading a module reboots the phone (panic_on_oops).
+# OpenUI (H4, h4-2a and h4-2b): audio kernel modules, ADSP and FastRPC daemons, each behind a
+# volatile switch. Since h4-2b every normal boot sets the three audio switches by itself (the gate
+# further down); in h4-2a they were set by hand or by an armed boot. With none of them set the
+# phone is as in h4-1b: no module is loaded (so /sys/kernel/boot_adsp does not exist), the ADSP
+# and the CDSP stay down and no FastRPC daemon runs. The CDSP stays on request: a DSP that is up
+# with nothing serving it can keep the SoC out of deep sleep (h4-1).
 #   vendor.openui.audio_modules=1          modprobe of /vendor/lib/modules/modules.load (26 modules)
 #   vendor.openui.boot_adsp=1              boot the ADSP and start both adsprpcd; waits for the modules
 #   vendor.openui.sensorspd=1              also start the adsprpcd of the sensors PD (h4-2a2, see below)
+#   persist.vendor.openui.audio_off=1      manual off switch: the gate does not set the three above
+#   persist.vendor.openui.audio_pending    the brake of the gate; init writes it, the user only clears it
+#   vendor.openui.audio_gate               what the gate read in this boot: pending, then audio_off
+#   vendor.openui.audio_skipped            1: this boot was skipped by the brake; 2: by audio_off
 #   persist.vendor.openui.cdsprpcd=1       start cdsprpcd (the CDSP itself: persist.vendor.openui.boot_cdsp)
-# The vendor.openui.* ones last until the next reboot, which is the way back. audio_modules and
-# boot_adsp can be set in either order (the ADSP action also needs audio_modules_loaded), but
-# sensorspd has to be set before boot_adsp: see the action of the sensors PD daemon below.
+# The vendor.openui.* ones last until the next reboot. audio_modules and boot_adsp can be set in
+# either order (the ADSP action also needs audio_modules_loaded), but sensorspd has to be set
+# before boot_adsp: see the action of the sensors PD daemon below. In a boot that the gate
+# skipped they can still be set by hand, as in h4-2a.
 # The single use persistent copies of h4-2a (persist.vendor.openui.audio_modules, boot_adsp,
 # sensorspd and armed) are gone: nothing reads them any more, and a phone that still has them at
 # 1 from the h4-2a tests is not affected.
@@ -77,6 +83,60 @@ on property:persist.vendor.openui.boot_cdsp=1
 on property:vendor.openui.audio_modules=1
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s --all=/vendor/lib/modules/modules.load
     setprop vendor.openui.audio_modules_loaded 1
+
+# OpenUI (H4, h4-2b): the gate. Every normal boot turns the audio on through the three switches
+# above, on the path and at the point of the armed boot of h4-2a3 (set from early-boot, so the
+# modules load after the "boot" actions, when pd-mapper is already running: the wait branch of
+# audio_pdr has still never run on the phone, and loading earlier would exercise it).
+# panic_on_oops is 1 and the kernel reboots 5 s after a panic, so an oops in an audio probe on
+# every boot would be a boot loop with fastboot and a reflash as the only way out. The brake:
+#   - early-boot reads persist.vendor.openui.audio_pending and persist.vendor.openui.audio_off
+#     into vendor.openui.audio_gate, pending first, each one as 0 when it is not set. An
+#     "on property:x=0" trigger does not match a property that does not exist, hence the
+#     ${x:-0} expansions (ExpandProps, init/util.cpp) and one action per value of the gate.
+#     Persistent properties are loaded in post-fs-data (init.rc), before early-boot.
+#   - gate 00: persist.vendor.openui.audio_pending is set to 1 BEFORE any switch. That setprop
+#     returns only after /data/property/persistent_properties and its directory are fsynced
+#     (HandlePropertySet and WritePersistentPropertyFile, init/property_service.cpp and
+#     persistent_properties.cpp; ro.property_service.async_persist_writes is not set, and with it
+#     the reply would still wait for the write). modprobe runs later, in the action of
+#     vendor.openui.audio_modules. sensorspd is set before boot_adsp, as its action asks.
+#   - sys.boot_completed=1 in a boot whose gate was 00 writes pending back to 0.
+#   - gate 10 or 11: the previous boot turned the audio on and did not reach boot_completed.
+#     Nothing is turned on, vendor.openui.audio_skipped is 1 and pending STAYS at 1, boot after
+#     boot, until the user runs "setprop persist.vendor.openui.audio_pending 0" and reboots. It
+#     is sticky on purpose: retrying alone would turn a boot loop into a loop of every other boot.
+#     A boot that was cut for any other reason before boot_completed (power key, battery) trips
+#     the brake as well.
+#   - gate 01: persist.vendor.openui.audio_off=1, the manual off switch. Nothing is turned on,
+#     vendor.openui.audio_skipped is 2 and pending is not touched.
+#   - any other gate (a value that is not 0 or 1 in one of the two properties): no action
+#     matches, nothing is turned on and audio_skipped stays unset.
+# In charger mode early-boot does not run: there is no gate, nothing is loaded and pending is not
+# touched. The brake only covers the boot: after boot_completed a panic is an ordinary reboot.
+# vendor_init may set both kinds of property (vendor_default_prop) and read sys.boot_completed
+# (boot_status_prop, system/sepolicy/private/vendor_init.te), as init.qcom.rc already does.
+# Way back: audio_off=1 and a reboot, or the vendor.img of h4-2a3.
+on early-boot
+    setprop vendor.openui.audio_gate ${persist.vendor.openui.audio_pending:-0}${persist.vendor.openui.audio_off:-0}
+
+on property:vendor.openui.audio_gate=00
+    setprop persist.vendor.openui.audio_pending 1
+    setprop vendor.openui.sensorspd 1
+    setprop vendor.openui.audio_modules 1
+    setprop vendor.openui.boot_adsp 1
+
+on property:sys.boot_completed=1 && property:vendor.openui.audio_gate=00
+    setprop persist.vendor.openui.audio_pending 0
+
+on property:vendor.openui.audio_gate=10
+    setprop vendor.openui.audio_skipped 1
+
+on property:vendor.openui.audio_gate=11
+    setprop vendor.openui.audio_skipped 1
+
+on property:vendor.openui.audio_gate=01
+    setprop vendor.openui.audio_skipped 2
 
 # OpenUI (H4, h4-2a2): the daemon of the sensors PD, on request. In h4-2a the ADSP of MIUI crashed
 # 40.06 s after every "Brought out of reset" with "sensor_process ... USER-PD DOG detects stalled
@@ -106,7 +166,8 @@ on property:persist.vendor.openui.cdsprpcd=1
 # OpenUI (H4, h4-2a): FastRPC daemons, MIUI R blobs (proprietary-files.txt). They serve the requests
 # of their DSP (files of /vendor/dsp, the dynamic libraries of its protection domains). Users and
 # groups are those of the stock rc files (vendor.qti.adsprpc-sscrpc-service.rc and
-# vendor.qti.cdsprpc-service.rc), but every service is disabled: nothing starts them at boot, because
+# vendor.qti.cdsprpc-service.rc), but every service is disabled: only the actions above start them
+# (since h4-2b, the ADSP ones in every boot that the gate lets through), because
 # a daemon whose DSP is down has nothing to serve and only keeps retrying. sepolicy_vndr labels both
 # binaries (vendor_adsprpcd, vendor_cdsprpcd) and ueventd.qcom.rc gives /dev/adsprpc-smd to system.
 # vendor.adsprpcd_sensorspd (h4-2a2) is the same binary with another argument, so the same domain;
