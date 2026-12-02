@@ -1,0 +1,8 @@
+# OpenUI, tucana (h4-2a3).
+
+# The sensors PD of the MIUI ADSP asks "adsprpcd sensorspd" for the max_brightness of the panel
+# (/sys/class/backlight/panel0-backlight). Six of these per ADSP start, dmesg of 02-12-2026:
+#   avc:  denied  { search } for  comm="adsprpcd" name="backlight" dev="sysfs" ino=43358
+#   scontext=u:r:vendor_adsprpcd:s0 tcontext=u:object_r:vendor_sysfs_graphics:s0 tclass=dir permissive=0
+# Only what that line asks for: no file rule until the read shows its own avc.
+allow vendor_adsprpcd vendor_sysfs_graphics:dir search;

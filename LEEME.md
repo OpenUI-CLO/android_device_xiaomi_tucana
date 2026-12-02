@@ -147,6 +147,14 @@ Guion de la prueba (con `adb root`, el cable puesto y sin dejar que el telefono 
    `adb shell ls -lZR /mnt/vendor/persist/sensors > persist-despues.txt` y comparar con el de antes.
 9. Solo si el ADSP aguanta: reiniciar y repetir con las `persist.*` armadas, y el reposo con el ADSP.
 
+Resultado en el telefono (h4-2a3, 02-12-2026): el ADSP aguanta (`crash_count` 0 en los dos arranques, el
+manual y el armado) y el PD lee su registro. Sepolicy que salio de la prueba:
+
+- `vendor_adsprpcd`: una sola avc, 6 veces por arranque del ADSP, `{ search }` sobre el directorio
+  `backlight` (`vendor_sysfs_graphics`) al pedir el `max_brightness` del panel. Regla en
+  `sepolicy/vendor/adsprpcd.te`, solo `dir search`. La lectura del fichero no tiene avc todavia (el
+  `search` denegado no deja llegar a el): si sale en la prueba siguiente, se anade entonces con su linea.
+
 ## Pendiente
 
 - dtbo propia desde nuestras overlays (hoy, la de stock de vendor/xiaomi/tucana);
