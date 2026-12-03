@@ -160,6 +160,12 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     audio.primary.sm6150 \
     libsndmonitor
+# stagefright (frameworks/av/cmds/stagefright) is the only program of a userdebug image that
+# plays a file through AudioFlinger from the shell ("stagefright -a -o x.wav"), and no package
+# list brings it. pruebas/h4-sonido-android.sh needs it to test the path of Android; without it
+# only its --solo-estado works. Debug builds only.
+PRODUCT_PACKAGES_DEBUG += \
+    stagefright
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/audio/mixer_paths_idp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/mixer_paths_idp.xml \
     $(LOCAL_PATH)/configs/audio/audio_platform_info_intcodec.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_platform_info_intcodec.xml \
