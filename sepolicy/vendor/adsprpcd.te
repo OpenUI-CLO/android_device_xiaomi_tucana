@@ -1,8 +1,16 @@
-# OpenUI, tucana (h4-2a3).
+# OpenUI, tucana (h4-2a3, h4-2c).
 
 # The sensors PD of the MIUI ADSP asks "adsprpcd sensorspd" for the max_brightness of the panel
 # (/sys/class/backlight/panel0-backlight). Six of these per ADSP start, dmesg of 02-12-2026:
 #   avc:  denied  { search } for  comm="adsprpcd" name="backlight" dev="sysfs" ino=43358
 #   scontext=u:r:vendor_adsprpcd:s0 tcontext=u:object_r:vendor_sysfs_graphics:s0 tclass=dir permissive=0
-# Only what that line asks for: no file rule until the read shows its own avc.
 allow vendor_adsprpcd vendor_sysfs_graphics:dir search;
+
+# With the search allowed (h4-2b, 03-12-2026) the read of the file shows its own avc, six per ADSP
+# start, and apps_std_fopen fails three times in the sensors PD:
+#   avc:  denied  { read } for  comm="adsprpcd" name="max_brightness" dev="sysfs"
+#   scontext=u:r:vendor_adsprpcd:s0 tcontext=u:object_r:vendor_sysfs_graphics:s0 tclass=file permissive=0
+# The avc only shows read because that is the first check of an open; open and getattr would be
+# the next two rounds. r_file_perms is read only, and what CLO gives for this type (hbtp.te,
+# qcc_trd.te).
+allow vendor_adsprpcd vendor_sysfs_graphics:file r_file_perms;
