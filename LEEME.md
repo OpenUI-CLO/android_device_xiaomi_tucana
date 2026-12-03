@@ -19,6 +19,8 @@ Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 27
 | `vendor.openui.audio_modules` | con `1`, `modprobe` de `/vendor/lib/modules/modules.load` (27 modulos de audio) | h4-2a |
 | `vendor.openui.boot_adsp` | con `1`, arranca el ADSP y los dos `adsprpcd`; espera a que los modulos esten cargados | h4-2a |
 | `vendor.openui.sensorspd` | con `1`, arranca ademas `vendor.adsprpcd_sensorspd` (`adsprpcd sensorspd`); solo si el ADSP se pidio. El PD lee y escribe su registro en `persist/sensors` | h4-2a2 |
+| `persist.vendor.openui.audio_hal_stub` | con `1`, el servicio de audio carga el HAL stub (`audio.primary.default`, sin sonido) en vez del real. Reiniciar | h4-3b |
+| `persist.vendor.openui.spk_guard_db` | atenuacion fija del HAL real, en dB (0..60). Sin poner o fuera de rango: 24. La lee al abrirse: reiniciar. **No bajarla sin proteccion de altavoz** | h4-3b |
 | `persist.vendor.openui.boot_cdsp` | con `1`, arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
 | `persist.vendor.openui.cdsprpcd` | con `1`, arranca `cdsprpcd` (el CDSP, con `boot_cdsp`) | h4-2a |
 
@@ -265,12 +267,113 @@ Que el altavoz PUEDA sonar con `tinymix` y `tinyplay`, sin HAL. Lo que sigue est
   PRI_MI2S_TX y el mismo amplificador. h4-3a no quita ni cierra nada de eso: solo cambia el codec de
   PRI_MI2S_RX.
 
+### HAL de audio real (h4-3b)
+
+Que un sonido de Android salga por el altavoz a traves del HAL. Compilado y leido en el codigo;
+**sin probar en el telefono**.
+
+**Que hay**
+
+- `audio.primary.sm6150`: el primary-hal de CLO (`vendor/qcom/opensource/audio-hal/primary-hal`), compilado
+  contra Android 16 con tres cambios pequenos (dos de tipos y la guarda del altavoz). El servicio es el mismo
+  HIDL 7.1 de antes (`vendor.audio-hal`, 32 bits): la biblioteca que cuenta es
+  `/vendor/lib/hw/audio.primary.sm6150.so`. El stub `audio.primary.default` sigue instalado.
+- Camino: `SND_DEVICE_OUT_SPEAKER` -> back end `PRI_MI2S_RX` (`PRI_MI2S_RX Audio Mixer MultiMediaN`) -> TFA9874.
+  Back end a 48 kHz, dos canales, `S24_LE` (lo de stock, y lo que puso `pruebas/h4-altavoz.sh`); el HAL abre
+  el front end a 48 kHz, estereo, 16 bits.
+- `/vendor/etc/mixer_paths_idp.xml` y `/vendor/etc/audio_platform_info_intcodec.xml`: generados desde los de
+  CLO con `configs/audio/tools/gen_audio_xml.py` (lee tambien dos ficheros de la MIUI: el camino del auricular
+  y los de ultrasonidos). Cada linea que cambia lleva una nota `tucana`. `tools/check_mixer_controls.py` busca
+  los controles de las lineas activas en las fuentes del kernel: 271 de 271 (es una busqueda de cadenas, no
+  el telefono).
+- Politica: `primary_audio_policy_configuration.xml` propio, con **solo el altavoz** y una salida PCM mezclada.
+  El resto (`audio_policy_configuration.xml`, r_submix, tablas de volumen) es lo generico de AOSP de antes.
+- Sin ACDB (`libacdbloader.so` no esta: el HAL lo dice en el log y sigue), sin proteccion de altavoz del HAL
+  (`vendor.audio.feature.spkr_prot.enable=false`), sin la extension TFA de CLO, sin WSA.
+
+**Que NO hay todavia** (y falla limpio: la politica no lo pide)
+
+- Auricular, cascos, USB, Bluetooth y microfonos: no estan en la politica. Sus caminos si estan en
+  `mixer_paths_idp.xml` (los de CLO; el auricular, como en stock, por `EAR` del wcd937x), sin probar.
+- Offload comprimido, MMAP y salida directa: fuera de la politica, y el HAL los rechaza mientras la guarda
+  este puesta. Sus rutas hacia `PRI_MI2S_RX` estan comentadas en el XML.
+- Voz, FM y loopback hacia el altavoz (`PRI_MI2S_RX_Voice Mixer`, `Port Mixer`, `DL_HL`): comentadas. Una
+  llamada en manos libres no sonaria. Vuelven con la proteccion (h4-3f).
+- Ultrasonidos: los controles y caminos de stock estan en el XML como comentarios `tucana, ultrasound`
+  (nuestro kernel no tiene los drivers Elliptic/MIUS y el HAL de CLO no los usa). `PRI_MI2S_TX` no se toca.
+  No borrarlos.
+- Referencia de eco: los caminos `echo-reference` apuntan a `WSA_CDC_DMA_RX_0`, como en CLO y en el XML base
+  de stock. Sin microfonos no se usan; se revisa con ellos.
+
+**Nivel: de donde sale el tope**
+
+El altavoz no tiene proteccion de excursion ni de temperatura y el amplificador no tiene volumen. Hay dos
+capas, las dos puestas por defecto y ninguna depende del volumen de Android:
+
+1. Kernel (`snd_soc_tfa98xx.ampgain_cap`, por defecto 11): baja la ganancia analogica del TFA y apaga el
+   boost. Segun su propia nota son unos -24,7 dB frente al .cnt (0,58 V de pico a fondo de escala), pero con
+   la ley de ganancia **inferida**: hasta compararlo de oido no se cuenta con esos 24 dB. Lo que no depende de
+   esa ley: sin boost la salida no pasa de la tension de bateria.
+2. HAL, la guarda (`hal/audio_hw.c`, `spk_guard_apply`): al entrar en `out_write()` multiplica **todas** las
+   muestras PCM de **todos** los streams por una ganancia fija, antes de que nada llegue al driver. Por
+   defecto 24 dB: ganancia Q15 = floor(32768 * 10^(-24/20)) = 2067, es decir 20*log10(2067/32768) =
+   -24,003 dB; una muestra a fondo de escala (32767) sale como 2066 (-24,006 dBFS). El redondeo es hacia
+   cero. Va despues del volumen, de las curvas y de los efectos de Android (todo eso ocurre en audioserver,
+   antes de `out_write`), asi que con el volumen al maximo, o con un efecto que amplifique, lo que llega al
+   amplificador no pasa de -24 dBFS de pico. Lo que no pasa por `out_write` (offload, MMAP) se rechaza al
+   abrir; un formato que no se sabe escalar se sustituye por silencio.
+
+Las dos capas se suman: si la del kernel da lo que dice, el total son unos -48,7 dB respecto a stock (unos
+37 mV de pico). La primera prueba sonara MUY bajo: es lo esperado. Para subir, una sola cosa cada vez y solo
+despues de haber oido el nivel: `setprop persist.vendor.openui.spk_guard_db 12` (por ejemplo) y reiniciar.
+`0` quita la guarda del HAL y vuelve a aceptar offload y MMAP: solo con la proteccion del ADSP en marcha.
+La guarda atenua tambien lo que vaya a otros dispositivos (cuando los haya): es a proposito, la ruta de un
+stream puede cambiar por debajo.
+
+Las curvas de volumen son las de AOSP, sin tocar: una curva recortada se sumaria a lo anterior y no protege
+(un efecto la salta).
+
+**Sin tarjeta**
+
+- Si el arranque no enciende el audio (freno puesto o `audio_off=1`), init pone
+  `ro.hardware.audio.primary=default` en early-boot y el servicio carga el stub: como en h4-3a.
+- Si el audio se enciende pero la tarjeta no llega a registrarse, el HAL real la espera 40 s (40 intentos de
+  1 s) y devuelve error: audioserver se queda sin modulo primario (sin sonido, sin bucle de reinicios; leido
+  en el codigo). Ese arranque no tiene ni el stub.
+
+**Lo nuevo que hace el HAL al arrancar** (y nunca se ha hecho en este telefono)
+
+- `audio_route_init` **lee todos los controles** de la tarjeta (h4-3a evito a proposito el volcado de
+  `tinymix`) y escribe los valores por defecto del XML que difieran. Con `panic_on_oops=1` un fallo en un
+  `get` de un control es un reinicio. El freno lo cubre si ocurre antes de `boot_completed` (el arranque
+  siguiente sale sin audio y con el stub); si ocurre despues, el telefono reinicia en bucle con adb accesible
+  unos segundos cada vez: `audio_hal_stub=1`.
+- Por eso la prueba va en dos pasos: primero con `persist.vendor.openui.audio_hal_stub=1` y, ya arrancado,
+  un `tinymix -D 0` completo a mano (si eso reinicia, se sabe sin el HAL por medio); despues se quita el
+  interruptor.
+
+**Vuelta atras**, de menos a mas:
+
+- `setprop persist.vendor.openui.audio_hal_stub 1` y reiniciar: el comportamiento de h4-3a (stub, tarjeta y
+  amplificador presentes, `tinymix`/`tinyplay` a mano) sin reflashear. `0` o borrarla para volver.
+- `persist.vendor.openui.audio_off=1` y reiniciar: sin audio del kernel y con el stub.
+- El `vendor.img` de h4-3a.
+
+**Comprobar en el telefono** (sin sonido primero)
+
+1. `getprop ro.hardware.audio.primary` vacio; `grep audio.primary /proc/$(pidof android.hardware.audio.service)/maps`
+   da `/vendor/lib/hw/audio.primary.sm6150.so`; `logcat -b all -d | grep -E 'audio_hw|msm8974_platform|audio_route|avc.*hal_audio'`.
+2. audioserver y el servicio con el mismo pid un minuto despues; `dumpsys media.audio_policy` con el modulo
+   primary y el altavoz; `dmesg` sin oops ni reinicios del ADSP.
+3. Linea `spk_guard_init: speaker guard: every PCM stream attenuated by 24 dB (gain 2067/32768)` en logcat.
+4. Solo entonces un sonido (por ejemplo, el tono de volumen), con el volumen bajo, y despues subirlo.
+
 ## Pendiente
 
 - dtbo propia desde nuestras overlays (hoy, la de stock de vendor/xiaomi/tucana);
-- audio: la tarjeta de sonido depende del ADSP y del WCD937x (h4-2); el HAL sigue siendo el stub de AOSP. El
-  amplificador TFA9874 esta desde h4-3a, en bypass y sin probar; faltan su proteccion en el ADSP, la proximidad
-  por ultrasonidos y los cambios de Xiaomi del techpack (h4-3);
+- audio: la tarjeta de sonido depende del ADSP y del WCD937x (h4-2); el HAL real esta desde h4-3b, solo con el
+  altavoz, atenuado y sin probar. Faltan ACDB, auricular, cascos y microfonos, la proteccion del altavoz en el
+  ADSP, la proximidad por ultrasonidos y los cambios de Xiaomi del techpack (h4-3);
 - sensores (H5; de momento el demonio del PD, detras de `vendor.openui.sensorspd`, y su registro,
   `/vendor/etc/sensors/sns_reg_config` y `config/*.json`: faltan `sensors.qti`, el HAL y `/data/vendor/sensors`), modem y Wi-Fi como modulo (H6, paso 28), Bluetooth (H8), huella (H9) y camara (H10);
 - HAL de salud propio (hoy, el de ejemplo de AOSP: DV21) y video OMX (`TARGET_DISABLE_OMX_VIDEO`);
