@@ -398,7 +398,8 @@ con la senal recortada. Asi que el tope se comprueba **antes** de dejar sonar a 
 1. **Antes de flashear h4-3b**, con la ROM de h4-3a arrancada: `adb root` y
    `adb shell setprop persist.vendor.openui.audio_hal_stub 1`; `getprop` tiene que devolver `1`. Es `persist`:
    se conserva al actualizar sin formatear `/data`. Si hubiera que formatear, este paso no sirve y hay que
-   decidir otro antes de seguir.
+   decidir otro antes de seguir. `pruebas/h4-previo.sh` (la puerta de antes de flashear) lo comprueba: con un
+   paquete que trae el HAL real sobre una ROM que no lo tiene, no dice PASA sin esa propiedad a `1`.
 2. Flashear h4-3b y arrancar. Con el stub Android no suena. Comprobar: `getprop ro.hardware.audio.primary` =
    `default`; en `dmesg`, `output level cap: AMPGAIN at most 11, boost off`; `pruebas/h1-explorar.sh`.
 3. Con el stub, cerrar la duda de la carga de h4-3a (el TFA y la bomba de carga BQ25970 comparten el bus
