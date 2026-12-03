@@ -141,6 +141,30 @@ on property:vendor.openui.audio_modules=1
 on early-boot
     setprop vendor.openui.audio_gate ${persist.vendor.openui.audio_pending:-0}${persist.vendor.openui.audio_off:-0}
 
+# OpenUI (H4, h4-3b): which audio HAL the service loads. hw_get_module() looks at
+# ro.hardware.audio.primary before ro.hardware, ro.product.board and ro.board.platform; unset, it
+# ends in audio.primary.sm6150 (the real HAL); "default" is audio.primary.default, the stub of
+# h4-3a, which never touches the card. The stub is chosen
+#   - when the user asks for it: persist.vendor.openui.audio_hal_stub=1 and a reboot;
+#   - when this boot does not turn the audio on (the brake is set, or audio_off=1): there will be
+#     no card, and the real HAL would wait 40 s for it and then leave the phone with no audio
+#     module at all.
+# So the brake also covers the HAL: a panic while it starts, before boot_completed, leaves
+# pending at 1 and the next boot comes up with no audio in the kernel and with the stub.
+# These are event triggers of early-boot, not property triggers: the property has to be there
+# before "boot" starts the hal class, and a ro. property is written once (the second setprop of
+# a boot with two of the three at 1 fails with a line in the log, nothing else). vendor_init may
+# set it (exported_default_prop). Not in charger mode: early-boot does not run there, nor the
+# audio service.
+on early-boot && property:persist.vendor.openui.audio_hal_stub=1
+    setprop ro.hardware.audio.primary default
+
+on early-boot && property:persist.vendor.openui.audio_pending=1
+    setprop ro.hardware.audio.primary default
+
+on early-boot && property:persist.vendor.openui.audio_off=1
+    setprop ro.hardware.audio.primary default
+
 on property:vendor.openui.audio_gate=00
     setprop persist.vendor.openui.audio_pending 1
     setprop vendor.openui.sensorspd 1
