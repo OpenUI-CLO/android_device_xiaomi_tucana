@@ -45,6 +45,13 @@ vendor/firmware/a615_zap.b02
 # efectos dan -EINVAL. Lo carga el kernel desde /vendor/firmware.
 vendor/firmware/drv2604.bin
 
+# Amplificador del altavoz (H4, h4-3a; NXP TFA9874): el "container" que snd-soc-tfa98xx pide al enlazarse a
+# la tarjeta. No es codigo: 510 bytes con los valores de los registros del amplificador para este altavoz
+# (TDM, convertidor boost, ganancia) y un perfil "speaker" a 48 kHz. Son datos de afinado de Xiaomi, sin
+# fuente abierta. Sin el, el driver rechaza toda reproduccion ("Container file not loaded") y el
+# amplificador se queda apagado. Lo carga el kernel desde /vendor/firmware, como el del haptico.
+vendor/firmware/tfa98xx.cnt
+
 # TEE (H2, DV7): qseecomd y los listeners que abre con dlopen. RPMB y SSD son obligatorios: si fallan, no
 # arranca ningun listener, y keymaster y gatekeeper esperan para siempre a vendor.sys.listeners.registered.
 # Fuera libsecureui (secure UI; arrastra tui_comm) y libspl, que la MIUI no trae: LineageOS tampoco las lleva.
