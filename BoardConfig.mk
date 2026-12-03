@@ -100,6 +100,21 @@ BOARD_VENDOR_KERNEL_MODULES_LOAD := $(addprefix $(KERNEL_MODULES_OUT)/, \
     snd-soc-tfa98xx.ko \
     machine_dlkm.ko)
 
+# OpenUI (H4, h4-3b): the audio HAL of CLO (vendor/qcom/opensource/audio-hal/primary-hal), built as
+# audio.primary.sm6150. Its msmsteppe.mk is NOT inherited (it brings kernel module names, HIDL 2.0-6.0
+# packages and properties of the QTI reference board); what the HAL does is chosen at run time by the
+# vendor.audio.feature.* properties of device.mk. Only two build switches:
+#   BOARD_USES_ALSA_AUDIO              without it hal/Android.mk defines nothing.
+#   AUDIO_FEATURE_ENABLED_INSTANCE_ID  adds instance_id to acdb_audio_cal_cfg_t, the structure the HAL
+#                                      hands to libacdbloader. MIUI's loader (h4-3c) was built with it
+#                                      (msmsteppe.mk); it changes nothing while there is no loader.
+# Left unset on purpose: AUDIO_FEATURE_ENABLED_DLKM (asks for audio_kernel_headers, which only CLO's
+# kernel build defines; the UAPI headers come from KERNEL_OBJ/usr, tucana-kernel/build/tasks/kernel.mk),
+# BOARD_SUPPORTS_SOUND_TRIGGER, DYNAMIC_LOG, QAP, PM_SUPPORT, AHAL_EXT, EXT_HDMI (closed libraries),
+# EXTENDED_COMPRESS_FORMAT, GEF, FM_TUNER_EXT, GKI.
+BOARD_USES_ALSA_AUDIO := true
+AUDIO_FEATURE_ENABLED_INSTANCE_ID := true
+
 # boot.img v2 con el dtb dentro; sin offsets propios (V2). Ramdisk en gzip: el kernel no tiene RD_LZ4.
 BOARD_KERNEL_BASE := 0x00000000
 BOARD_KERNEL_PAGESIZE := 4096
