@@ -20,7 +20,7 @@ Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 27
 | `vendor.openui.boot_adsp` | con `1`, arranca el ADSP y los dos `adsprpcd`; espera a que los modulos esten cargados | h4-2a |
 | `vendor.openui.sensorspd` | con `1`, arranca ademas `vendor.adsprpcd_sensorspd` (`adsprpcd sensorspd`); solo si el ADSP se pidio. El PD lee y escribe su registro en `persist/sensors` | h4-2a2 |
 | `persist.vendor.openui.audio_hal_stub` | con `1`, el servicio de audio carga el HAL stub (`audio.primary.default`, sin sonido) en vez del real. Reiniciar | h4-3b |
-| `persist.vendor.openui.spk_guard_db` | atenuacion fija del HAL real, en dB (0..60). Sin poner o fuera de rango: 24. La lee al abrirse: reiniciar. **No bajarla sin proteccion de altavoz** | h4-3b |
+| `persist.vendor.openui.spk_guard_db` | atenuacion fija del HAL real, en dB (0..60). Sin poner o fuera de rango: 24. La lee al abrirse: reiniciar. **No se baja de 24 sin proteccion de altavoz** (ver "Nivel") | h4-3b |
 | `persist.vendor.openui.boot_cdsp` | con `1`, arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
 | `persist.vendor.openui.cdsprpcd` | con `1`, arranca `cdsprpcd` (el CDSP, con `boot_cdsp`) | h4-2a |
 
@@ -281,6 +281,13 @@ Que un sonido de Android salga por el altavoz a traves del HAL. Compilado y leid
 - Camino: `SND_DEVICE_OUT_SPEAKER` -> back end `PRI_MI2S_RX` (`PRI_MI2S_RX Audio Mixer MultiMediaN`) -> TFA9874.
   Back end a 48 kHz, dos canales, `S24_LE` (lo de stock, y lo que puso `pruebas/h4-altavoz.sh`); el HAL abre
   el front end a 48 kHz, estereo, 16 bits.
+- La unica salida de la politica lleva solo el flag PRIMARY. Para ella el HAL de CLO usaria el caso de baja
+  latencia (pcm 13, `MultiMedia5`), un front end que nunca se ha abierto en este telefono. Con
+  `vendor.audio.feature.deepbuffer_as_primary.enable=true` (device.mk) la salida primaria es la de deep buffer:
+  pcm 0, `MultiMedia1`, `PRI_MI2S_RX Audio Mixer MultiMedia1`, lo mismo que sono en h4-3a con `tinyplay`. La
+  baja latencia vuelve cuando el pcm 13 se haya probado a mano.
+- `stagefright` va en las imagenes de depuracion (`PRODUCT_PACKAGES_DEBUG`): es lo unico que reproduce un fichero
+  por AudioFlinger desde la shell, y `pruebas/h4-sonido-android.sh` lo necesita.
 - `/vendor/etc/mixer_paths_idp.xml` y `/vendor/etc/audio_platform_info_intcodec.xml`: generados desde los de
   CLO con `configs/audio/tools/gen_audio_xml.py` (lee tambien dos ficheros de la MIUI: el camino del auricular
   y los de ultrasonidos). Cada linea que cambia lleva una nota `tucana`. `tools/check_mixer_controls.py` busca
@@ -317,16 +324,31 @@ capas, las dos puestas por defecto y ninguna depende del volumen de Android:
 2. HAL, la guarda (`hal/audio_hw.c`, `spk_guard_apply`): al entrar en `out_write()` multiplica **todas** las
    muestras PCM de **todos** los streams por una ganancia fija, antes de que nada llegue al driver. Por
    defecto 24 dB: ganancia Q15 = floor(32768 * 10^(-24/20)) = 2067, es decir 20*log10(2067/32768) =
-   -24,003 dB; una muestra a fondo de escala (32767) sale como 2066 (-24,006 dBFS). El redondeo es hacia
+   -24,002 dB; una muestra a fondo de escala (32767) sale como 2066 (-24,006 dBFS). El redondeo es hacia
    cero. Va despues del volumen, de las curvas y de los efectos de Android (todo eso ocurre en audioserver,
    antes de `out_write`), asi que con el volumen al maximo, o con un efecto que amplifique, lo que llega al
    amplificador no pasa de -24 dBFS de pico. Lo que no pasa por `out_write` (offload, MMAP) se rechaza al
    abrir; un formato que no se sabe escalar se sustituye por silencio.
 
+   Lo que el HAL aplica lo dice dos veces: en el logcat al abrirse (`spk_guard_init: speaker guard: every PCM
+   stream attenuated by 24 dB (gain 2067/32768)`) y en su volcado, que no se pierde cuando el logcat da la
+   vuelta: `dumpsys media.audio_flinger | grep "OpenUI speaker guard"`.
+
 Las dos capas se suman: si la del kernel da lo que dice, el total son unos -48,7 dB respecto a stock (unos
-37 mV de pico). La primera prueba sonara MUY bajo: es lo esperado. Para subir, una sola cosa cada vez y solo
-despues de haber oido el nivel: `setprop persist.vendor.openui.spk_guard_db 12` (por ejemplo) y reiniciar.
-`0` quita la guarda del HAL y vuelve a aceptar offload y MMAP: solo con la proteccion del ADSP en marcha.
+37 mV de pico). La primera prueba sonara MUY bajo, o no se oira: es lo esperado.
+
+**La guarda del HAL no se baja de 24 dB** mientras no haya proteccion de altavoz. Es la unica capa con numero
+cierto: con `spk_guard_db` en 12, por ejemplo, el requisito (-24 dBFS como mucho al amplificador con el volumen
+al maximo) pasaria a depender de la ley inferida del kernel. Solo se podra bajar cuando el tope del kernel
+este comprobado de oido (abajo, "Orden de la primera prueba") **y** la suma comprobada de las dos capas siga
+en 24 dB o mas. Para oir las pruebas no se toca la guarda: se sube el nivel del fichero
+(`pruebas/h4-sonido-android.sh` admite -18, -12, -6 y 0 dBFS, solo con la guarda vista en ese arranque; con
+0 dBFS llegan -24 dBFS al amplificador, el limite). `0` quita la guarda del HAL y vuelve a aceptar offload y
+MMAP: solo con la proteccion del ADSP en marcha. `pruebas/h4-sonido-android.sh` se niega a sonar con la guarda
+por debajo de 24 dB o con `ampgain_cap` por encima de 11.
+
+Lo que no pasa por la guarda: un cliente ALSA directo con root (`tinyplay`, `pruebas/h4-altavoz.sh`). Ahi solo
+acotan el nivel del fichero (-24 dBFS como mucho en el guion) y el tope del kernel.
 La guarda atenua tambien lo que vaya a otros dispositivos (cuando los haya): es a proposito, la ruta de un
 stream puede cambiar por debajo.
 
@@ -339,7 +361,17 @@ Las curvas de volumen son las de AOSP, sin tocar: una curva recortada se sumaria
   `ro.hardware.audio.primary=default` en early-boot y el servicio carga el stub: como en h4-3a.
 - Si el audio se enciende pero la tarjeta no llega a registrarse, el HAL real la espera 40 s (40 intentos de
   1 s) y devuelve error: audioserver se queda sin modulo primario (sin sonido, sin bucle de reinicios; leido
-  en el codigo). Ese arranque no tiene ni el stub.
+  en el codigo). Ese arranque no tiene ni el stub. Mientras dura la espera `boot_completed` se retrasa (en la
+  T1, unos 60 s) y `audio_pending` sigue a 1: un reinicio a mano en ese minuto dispara el freno (el arranque
+  siguiente sale sin audio; se rearma con `setprop persist.vendor.openui.audio_pending 0`).
+- Con un valor que no sea `0` ni `1` en `audio_pending` o en `audio_off` ninguna puerta casa y ninguna de las
+  tres acciones del stub tampoco: no hay audio del kernel y el servicio carga el HAL real, que espera la
+  tarjeta 40 s y se queda sin modulo primario. No es un bucle; se arregla poniendo la propiedad a `0` o `1`.
+- Con dos de los tres interruptores del stub a `1`, el segundo `setprop` de `ro.hardware.audio.primary` falla
+  (es de solo lectura y ya vale `default`) y deja una linea de error de init en el log: inocua.
+- Si el HAL real se cae (en `adev_open` o en el primer `out_write`), init relanza `vendor.audio-hal` y
+  `audioserver` en bucle. No reinicia el telefono; se sale con `audio_hal_stub=1`. `pruebas/h1-explorar.sh`
+  dice cuantas veces ha arrancado audioserver.
 
 **Lo nuevo que hace el HAL al arrancar** (y nunca se ha hecho en este telefono)
 
@@ -348,9 +380,44 @@ Las curvas de volumen son las de AOSP, sin tocar: una curva recortada se sumaria
   `get` de un control es un reinicio. El freno lo cubre si ocurre antes de `boot_completed` (el arranque
   siguiente sale sin audio y con el stub); si ocurre despues, el telefono reinicia en bucle con adb accesible
   unos segundos cada vez: `audio_hal_stub=1`.
-- Por eso la prueba va en dos pasos: primero con `persist.vendor.openui.audio_hal_stub=1` y, ya arrancado,
-  un `tinymix -D 0` completo a mano (si eso reinicia, se sabe sin el HAL por medio); despues se quita el
-  interruptor.
+- El margen del freno es justo y no esta medido con el HAL real: la tarjeta sale a los 14,0-14,6 s, el HAL
+  (que arranca hacia los 12,5 s y reintenta cada segundo) leeria los controles hacia los 14,6-15,6 s, y el
+  freno se rearma con `boot_completed` a los 17,5-18,1 s. El primer sonido (primer `pcm_open` del HAL) llega
+  siempre despues, fuera del freno.
+- Por eso la prueba va por pasos, con el stub primero: "Orden de la primera prueba".
+
+**Orden de la primera prueba** (no saltarse pasos)
+
+La imagen con el HAL real **suena sola desde el primer arranque**: sonido de carga al enchufar el USB, bloqueo,
+toques. No existe un "primer arranque sin sonido" si no se pide antes. Y el tope del kernel no lo ha oido
+nadie: su ley y hasta su sentido son inferidos (no hay hoja de datos del TFA9874). Si `AMPGAIN=11` no atenuase,
+queda la guarda del HAL (0,63 V de pico: inocuo). Si el sentido fuese el contrario (improbable, no descartado),
+11 seria ganancia, las dos capas se anularian y solo quedaria el techo de la tension de bateria, hasta 2,4 W
+con la senal recortada. Asi que el tope se comprueba **antes** de dejar sonar a Android:
+
+1. **Antes de flashear h4-3b**, con la ROM de h4-3a arrancada: `adb root` y
+   `adb shell setprop persist.vendor.openui.audio_hal_stub 1`; `getprop` tiene que devolver `1`. Es `persist`:
+   se conserva al actualizar sin formatear `/data`. Si hubiera que formatear, este paso no sirve y hay que
+   decidir otro antes de seguir.
+2. Flashear h4-3b y arrancar. Con el stub Android no suena. Comprobar: `getprop ro.hardware.audio.primary` =
+   `default`; en `dmesg`, `output level cap: AMPGAIN at most 11, boost off`; `pruebas/h1-explorar.sh`.
+3. Con el stub, cerrar la duda de la carga de h4-3a (el TFA y la bomba de carga BQ25970 comparten el bus
+   i2c-2): cargador de 5 W, `h1-explorar.sh`, un tono con `h4-altavoz.sh` y `h1-explorar.sh` otra vez. **Hasta
+   cerrarla, con el HAL real no se enchufan el cargador de 45 W, el PD del ThinkPad ni el de 90 W**: con el
+   HAL real cada sonido del sistema arranca y apaga el TFA por ese bus, tambien el de "cargando" justo al
+   enchufar, y la negativa de los guiones con cargador rapido ya no lo cubre.
+4. Con el stub, el tope del kernel de oido: `bash h4-altavoz.sh --si-quiero-sonar -40`. Tiene que sonar mucho
+   mas bajo que en h4-3a, o no oirse. **Si suena igual o mas alto: parar.** El tope no atenua; no se sube de
+   nivel ni se quita el stub. Si va bien: -34, -28 y -24, de uno en uno; a -24 debe quedar unos 9 dB por
+   debajo del -40 de h4-3a.
+5. Con el stub: `CONTROLES=1 bash h1-explorar.sh` (o `tinymix -D 0` a mano): lee todos los controles, lo que
+   hara `audio_route_init`. Si eso reinicia el telefono, se sabe sin el HAL por medio.
+6. Solo entonces: `adb shell setprop persist.vendor.openui.audio_hal_stub 0` y reiniciar, sin cargador rapido
+   y con `adb root` a mano. Apuntar en que segundo salen la carga del `mixer_paths` en el logcat del HAL y
+   `boot_completed` (el margen del freno), y pasar la lista de "Comprobar en el telefono".
+7. Sonido por Android: `bash h4-sonido-android.sh --solo-estado` y despues `--si-quiero-sonar`, primero el
+   volumen (bajo, medio, max) y luego el nivel del fichero. Sale con codigo 5 si el tono no llego al
+   amplificador. No tocar `spk_guard_db` ni `ampgain_cap`.
 
 **Vuelta atras**, de menos a mas:
 
@@ -361,12 +428,16 @@ Las curvas de volumen son las de AOSP, sin tocar: una curva recortada se sumaria
 
 **Comprobar en el telefono** (sin sonido primero)
 
+0. Antes de nada, los pasos 1 a 5 de "Orden de la primera prueba" (con el stub).
 1. `getprop ro.hardware.audio.primary` vacio; `grep audio.primary /proc/$(pidof android.hardware.audio.service)/maps`
    da `/vendor/lib/hw/audio.primary.sm6150.so`; `logcat -b all -d | grep -E 'audio_hw|msm8974_platform|audio_route|avc.*hal_audio'`.
 2. audioserver y el servicio con el mismo pid un minuto despues; `dumpsys media.audio_policy` con el modulo
    primary y el altavoz; `dmesg` sin oops ni reinicios del ADSP.
-3. Linea `spk_guard_init: speaker guard: every PCM stream attenuated by 24 dB (gain 2067/32768)` en logcat.
-4. Solo entonces un sonido (por ejemplo, el tono de volumen), con el volumen bajo, y despues subirlo.
+3. Linea `spk_guard_init: speaker guard: every PCM stream attenuated by 24 dB (gain 2067/32768)` en logcat y
+   `OpenUI speaker guard: ... 24 dB (gain 2067/32768)` en `dumpsys media.audio_flinger`.
+4. `dumpsys media.audio_flinger`: la salida primaria es de deep buffer; al sonar, el PCM abierto es el 0
+   (`/proc/asound/card0/pcm0p/sub0/hw_params`), no el 13.
+5. Solo entonces un sonido: `pruebas/h4-sonido-android.sh` (paso 7 de arriba).
 
 ## Pendiente
 
