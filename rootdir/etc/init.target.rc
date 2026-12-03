@@ -57,7 +57,7 @@ on property:persist.vendor.openui.boot_cdsp=1
 # phone is as in h4-1b: no module is loaded (so /sys/kernel/boot_adsp does not exist), the ADSP
 # and the CDSP stay down and no FastRPC daemon runs. The CDSP stays on request: a DSP that is up
 # with nothing serving it can keep the SoC out of deep sleep (h4-1).
-#   vendor.openui.audio_modules=1          modprobe of /vendor/lib/modules/modules.load (26 modules)
+#   vendor.openui.audio_modules=1          modprobe of /vendor/lib/modules/modules.load (27 modules)
 #   vendor.openui.boot_adsp=1              boot the ADSP and start both adsprpcd; waits for the modules
 #   vendor.openui.sensorspd=1              also start the adsprpcd of the sensors PD (h4-2a2, see below)
 #   persist.vendor.openui.audio_off=1      manual off switch: the gate does not set the three above
