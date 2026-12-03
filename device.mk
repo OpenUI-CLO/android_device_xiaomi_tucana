@@ -134,13 +134,52 @@ PRODUCT_PACKAGES += \
     audio.primary.default \
     audio.r_submix.default \
     audio_policy_configuration.xml \
-    primary_audio_policy_configuration.xml \
     r_submix_audio_policy_configuration.xml \
     audio_policy_volumes.xml \
     default_volume_tables.xml \
     surround_sound_configuration_5_0.xml
 PRODUCT_COPY_FILES += \
     frameworks/av/media/libeffects/data/audio_effects.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_effects.xml
+
+# OpenUI (H4, h4-3b): the real audio HAL, audio.primary.sm6150 (primary-hal of CLO, see
+# BoardConfig.mk), next to the stub. hw_get_module() tries ro.hardware.audio.primary first and
+# then ro.hardware, ro.product.board and ro.board.platform (sm6150): with the first one unset the
+# real HAL is loaded, and init.target.rc sets it to "default" (the stub of h4-3a) when the audio
+# of the kernel is not turned on or when persist.vendor.openui.audio_hal_stub=1. The service is
+# 32-bit (prefer32): the library that counts is /vendor/lib/hw/audio.primary.sm6150.so.
+#   - libsndmonitor: dlopen()ed by the HAL (snd_mon feature) to follow the state of the card and
+#     of the ADSP through /proc/asound.
+#   - mixer_paths_idp.xml and audio_platform_info_intcodec.xml: the names the HAL looks for with
+#     the card "sm6150-idp-snd-card". Generated from the ones of CLO: configs/audio/tools.
+#   - primary_audio_policy_configuration.xml: ours instead of the generic one of AOSP (only the
+#     speaker, one mixed PCM output; the reasons are in the file). audio_policy_configuration.xml
+#     and the volume tables are still the generic ones.
+# Level: the speaker has no protection yet, so the HAL attenuates every stream by a fixed 24 dB
+# (speaker guard, hal/audio_hw.c; persist.vendor.openui.spk_guard_db), on top of the cap of the
+# amplifier driver. LEEME.md, h4-3b. There is no boot sound in this product.
+PRODUCT_PACKAGES += \
+    audio.primary.sm6150 \
+    libsndmonitor
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/audio/mixer_paths_idp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/mixer_paths_idp.xml \
+    $(LOCAL_PATH)/configs/audio/audio_platform_info_intcodec.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_platform_info_intcodec.xml \
+    $(LOCAL_PATH)/configs/audio/primary_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/primary_audio_policy_configuration.xml
+# The features of the HAL are chosen at run time with these properties (audio_extn_feature_init;
+# a missing one counts as false). The ones that matter are spelled out: no speaker protection of
+# the HAL (it needs the ADSP module and its calibration: h4-3f), no TFA extension of CLO (an
+# out-of-tree HAL for other NXP amplifiers), no WSA881x and no VBAT.
+PRODUCT_VENDOR_PROPERTIES += \
+    vendor.audio.feature.snd_mon.enable=true \
+    vendor.audio.feature.spkr_prot.enable=false \
+    vendor.audio.feature.external_speaker_tfa.enable=false \
+    vendor.audio.feature.external_speaker.enable=false \
+    vendor.audio.feature.wsa.enable=false \
+    vendor.audio.feature.vbat.enable=false \
+    vendor.audio.feature.compress_in.enable=false \
+    vendor.audio.feature.compr_cap.enable=false \
+    vendor.audio.feature.fm.enable=false \
+    vendor.audio.feature.hfp.enable=false \
+    vendor.audio.feature.keep_alive.enable=false
 
 # Pantalla (V8): composer 2.4 de AOSP en passthrough, que carga hwcomposer.qcom; mapper, allocator y
 # gralloc de hardware/qcom/display. Las tres bibliotecas de commonsys/display las cargan tambien los
