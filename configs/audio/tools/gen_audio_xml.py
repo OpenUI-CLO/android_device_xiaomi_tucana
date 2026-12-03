@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+# OpenUI (h4-3b): generates the audio XML of tucana from the ones of CLO (primary-hal,
+# configs/msmsteppe), which describe the sm6150 IDP with its WSA881x speakers. tucana has the
+# same internal codec (bolero + wcd937x) but its speaker is a TFA9874 on PRI_MI2S_RX, so:
+#
+#   mixer_paths_idp.xml
+#     - "WSA_CDC_DMA_RX_0 Audio Mixer MultiMediaN" becomes "PRI_MI2S_RX Audio Mixer MultiMediaN";
+#     - the controls of the WSA macro and of the WSA881x (WSA*, SpkrLeft*, SpkrRight*) are
+#       commented out: that hardware is not there;
+#     - what would reach PRI_MI2S_RX without passing through out_write() of the HAL (compress
+#       offload, mmap, voice, port mixers, loopback) is commented out: the speaker guard of the
+#       HAL cannot attenuate it. To be opened again with the speaker protection (h4-3f);
+#     - PRIM_MI2S_RX Channels/SampleRate/Format get the values of stock (Two, KHZ_48, S24_LE);
+#     - handset: the earpiece of tucana hangs from the wcd937x (EAR), as in stock: device path
+#       taken from stock and one "<usecase> handset" path for each "<usecase> headphones";
+#     - the ultrasound controls and paths of stock are appended, commented out (see the note
+#       written with them).
+#   audio_platform_info_intcodec.xml
+#     - interface WSA_CDC_DMA_RX_0 becomes PRI_MI2S_RX; the handset devices go to
+#       backend "handset" on RX_CDC_DMA_RX_0.
+#
+# Use:  gen_audio_xml.py <clo configs/msmsteppe> <stock vendor/etc> <output dir>
+# Nothing is downloaded and stock files are only read.
+import re
+import sys
+
+clo, stock, out = sys.argv[1:4]
+
+CTL = re.compile(r'^(\s*)<ctl name="([^"]*)"(.*?)value="([^"]*)"\s*/>\s*$')
+PATH_OPEN = re.compile(r'^\s*<path name="([^"]*)"\s*>\s*$')
+PATH_CLOSE = re.compile(r'^\s*</path>\s*$')
+
+def off(line, why):
+    body = line.strip().replace('--', '- -')
+    indent = line[:len(line) - len(line.lstrip())]
+    return '%s<!-- tucana, %s: %s -->\n' % (indent, why, body)
+
+NOT_IN_KERNEL = ('RX_Native',)
+NO_WSA = 'no WSA881x'
+GUARD = 'closed until h4-3f (not through out_write)'
+
+def stock_path_body(fname, name):
+    """ctl lines of a top-level path of a stock file."""
+    res, inside = [], False
+    for l in open(stock + '/' + fname, encoding='utf-8', errors='replace'):
+        m = PATH_OPEN.match(l)
+        if m and m.group(1) == name:
+            inside = True
+            continue
+        if inside:
+            if PATH_CLOSE.match(l):
+                break
+            if CTL.match(l):
+                res.append('        ' + l.strip() + '\n')
+    assert res, name
+    return res
+
+def stock_lines(fname, first, last):
+    ls = open(stock + '/' + fname, encoding='utf-8', errors='replace').readlines()
+    return ls[first - 1:last]
+
+# ---------------------------------------------------------------- mixer paths
+src = open(clo + '/mixer_paths_idp.xml', encoding='utf-8').readlines()
+dst = []
+cur = None          # top-level path we are in
+cur_start = None    # index in dst of its opening line
+names = set()
+for l in src:
+    m = PATH_OPEN.match(l)
+    if m:
+        names.add(m.group(1))
+skip_body = False
+for l in src:
+    mo = PATH_OPEN.match(l)
+    if mo and cur is None:
+        cur = mo.group(1)
+        cur_start = len(dst)
+        dst.append(l)
+        if cur == 'handset':
+            dst.append('        <!-- tucana: earpiece on the EAR output of the wcd937x, controls as in stock -->\n')
+            dst.extend(stock_path_body('mixer_paths_overlay_static.xml', 'handset'))
+            skip_body = True
+        continue
+    if PATH_CLOSE.match(l) and cur is not None:
+        dst.append(l)
+        body = dst[cur_start:]
+        if cur.endswith(' headphones'):
+            twin = cur[:-len('headphones')] + 'handset'
+            if twin not in names and all('RX_CDC_DMA_RX_0' in b for b in body if CTL.match(b)):
+                dst.append('\n')
+                dst.append(body[0].replace(cur, twin))
+                dst.extend(body[1:])
+                names.add(twin)
+        cur = None
+        skip_body = False
+        continue
+    if skip_body:
+        if CTL.match(l):
+            dst.append(off(l, 'path of the IDP' if not re.search('WSA|Spkr', l) else NO_WSA))
+        else:
+            dst.append(l)
+        continue
+    mc = CTL.match(l)
+    if not mc:
+        dst.append(l)
+        continue
+    name, value = mc.group(2), mc.group(4)
+    mm = re.match(r'^WSA_CDC_DMA_RX_0 Audio Mixer (MultiMedia\d+)$', name)
+    if mm:
+        new = l.replace('WSA_CDC_DMA_RX_0 Audio Mixer', 'PRI_MI2S_RX Audio Mixer')
+        if cur and (cur.startswith('compress-offload-playback') or cur.startswith('mmap-playback')):
+            dst.append(off(new, GUARD))
+        else:
+            dst.append(new)
+        continue
+    if re.match(r'^WSA_CDC_DMA_RX_0(_Voice Mixer| Port Mixer|_DL_HL)', name):
+        new = l.replace('WSA_CDC_DMA_RX_0', 'PRI_MI2S_RX')
+        dst.append(off(new, GUARD))
+        continue
+    if re.match(r'^(WSA|SpkrLeft|SpkrRight)', name):
+        dst.append(off(l, NO_WSA))
+        continue
+    if name in NOT_IN_KERNEL:
+        dst.append(off(l, 'control not in our 4.14 kernel (tools/check_mixer_controls.py)'))
+        continue
+    dst.append(l)
+
+text =''.join(dst)
+
+defaults = '''
+    <!-- tucana: the speaker amplifier (TFA9874) hangs from PRI_MI2S_RX. Same back end
+         configuration as stock; 24 bits in 32-bit slots is also what was played in h4-3a. -->
+    <ctl name="PRIM_MI2S_RX Channels" value="Two" />
+    <ctl name="PRIM_MI2S_RX SampleRate" value="KHZ_48" />
+    <ctl name="PRIM_MI2S_RX Format" value="S24_LE" />
+'''
+key = '<mixer>\n'
+assert text.count(key) == 1
+text = text.replace(key, key + defaults, 1)
+
+us = []
+us.append('''
+    <!-- tucana, ultrasound proximity (kept for later, do not delete).
+         These are the controls and paths of stock (mixer_paths_idp.xml of MIUI) for the
+         ultrasound proximity sensor: the earpiece plays the carrier through RX_CDC_DMA_RX_1 at
+         96 kHz and the top microphone is captured through TX_CDC_DMA_TX_4. They are commented
+         out because the "Ultrasound ..." and "Mi_Ultrasound ..." controls belong to the
+         Elliptic/MIUS drivers of the stock kernel, which our kernel does not have, and because
+         the HAL of CLO has no use case that applies these paths. PRI_MI2S_TX is not used here
+         and is left untouched for it. -->
+''')
+def stock_ultrasound():
+    ls = open(stock + '/mixer_paths_idp.xml', encoding='utf-8', errors='replace').readlines()
+    res, inside, seen_path = [], False, False
+    for l in ls:
+        if not seen_path and PATH_OPEN.match(l):
+            seen_path = True
+        if not seen_path:
+            # default values: the block between the two stock notes
+            if 'Add the Ultrasound mixer controls' in l:
+                inside = True
+            if inside:
+                res.append(l)
+            if 'for mius end' in l:
+                inside = False
+            continue
+        m = PATH_OPEN.match(l)
+        if m and m.group(1).startswith('ultrasound'):
+            inside = True
+        if inside:
+            res.append(l)
+            if PATH_CLOSE.match(l):
+                inside = False
+    return res
+
+n_us = 0
+for l in stock_ultrasound():
+    s = l.strip()
+    if not s:
+        continue
+    if s.startswith('<!--') and s.endswith('-->'):
+        s = '(stock note) ' + s[4:-3].strip()
+    elif '<!--' in s or '-->' in s:
+        s = '(stock note) ' + s.replace('<!--', '').replace('-->', '').strip()
+    us.append('    <!-- tucana, ultrasound: %s -->\n' % s.replace('--', '- -'))
+    n_us += 1
+assert n_us > 60, n_us
+key = '</mixer>'
+assert text.count(key) == 1
+text = text.replace(key, ''.join(us) + key)
+
+head = '''<!-- OpenUI, tucana: GENERATED from configs/msmsteppe/mixer_paths_idp.xml of the audio HAL of
+     CLO by configs/audio/tools/gen_audio_xml.py; change the generator, not this file. Every
+     line that differs from CLO carries a "tucana" note. -->
+'''
+i = text.index('<mixer>')
+text = text[:i] + head + text[i:]
+open(out + '/mixer_paths_idp.xml', 'w', encoding='utf-8', newline='\n').write(text)
+
+# ------------------------------------------------------------ platform info
+HANDSETS = ('SND_DEVICE_OUT_HANDSET', 'SND_DEVICE_OUT_VOICE_HANDSET',
+            'SND_DEVICE_OUT_VOICE_TTY_HCO_HANDSET', 'SND_DEVICE_OUT_ANC_HANDSET')
+res = []
+for l in open(clo + '/audio_platform_info_intcodec.xml', encoding='utf-8'):
+    m = re.match(r'^(\s*)<device name="([^"]*)"(.*)interface="([^"]*)"\s*/>\s*$', l)
+    if m and 'WSA_CDC_DMA_RX_0' in m.group(4):
+        if m.group(2) in HANDSETS:
+            l = '%s<device name="%s" backend="handset" interface="RX_CDC_DMA_RX_0"/>\n' % (m.group(1), m.group(2))
+        else:
+            l = l.replace('WSA_CDC_DMA_RX_0', 'PRI_MI2S_RX')
+    res.append(l)
+text = ''.join(res)
+note = '''    <!-- OpenUI, tucana: GENERATED from configs/msmsteppe/audio_platform_info_intcodec.xml of
+         the audio HAL of CLO by configs/audio/tools/gen_audio_xml.py. Differences: the speaker
+         devices use the back end PRI_MI2S_RX (TFA9874) instead of WSA_CDC_DMA_RX_0, and the
+         handset devices use backend "handset" on RX_CDC_DMA_RX_0 (earpiece on the wcd937x), both
+         as in stock. The ACDB ids are still the ones of CLO: h4-3b runs without ACDB; stock
+         uses 10011 for the speaker and they are to be reviewed with the calibration (h4-3c).
+         Ultrasound proximity, kept for later (stock has these two devices; the HAL of CLO does
+         not know them yet, so they stay as a note and are not deleted):
+           device name="SND_DEVICE_OUT_ULTRASOUND" backend="handset" interface="RX_CDC_DMA_RX_0"
+           device name="SND_DEVICE_IN_ULTRASOUND" interface="TX_CDC_DMA_TX_4" -->
+'''
+key = '    <backend_names>\n'
+assert text.count(key) == 1
+text = text.replace(key, note + key)
+open(out + '/audio_platform_info_intcodec.xml', 'w', encoding='utf-8', newline='\n').write(text)
+print('ok')
