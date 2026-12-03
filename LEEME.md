@@ -7,7 +7,7 @@ El kernel lo compila `device/xiaomi/tucana-kernel` dentro de `m` (DV16).
 
 Propiedades que lee `rootdir/etc/init.target.rc`. Hace falta `adb root` para ponerlas.
 
-Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 26 modulos, el ADSP, los tres
+Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 27 modulos (26 hasta h4-3a), el ADSP, los tres
 `adsprpcd` y la tarjeta `sm6150-idp-snd-card` (en h4-2a3, a los 14,6 s). El CDSP sigue apagado salvo que se pida.
 
 | Propiedad | Que hace | Desde |
@@ -16,7 +16,7 @@ Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 26
 | `persist.vendor.openui.audio_pending` | el freno contra bucles de arranque. La escribe init; el usuario solo la pone a `0` para rearmar | h4-2b |
 | `vendor.openui.audio_gate` | lo que leyo este arranque: `pending` y `audio_off`, en ese orden. `00` = audio encendido. Solo informa | h4-2b |
 | `vendor.openui.audio_skipped` | `1`: este arranque se salto el audio por el freno; `2`: por `audio_off`. Solo informa | h4-2b |
-| `vendor.openui.audio_modules` | con `1`, `modprobe` de `/vendor/lib/modules/modules.load` (26 modulos de audio) | h4-2a |
+| `vendor.openui.audio_modules` | con `1`, `modprobe` de `/vendor/lib/modules/modules.load` (27 modulos de audio) | h4-2a |
 | `vendor.openui.boot_adsp` | con `1`, arranca el ADSP y los dos `adsprpcd`; espera a que los modulos esten cargados | h4-2a |
 | `vendor.openui.sensorspd` | con `1`, arranca ademas `vendor.adsprpcd_sensorspd` (`adsprpcd sensorspd`); solo si el ADSP se pidio. El PD lee y escribe su registro en `persist/sensors` | h4-2a2 |
 | `persist.vendor.openui.boot_cdsp` | con `1`, arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
@@ -208,11 +208,56 @@ manual y el armado) y el PD lee su registro. Sepolicy que salio de la prueba:
   de audio por 10 ficheros cada una, en `sysfs` a secas (los 14 misc `msm_*` de los decodificadores y
   `rx_swr_ctrl`/`tx_swr_ctrl` de bolero). Etiquetadas `sysfs_wakeup` en `sepolicy/vendor/genfs_contexts`.
 
+### Amplificador del altavoz (h4-3a)
+
+Que el altavoz PUEDA sonar con `tinymix` y `tinyplay`, sin HAL. Lo que sigue esta leido en el codigo;
+**sin probar en el telefono**.
+
+- El altavoz cuelga de un NXP TFA9874 (i2c-2, 0x34; reset TLMM 12, irq TLMM 56) que recibe las muestras por
+  PRI_MI2S_RX. Driver: el GPL del arbol (`sound/soc/codecs/tfa98xx`, v6.6.3), como modulo
+  `snd-soc-tfa98xx.ko` (`snd_soc_tfa98xx` en `/proc/modules`). Es el modulo 27 de `modules.load`, justo antes
+  de `machine_dlkm.ko`, y ese orden hay que mantenerlo.
+- `machine_dlkm` da a PRI_MI2S_RX el codec `tfa98xx.2-0034` (dai `tfa98xx-aif-2-34`) solo si el dispositivo
+  I2C del nodo `nxp,tfa98xx` tiene driver enlazado cuando monta la tarjeta. Si no (modulo sin cargar, probe
+  fallido), se queda el codec stub de antes y la tarjeta se registra igual. Una linea de dmesg lo dice, detras
+  de «Sound card ... registered»: `PRI_MI2S_RX codec: tfa98xx.2-0034, dai tfa98xx-aif-2-34`, o
+  `PRI_MI2S_RX codec: stub (motivo): the speaker will not sound`. PRI_MI2S_TX y los demas enlaces no cambian.
+- Firmware: `/vendor/firmware/tfa98xx.cnt` de la MIUI (510 bytes; `proprietary-files.txt`). Lo lee el kernel
+  cuando la tarjeta enlaza el codec. Sin el no hay reproduccion (`Container file not loaded`) y el
+  amplificador sigue apagado.
+- **Sin proteccion de altavoz.** El TFA9874 no tiene DSP; en stock el algoritmo corre en el ADSP. Aqui arranca
+  en bypass (`probus_ext_dsp=0`): solo se escriben los registros del .cnt, con la ganancia fija de Xiaomi y el
+  boost al maximo (DCVOS=63). **No hay control de volumen** (el .cnt no trae pasos de volumen): el nivel se
+  pone en las muestras. Los unicos controles del driver son `TFA Profile`, `TFA Stop` y `TFA Calibration`;
+  este ultimo escribe la MTP del chip (memoria de un solo uso): no tocarlo. Tampoco leer ni escribir los
+  ficheros de `/sys/kernel/debug/tfa98xx-34` (leer `R` lanza una calibracion).
+- El amplificador solo esta encendido mientras hay un stream en PRI_MI2S_RX: el probe lo deja en power-down,
+  la carga del .cnt lo programa y lo vuelve a apagar, y al cerrar el stream se apaga (PWDN=1, AMPE=0).
+- El driver limita el front-end a S16_LE y a la frecuencia del perfil (48 kHz). Para el HAL habra que verlo
+  (`pcm_sample_format`, `pcm_no_constraint`).
+- Primera prueba de sonido: `pruebas/h4-altavoz.sh`, solo con permiso expreso, empezando en -40 dBFS.
+  `h1-explorar.sh` (bloque `tfa`) dice antes, sin escribir nada, si el codec es el TFA o el stub.
+- **Vuelta atras**, de menos a mas:
+  - `persist.vendor.openui.audio_off=1` y reiniciar: sin audio del kernel, como antes de h4-2b.
+  - Codec stub sin tocar imagenes: con `audio_off=1`, tras arrancar,
+    `adb shell modprobe -d /vendor/lib/modules machine_dlkm tfa_force_stub=1` y despues los interruptores a
+    mano (`sensorspd`, `audio_modules`, `boot_adsp`); `modprobe` no recarga un modulo ya cargado. Sin probar.
+  - Codec stub en cada arranque: `machine_dlkm.tfa_force_stub=1` en `BOARD_KERNEL_CMDLINE` (el `modprobe` de
+    Android lee de ahi las opciones de los modulos) y `boot.img` nuevo.
+  - Sin el driver: quitar `snd-soc-tfa98xx.ko` de `BOARD_VENDOR_KERNEL_MODULES_LOAD` (`vendor.img` nuevo), o
+    `CONFIG_SND_SOC_TFA98XX` fuera de `tucana.config` y de `TARGET_KERNEL_MODULES`.
+  - `snd_soc_tfa98xx.probus_ext_dsp=-1` devuelve el `ext_dsp` original del driver; hoy eso deja el
+    amplificador sin arrancar (no hay transporte de mensajes al ADSP). Es para cuando lo haya.
+- **Despues:** la proteccion del altavoz en el ADSP y la proximidad por ultrasonidos (Elliptic/mius), que usa
+  PRI_MI2S_TX y el mismo amplificador. h4-3a no quita ni cierra nada de eso: solo cambia el codec de
+  PRI_MI2S_RX.
+
 ## Pendiente
 
 - dtbo propia desde nuestras overlays (hoy, la de stock de vendor/xiaomi/tucana);
-- audio: la tarjeta de sonido depende del ADSP y del WCD937x (h4-2); el HAL sigue siendo el stub de AOSP y el
-  amplificador TFA9874 y los cambios de Xiaomi del techpack son de h4-3;
+- audio: la tarjeta de sonido depende del ADSP y del WCD937x (h4-2); el HAL sigue siendo el stub de AOSP. El
+  amplificador TFA9874 esta desde h4-3a, en bypass y sin probar; faltan su proteccion en el ADSP, la proximidad
+  por ultrasonidos y los cambios de Xiaomi del techpack (h4-3);
 - sensores (H5; de momento el demonio del PD, detras de `vendor.openui.sensorspd`, y su registro,
   `/vendor/etc/sensors/sns_reg_config` y `config/*.json`: faltan `sensors.qti`, el HAL y `/data/vendor/sensors`), modem y Wi-Fi como modulo (H6, paso 28), Bluetooth (H8), huella (H9) y camara (H10);
 - HAL de salud propio (hoy, el de ejemplo de AOSP: DV21) y video OMX (`TARGET_DISABLE_OMX_VIDEO`);
