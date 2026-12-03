@@ -228,11 +228,17 @@ Que el altavoz PUEDA sonar con `tinymix` y `tinyplay`, sin HAL. Lo que sigue est
 - **Sin proteccion de altavoz.** El TFA9874 no tiene DSP; en stock el algoritmo corre en el ADSP. Aqui arranca
   en bypass (`probus_ext_dsp=0`): solo se escriben los registros del .cnt, con la ganancia fija de Xiaomi y el
   boost al maximo (DCVOS=63). **No hay control de volumen** (el .cnt no trae pasos de volumen): el nivel se
-  pone en las muestras. Los unicos controles del driver son `TFA Profile`, `TFA Stop` y `TFA Calibration`;
-  este ultimo escribe la MTP del chip (memoria de un solo uso): no tocarlo. Tampoco leer ni escribir los
-  ficheros de `/sys/kernel/debug/tfa98xx-34` (leer `R` lanza una calibracion).
+  pone en las muestras. Los unicos controles del driver son `TFA Profile` y `TFA Stop`. El de calibracion
+  (`TFA Calibration`, que escribe la MTP del chip) no se crea en bypass; con `probus_ext_dsp=-1` volveria: no
+  tocarlo. Tampoco leer ni escribir los ficheros de `/sys/kernel/debug/tfa98xx-34` (leer `R` lanza una
+  calibracion; `OTC`, `MTPEX` y `calibrate` escriben la MTP). Solo root, y dan `ENODEV` mientras el .cnt no
+  este cargado; `version` y `fw-state` si se pueden leer.
 - El amplificador solo esta encendido mientras hay un stream en PRI_MI2S_RX: el probe lo deja en power-down,
-  la carga del .cnt lo programa y lo vuelve a apagar, y al cerrar el stream se apaga (PWDN=1, AMPE=0).
+  la carga del .cnt no toca el chip (un amplificador sin DSP no se «precarga», como en el driver de stock), el
+  primer stream escribe los registros del .cnt y lo enciende, y al cerrar el stream se apaga (PWDN=1, AMPE=0).
+- Si el amplificador deja de contestar por I2C, el driver reintenta 50 veces cada acceso (como el de stock);
+  los avisos `i2c error, retries left` del dmesg van con limite de ritmo. El bus es el de la bomba de carga
+  (BQ25970): `h1-explorar.sh` los cuenta y mira que el BQ25970 siga con driver.
 - El driver limita el front-end a S16_LE y a la frecuencia del perfil (48 kHz). Para el HAL habra que verlo
   (`pcm_sample_format`, `pcm_no_constraint`).
 - Primera prueba de sonido: `pruebas/h4-altavoz.sh`, solo con permiso expreso, empezando en -40 dBFS.
@@ -244,8 +250,15 @@ Que el altavoz PUEDA sonar con `tinymix` y `tinyplay`, sin HAL. Lo que sigue est
     mano (`sensorspd`, `audio_modules`, `boot_adsp`); `modprobe` no recarga un modulo ya cargado. Sin probar.
   - Codec stub en cada arranque: `machine_dlkm.tfa_force_stub=1` en `BOARD_KERNEL_CMDLINE` (el `modprobe` de
     Android lee de ahi las opciones de los modulos) y `boot.img` nuevo.
-  - Sin el driver: quitar `snd-soc-tfa98xx.ko` de `BOARD_VENDOR_KERNEL_MODULES_LOAD` (`vendor.img` nuevo), o
-    `CONFIG_SND_SOC_TFA98XX` fuera de `tucana.config` y de `TARGET_KERNEL_MODULES`.
+  - Sin el driver: quitar `snd-soc-tfa98xx.ko` de `BOARD_VENDOR_KERNEL_MODULES_LOAD` (`vendor.img` nuevo). El
+    paquete se arma con `H1_SIN_TFA=1 bash h1-paquete.sh` (31 .ko, 26 en `modules.load`; lo deja dicho en
+    `img/modulos.txt`); sin la variable, `h1-paquete.sh` lo rechaza. `h1-explorar.sh` dara entonces FALTA en
+    el bloque `tfa` (nada carga el modulo): es lo esperado.
+  - Sin compilarlo: `CONFIG_SND_SOC_TFA98XX` fuera de `tucana.config` y el `.ko` fuera de
+    `TARGET_KERNEL_MODULES` y de `modules.load`. `h1-paquete.sh` no arma hoy un paquete h4-3 asi (espera los 31
+    `.ko`): habria que ensenarselo antes.
+  - No desenlazar el driver a mano (`unbind` en sysfs) ni descargar el modulo: el driver no lo aguanta (deja
+    la interrupcion registrada y listas a medio liberar). Las vueltas atras son las de arriba.
   - `snd_soc_tfa98xx.probus_ext_dsp=-1` devuelve el `ext_dsp` original del driver; hoy eso deja el
     amplificador sin arrancar (no hay transporte de mensajes al ADSP). Es para cuando lo haya.
 - **Despues:** la proteccion del altavoz en el ADSP y la proximidad por ultrasonidos (Elliptic/mius), que usa
