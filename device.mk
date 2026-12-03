@@ -174,7 +174,13 @@ PRODUCT_COPY_FILES += \
 # a missing one counts as false). The ones that matter are spelled out: no speaker protection of
 # the HAL (it needs the ADSP module and its calibration: h4-3f), no TFA extension of CLO (an
 # out-of-tree HAL for other NXP amplifiers), no WSA881x and no VBAT.
+# deepbuffer_as_primary: the only output of the policy has the PRIMARY flag alone, and for that
+# the HAL takes USECASE_AUDIO_PLAYBACK_LOW_LATENCY (pcm 13, MultiMedia5), a front end that has
+# never been opened on this phone. With this property the primary output is the deep buffer one:
+# pcm 0, MultiMedia1, 'PRI_MI2S_RX Audio Mixer MultiMedia1', what h4-3a played with tinyplay.
+# The low latency front end comes back when it has been tried by hand.
 PRODUCT_VENDOR_PROPERTIES += \
+    vendor.audio.feature.deepbuffer_as_primary.enable=true \
     vendor.audio.feature.snd_mon.enable=true \
     vendor.audio.feature.spkr_prot.enable=false \
     vendor.audio.feature.external_speaker_tfa.enable=false \
