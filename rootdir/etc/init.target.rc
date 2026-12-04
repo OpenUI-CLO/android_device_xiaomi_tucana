@@ -146,11 +146,19 @@ on early-boot
 # ACDB loader registered until the phone reboots (the AFE and ADM topology cal types have no
 # dealloc), also when the audio service dies and starts again. With a ro. property, written once
 # here (same place and same reason as ro.hardware.audio.primary below), every HAL process of a
-# boot takes the same decision, the loader and the 36 dB of the speaker guard that go with it,
+# boot takes the same decision, the loader and the larger speaker guard that go with it,
 # and "setprop persist.vendor.openui.audio_acdb" in either direction only counts after a reboot.
 # ro.vendor.* is vendor_default_prop: vendor_init may set it, hal_audio_default may read it.
 on early-boot
     setprop ro.vendor.openui.audio_acdb_boot ${persist.vendor.openui.audio_acdb:-0}
+
+# OpenUI (H4, h4-3c2): which part of the ACDB the kernel lets through in this boot, for the tests
+# of the ACDB piece by piece (full, nothing, no_afe, no_adm, no_asm, no_custom, only_afe,
+# only_adm; unset: full, the whole ACDB of h4-3c). Only used with the ACDB switch above at 1. The
+# HAL hands this copy to the kernel (mixer control "OpenUI ACDB Cut") before it opens the loader,
+# and the kernel keeps it until the phone reboots: like the switch, it only counts after a reboot.
+on early-boot
+    setprop ro.vendor.openui.audio_acdb_cut_boot ${persist.vendor.openui.audio_acdb_cut:-full}
 
 # OpenUI (H4, h4-3b): which audio HAL the service loads. hw_get_module() looks at
 # ro.hardware.audio.primary before ro.hardware, ro.product.board and ro.board.platform; unset, it
