@@ -330,9 +330,24 @@ capas, las dos puestas por defecto y ninguna depende del volumen de Android:
    amplificador no pasa de -24 dBFS de pico. Lo que no pasa por `out_write` (offload, MMAP) se rechaza al
    abrir; un formato que no se sabe escalar se sustituye por silencio.
 
-   Lo que el HAL aplica lo dice dos veces: en el logcat al abrirse (`spk_guard_init: speaker guard: every PCM
-   stream attenuated by 24 dB (gain 2067/32768)`) y en su volcado, que no se pierde cuando el logcat da la
-   vuelta: `dumpsys media.audio_flinger | grep "OpenUI speaker guard"`.
+   Lo que el HAL aplica lo dice en cuatro sitios (h4-3b2; en la primera prueba de h4-3b no se pudo ver en
+   ninguno de los dos que habia):
+   - en el logcat cada vez que una salida sale de reposo, junto a cada reproduccion: `audio_hw_primary:
+     speaker guard: stream start: 24 dB (gain 2067/32768), samples attenuated: usecase(0:
+     deep-buffer-playback) format(0x1)`. En vez de `samples attenuated` puede decir `format cannot be scaled,
+     silenced` o, con la guarda a 0 dB, `not attenuated`. **Es la prueba que vale**;
+   - en el volcado de cada salida, que no se pierde cuando el logcat da la vuelta: `dumpsys
+     media.audio_flinger | grep "OpenUI speaker guard"` (sale bajo `Hal stream dump:`);
+   - en el volcado del dispositivo, que AudioFlinger solo pide con `--hal` o `--all`: `dumpsys
+     media.audio_flinger --hal | grep "OpenUI speaker guard"` (por eso no salio el 04-12);
+   - en el logcat al abrirse (`spk_guard_init: speaker guard: every PCM stream attenuated by 24 dB (gain
+     2067/32768)`), a los 15 s del arranque: cuando alguien mira, el bufer `main` ya ha rodado. No cuenta.
+
+   El volumen de Android va **antes** de la guarda y tambien resta: con el volumen de musica en 3 de 15 son
+   -40 dB y en 8 de 15, -21 dB (columna `G db` de la pista en `dumpsys media.audio_flinger`). El tono de
+   -40 dBFS con volumen 3 llega a la guarda con pico 3 sobre 32767 y sale en 0: silencio digital. Con volumen
+   8 sale con pico 1. Asi "funciona y no se oye" es lo esperado (04-12); `h4-sonido-android.sh` hace esa
+   cuenta antes de sonar y en el resultado.
 
 Las dos capas se suman: si la del kernel da lo que dice, el total son unos -48,7 dB respecto a stock (unos
 37 mV de pico). La primera prueba sonara MUY bajo, o no se oira: es lo esperado.
@@ -418,7 +433,12 @@ con la senal recortada. Asi que el tope se comprueba **antes** de dejar sonar a 
    `boot_completed` (el margen del freno), y pasar la lista de "Comprobar en el telefono".
 7. Sonido por Android: `bash h4-sonido-android.sh --solo-estado` y despues `--si-quiero-sonar`, primero el
    volumen (bajo, medio, max) y luego el nivel del fichero. Sale con codigo 5 si el tono no llego al
-   amplificador. No tocar `spk_guard_db` ni `ampgain_cap`.
+   amplificador. No tocar `spk_guard_db` ni `ampgain_cap`. Con -40 dBFS no se oye nada con ningun volumen
+   bajo o medio (silencio digital o 1 sobre 32767 tras la guarda): el guion dice el nivel que llega y, en
+   `RESULTADO`, `guarda del HAL: 24 dB (vista en esta reproduccion)`. En `dmesg`, `amplifier started` sale
+   ya tras quitar el mute (se espera AMPE=1 tambien en el primer sonido tras arrancar; antes daba AMPE=0) y
+   con los dos registros de estado al final (`status xxxx xxxx`; en el apagado, `status before 0016 e2c2` es
+   lo visto el 04-12 sin errores).
 
 **Vuelta atras**, de menos a mas:
 
@@ -434,8 +454,10 @@ con la senal recortada. Asi que el tope se comprueba **antes** de dejar sonar a 
    da `/vendor/lib/hw/audio.primary.sm6150.so`; `logcat -b all -d | grep -E 'audio_hw|msm8974_platform|audio_route|avc.*hal_audio'`.
 2. audioserver y el servicio con el mismo pid un minuto despues; `dumpsys media.audio_policy` con el modulo
    primary y el altavoz; `dmesg` sin oops ni reinicios del ADSP.
-3. Linea `spk_guard_init: speaker guard: every PCM stream attenuated by 24 dB (gain 2067/32768)` en logcat y
-   `OpenUI speaker guard: ... 24 dB (gain 2067/32768)` en `dumpsys media.audio_flinger`.
+3. `OpenUI speaker guard: ... 24 dB (gain 2067/32768)` en `dumpsys media.audio_flinger` (bajo `Hal stream
+   dump:`; con `--hal`, otra vez al final) y, tras cada sonido, la linea `speaker guard: stream start: 24 dB
+   (gain 2067/32768), samples attenuated: ...` en logcat. Sin la negativa `avc: denied { read } ...
+   default_prop ... hal_audio_default` en `dmesg` (era `audio_hal.in_period_size`, que el HAL ya no lee).
 4. `dumpsys media.audio_flinger`: la salida primaria es de deep buffer; al sonar, el PCM abierto es el 0
    (`/proc/asound/card0/pcm0p/sub0/hw_params`), no el 13.
 5. Solo entonces un sonido: `pruebas/h4-sonido-android.sh` (paso 7 de arriba).
