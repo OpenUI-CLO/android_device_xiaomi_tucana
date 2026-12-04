@@ -622,9 +622,9 @@ MiSound `0x1000a100`. Para probarlo por piezas sin recompilar:
   | Variante | Quita |
   |---|---|
   | `full` | nada (como h4-3c) |
-  | `nothing` | todos (el loader abre e inicia, al ADSP no llega nada) |
-  | `no_afe` | AFE: 16, 17, 23, 24 (la topologia `0x1000b910` y su calibracion). **El arreglo probable** |
-  | `no_adm` | COPP: 9, 10, 11, 12 |
+  | `nothing` | todos (el loader abre e inicia, al ADSP no llega nada por `/dev/msm_audio_cal`; ver abajo) |
+  | `no_afe` | AFE: 16, 17, 23, 24 y 45 (la topologia `0x1000b910`, su calibracion y el respaldo LSM). **El arreglo probable** |
+  | `no_adm` | COPP: 9, 10, 11, 12 y los LSM 47, 48, 49 |
   | `no_asm` | POPP: 13, 14, 15 |
   | `no_custom` | las topologias propias: 10, 14, 24, 25, 39 (puede que las aperturas fallen al pedir topologias que no estan) |
   | `only_afe` | todo menos AFE, 21 (retardo), 37 (metainfo) y 39 |
@@ -635,26 +635,41 @@ MiSound `0x1000a100`. Para probarlo por piezas sin recompilar:
   latched (...)`, `openui_cal: cut X refused: Y is in force...`, y una vez por tipo `openui_cal: cal_type N
   dropped (cut X)` o `passed`. Y lo que corre cada stream: `openui: afe port 0x1000 topology ...`,
   `openui: adm topology 0x... fe .. be .. app_type .. acdb ..` y `openui: asm topology 0x... app_type ...`.
+  Los tipos LSM de AFE y ADM (45, 47-49) van con su parte porque el driver los usa de respaldo:
+  `afe_send_port_topology_id` prueba `AFE_LSM_TOPOLOGY_CAL_TYPE` si no hay topologia AFE, y
+  `msm_routing_get_adm_topology` mira primero `ADM_LSM_TOPOLOGY_CAL_TYPE`.
+  **Los dos modulos van juntos:** `platform_dlkm.ko` de h4-3c2 usa simbolos que solo exporta `q6_dlkm.ko` de
+  h4-3c2; con el `q6_dlkm.ko` viejo no carga y no hay tarjeta de sonido. (Con `q6_dlkm.ko` nuevo y
+  `platform_dlkm.ko` viejo no hay control y el HAL solo acepta `full`.)
+  **`nothing` no es la ACDB apagada:** el loader se abre igual y hace cosas fuera de `/dev/msm_audio_cal`
+  (controles del mixer como `Instance ID Support`, la calibracion del codec por hwdep). Si `nothing` tambien
+  atasca el ADSP, la causa esta fuera del filtro, no en los tipos de calibracion.
 - **HAL:** con la ACDB pedida, antes de abrir el loader pone el control con `ro.vendor.openui.audio_acdb_cut_boot`
   y lo relee. Si el kernel no tiene el control (kernel anterior) solo acepta `full`; si la variante no existe o el
   kernel tiene otra, **no abre el loader** (este arranque va sin calibracion, con la guarda de ACDB):
   `OpenUI: ACDB cut(X) NOT set (...)`. Bien: `OpenUI: ACDB cut(X) set in the kernel`. Las lineas de la guarda
   acaban en `acdb(on) cut(X)` (`cut(X,refused)` si no se pudo).
 - **HAL, reintentos:** si `start_output_stream` falla, `speaker guard: stream start FAILED (ret N): usecase(..)
-  devices(..) fails_in_row(N) acdb(..)`. Tras 3 fallos seguidos el HAL no lo intenta durante 2 s, luego 4, 8...
-  hasta 30 s (`speaker guard: stream start held off N ms after N failures in a row`; en ese rato `out_write`
-  devuelve error sin tocar PCM ni dispositivo, y los sonidos no salen). La primera salida que arranca dice
-  `stream started after N failures in a row` y lo reinicia. La guarda (60 dB con ACDB) no cambia.
+  devices(..) fails_in_row(N) acdb(..)`. La cuenta es de cada salida (`struct stream_out`) y la espera **solo
+  con la ACDB**: tras 3 fallos seguidos de esa salida el HAL no la intenta durante 2 s, luego 4, 8... hasta 30 s
+  (`speaker guard: stream start held off N ms after N failures in a row`; en ese rato su `out_write` devuelve
+  error sin tocar PCM ni dispositivo). Las demas salidas no esperan: un A2DP o SCO que aun no esta listo
+  (`-EAGAIN`) no deja sin tono ni alarma al altavoz. Sin la ACDB los fallos solo se apuntan y se reintenta
+  siempre, como en h4-3c A. Cuando la salida arranca dice `stream started after N failures in a row: usecase(..)`
+  y su cuenta vuelve a 0. La guarda (60 dB con ACDB) no cambia.
 - **Guiones:** `h4-sonido-android.sh` mira desde el arranque si el ADSP esta atascado y si alguna salida no
   arranco, y se niega a sonar; si pasa en la ventana de la prueba, `*** STREAM NO ARRANCADO / ADSP ATASCADO: no
   se ha medido nada ***` y codigo 6. `h1-explorar.sh`: filas "ADSP atascado", "salidas de audio que no
   arrancan", "ACDB: variante de este arranque" y las topologias del ultimo stream.
 
 **Orden de prueba:** el del LEEME del paquete ("ORDEN DE PRUEBA de h4-3c2"): un reinicio por variante (`nothing`,
-`no_afe`, `no_adm`; despues `only_afe`, `only_adm`, `no_asm`), sin sonar nada a proposito, mirando solo el primer
-stream del arranque (el del desbloqueo) con `h1-explorar.sh` y `h4-sonido-android.sh --solo-estado`. Vuelta
-atras: `setprop persist.vendor.openui.audio_acdb 0` y `adb reboot`. Solo si una variante pasa limpia, y hablado,
-se suena con 60 dB. `h1-paquete.sh` exige en un paquete h4-3c2 la copia de la variante en los rc, una vez.
+`no_afe`, `no_adm`; despues `only_afe`, `only_adm`, `no_asm`), sin lanzar nada que suene, mirando solo el primer
+stream del arranque (el sonido del desbloqueo: el telefono NO va en silencio, y ese sonido pasa por la guarda de
+60 dB y el tope del kernel) con `h1-explorar.sh` y `h4-sonido-android.sh --solo-estado`. Una variante solo pasa
+limpia si al menos una salida arranco con ella (la fila de salidas en OK con 1 o mas, la linea `openui: adm
+topology` del kernel) y sin atasco; con ninguna salida los guiones dicen NOEV / "NINGUNA PROBADA": nada probado.
+Vuelta atras: `setprop persist.vendor.openui.audio_acdb 0` y `adb reboot`. Solo si una variante pasa limpia, y
+hablado, se suena con 60 dB. `h1-paquete.sh` exige en un paquete h4-3c2 la copia de la variante en los rc, una vez.
 
 **Ultrasonidos (apuntado, sin implementar).** En la MIUI: `vendor/lib/libultrasound.so` y
 `vendor/lib64/libultrasound.so` (las dos arquitecturas); `sensors.mius.proximity.so` en 32 y 64 (la
