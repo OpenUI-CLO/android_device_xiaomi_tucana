@@ -21,6 +21,8 @@ Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 27
 | `vendor.openui.sensorspd` | con `1`, arranca ademas `vendor.adsprpcd_sensorspd` (`adsprpcd sensorspd`); solo si el ADSP se pidio. El PD lee y escribe su registro en `persist/sensors` | h4-2a2 |
 | `persist.vendor.openui.audio_hal_stub` | con `1`, el servicio de audio carga el HAL stub (`audio.primary.default`, sin sonido) en vez del real. Reiniciar | h4-3b |
 | `persist.vendor.openui.spk_guard_db` | atenuacion fija del HAL real, en dB (0..60). Sin poner o fuera de rango: 24. La lee al abrirse: reiniciar. **No se baja de 24 sin proteccion de altavoz** (ver "Nivel") | h4-3b |
+| `persist.vendor.openui.audio_acdb` | con `1`, el HAL real abre `libacdbloader.so` y calibra el ADSP con los `.acdb` de MIUI. Sin poner: sin ACDB, como h4-3b2. La lee el HAL (no init). Reiniciar | h4-3c |
+| `persist.vendor.openui.spk_guard_acdb_db` | atenuacion minima del HAL con ACDB activa, en dB (0..60). Sin poner o fuera de rango: 36. El HAL aplica el mayor de esta y `spk_guard_db`. **No se baja de 36 sin validarlo de oido** (ver h4-3c) | h4-3c |
 | `persist.vendor.openui.boot_cdsp` | con `1`, arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
 | `persist.vendor.openui.cdsprpcd` | con `1`, arranca `cdsprpcd` (el CDSP, con `boot_cdsp`) | h4-2a |
 
@@ -467,11 +469,102 @@ con la senal recortada. Asi que el tope se comprueba **antes** de dejar sonar a 
    (`/proc/asound/card0/pcm0p/sub0/hw_params`), no el 13.
 5. Solo entonces un sonido: `pruebas/h4-sonido-android.sh` (paso 7 de arriba).
 
+### Servicio de audio en 64 bits y calibracion ACDB (h4-3c)
+
+Dos cambios sobre h4-3b2, que se prueban por separado. Compilado y comprobado con `readelf`/`nm`;
+**sin probar en el telefono**. Lo de h4-3b de arriba que dice "32 bits", `/vendor/lib/hw` y "sin ACDB" queda
+como historia de esa etapa: lo vigente es esto.
+
+**64 bits**
+
+- `BoardConfig.mk`: `$(call soong_config_set_bool,android_hardware_audio,run_64bit,true)`. Con esa variable
+  `android.hardware.audio.service` deja de ser `prefer32` y se compila solo en 64 (misma ruta, mismo `.rc`,
+  mismo servicio `vendor.audio-hal`). `hw_get_module()` busca entonces en `/vendor/lib64/hw`: el HAL que
+  cuenta es `/vendor/lib64/hw/audio.primary.sm6150.so`.
+- No arrastra nada mas: las copias de 64 bits de `android.hardware.audio@7.1-impl`,
+  `android.hardware.audio.effect@7.0-impl`, `audio.primary.default` (el stub), `audio.r_submix.default`,
+  `libsndmonitor` y las nueve `soundfx` ya se instalaban, y todos sus `NEEDED` se resuelven en 64.
+- Las copias de 32 bits siguen instalandose (nadie las carga). Quitarlas es otro paso.
+- El interruptor del stub (`persist.vendor.openui.audio_hal_stub=1`) funciona igual: `ro.hardware.audio.primary`
+  no depende de la arquitectura y `audio.primary.default.so` esta en `/vendor/lib64/hw`.
+- En MIUI este servicio era de 32 bits solo porque su HAL cerrado lo era.
+
+**ACDB, detras de un interruptor (apagado por defecto)**
+
+- Blobs (MIUI V13.0.2.0.RFDMIXM, por `proprietary-files.txt`): `vendor/lib64/libacdbloader.so`, `libaudcal.so`,
+  `libacdbrtac.so`, `libadiertac.so`, `libacdb-fts.so` (solo 64 bits; QTI no publica su fuente) y los datos
+  `vendor/etc/acdbdata/adsp_avs_config.acdb` y `vendor/etc/acdbdata/Tutu/Tutu_*_cal.acdb` (ocho).
+- De donde sale `Tutu`: es una constante de `libacdbloader.so` (desensamblado de `acdb_loader_init_v4`). Orden:
+  los ficheros de `persist.vendor.audio.calfile0..19` si existen; los `*.acdb` de `/vendor/etc/acdbdata`; y,
+  si eso no dio mas de uno, los de `/vendor/etc/acdbdata/Tutu`. Ni el nombre de la tarjeta ni `hw_platform`
+  intervienen en nuestro caso.
+- **Interruptor:** `persist.vendor.openui.audio_acdb` (sin poner o 0: no; 1: si; hace falta reiniciar). Sin
+  el, el HAL ni abre `libacdbloader.so` y se comporta como h4-3b2. Lo dice en logcat al arrancar
+  (`platform_init: OpenUI: ACDB asked for ... loaded` / `not asked for`), al final de cada linea de la guarda
+  (`acdb(on)` / `acdb(off)`) y, por cada calibracion que da al loader, `OpenUI: ACDB calibration sent:
+  snd_device(...) acdb_id(...) app_type(...) rate(...) initialized(...)`.
+- El altavoz usa el dispositivo ACDB de stock, **10011** (`SPKR_PHONE_SPKR_TUTU_MONO`), no el 15 de CLO
+  (`gen_audio_xml.py`, `ACDB_FROM_STOCK`). Sin ACDB el numero no cambia nada.
+- SELinux: ninguna regla nueva. `/dev/msm_audio_cal` y `/dev/msm_rtac` son `audio_device` (`/dev/msm_.*`) y
+  `hal_audio_server` ya tiene `rw_file_perms`; `/dev/ion` (`allow hal_audio ion_device:chr_file r_file_perms`);
+  `/vendor/etc/acdbdata` es `vendor_configs_file`; `/sys/devices/soc0` es `vendor_sysfs_soc`, legible;
+  `/data/vendor/audio/acdbdata/delta` es `vendor_audio_data_file`; `persist.vendor.openui.*` es
+  `vendor_default_prop`, legible por `hal_audio_default`. `/dev/diag` no se abre (grupo `oem_2901`): no hace
+  falta para calibrar. **Sin ver en el telefono**: el primer arranque con la propiedad lo dira (fila de avc
+  del audio en `h1-explorar.sh`).
+
+**Lo que la ACDB le hace al altavoz, y la mitigacion**
+
+Leido de `Tutu_Speaker_cal.acdb` (formato decodificado: `DPROPLUT`, `AFEILUT0`, `AGIILUT0`, `AVOLLUT0`), sin
+ejecutar nada en el telefono:
+
+- Topologia AFE del dispositivo 10011 (y del 15): `0x1000b910`, con el modulo `0x1000b911`: el algoritmo del
+  amplificador del fabricante en el ADSP, con su parametro de activacion a 1 y 16 bloques de parametros. En
+  stock trabaja con la realimentacion de corriente y tension del TFA9874; aqui correra **sin ella**. Su
+  ganancia no se puede leer.
+- Topologia COPP para musica (app type `0x11130`): `0x1000a100`, un modulo de Xiaomi, tampoco legible.
+- Lo legible no anade ganancia: los parametros de ganancia documentados estan a la unidad (`0x2000`), la tabla
+  de volumen (`AVOLLUT0`) es plana y PBE esta apagado.
+
+Por eso, con ACDB:
+
+1. el tope del kernel (`ampgain_cap=11`, sin boost) no se toca: es I2C, no depende del ADSP;
+2. la guarda del HAL sube a **36 dB** (`persist.vendor.openui.spk_guard_acdb_db`, por defecto 36; ganancia
+   519/32768): 12 dB de margen sobre los 24 pactados, hasta que una escalera de oido lo valide. El HAL aplica
+   el mayor de `spk_guard_db` y `spk_guard_acdb_db`, y la linea `stream start` lo ensena: `36 dB (gain
+   519/32768), samples attenuated: ... acdb(on)`;
+3. `vendor.audio.feature.spkr_prot.enable` sigue en `false` (h4-3f);
+4. no se activa realimentacion ni VI, y nada escribe calibracion en el amplificador (ni MTP ni registros);
+5. `pruebas/h4-sonido-android.sh` se niega a sonar con ACDB activa si la guarda en vigor es menor de 36 dB o
+   no la puede ver.
+
+Riesgo que queda: el comportamiento del modulo `0x1000b911` sin realimentacion no se conoce (puede no hacer
+nada, atenuar, o aplicar su ganancia de afinado). La guarda va antes y el tope del kernel despues, y ninguno
+de los dos depende de el. Si hiciera falta, un modo intermedio (solo COPP, sin la topologia AFE) esta por
+hacer.
+
+**Vueltas atras:** `setprop persist.vendor.openui.audio_acdb 0` y reiniciar (sin ACDB); el stub
+(`persist.vendor.openui.audio_hal_stub=1`); `vendor.openui.audio_off`.
+
+**Orden de prueba:** el del LEEME del paquete (`pruebas/h1-paquete.sh`, "ORDEN DE PRUEBA de h4-3c"): A, solo
+64 bits con la ACDB apagada (tiene que comportarse como h4-3b2); B, `audio_acdb=1`, reinicio, y la escalera
+otra vez desde -40 con la guarda de 36 dB.
+
+**Ultrasonidos (apuntado, sin implementar).** En la MIUI: `vendor/lib/libultrasound.so` y
+`vendor/lib64/libultrasound.so` (las dos arquitecturas); `sensors.mius.proximity.so` en 32 y 64 (la
+necesita); `sensors.elliptic.so` solo en 64; la `libnotifyaudiohal.so` de 64 necesita `libultrasound` (ninguna de 32 la nombra);
+`vendor/etc/elliptic_sensor.xml`, `vendor/etc/ultrasound.wav`, `vendor/bin/mi_ultrasound_test` (64) y el
+modulo `audio_usf.ko`. El `audio.primary.sm6150.so` de stock nombra `libultrasound`/elliptic (la carga con
+`dlopen`); el de CLO no. Con el servicio en 64 bits la pareja de stock que encaja es la de 64, que es
+tambien donde esta `sensors.elliptic.so`: los 64 bits no cierran esa puerta. Los controles y caminos de
+ultrasonidos siguen comentados en los XML (`tucana, ultrasound`); no borrarlos.
+
 ## Pendiente
 
 - dtbo propia desde nuestras overlays (hoy, la de stock de vendor/xiaomi/tucana);
 - audio: la tarjeta de sonido depende del ADSP y del WCD937x (h4-2); el HAL real esta desde h4-3b, solo con el
-  altavoz, atenuado y sin probar. Faltan ACDB, auricular, cascos y microfonos, la proteccion del altavoz en el
+  altavoz y atenuado; desde h4-3c el servicio es de 64 bits y la ACDB esta detras de
+  `persist.vendor.openui.audio_acdb` (sin probar). Faltan auricular, cascos y microfonos, la proteccion del altavoz en el
   ADSP, la proximidad por ultrasonidos y los cambios de Xiaomi del techpack (h4-3);
 - sensores (H5; de momento el demonio del PD, detras de `vendor.openui.sensorspd`, y su registro,
   `/vendor/etc/sensors/sns_reg_config` y `config/*.json`: faltan `sensors.qti`, el HAL y `/data/vendor/sensors`), modem y Wi-Fi como modulo (H6, paso 28), Bluetooth (H8), huella (H9) y camara (H10);
