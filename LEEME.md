@@ -23,6 +23,8 @@ Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 27
 | `persist.vendor.openui.spk_guard_db` | atenuacion fija del HAL real, en dB (0..60). Sin poner o fuera de rango: 24. La lee al abrirse: reiniciar. **No se baja de 24 sin proteccion de altavoz** (ver "Nivel") | h4-3b |
 | `persist.vendor.openui.audio_acdb` | con `1`, el HAL real abre `libacdbloader.so` y calibra el ADSP con los `.acdb` de MIUI. Sin poner: sin ACDB, como h4-3b2. **Solo cuenta tras reiniciar el telefono** (`adb reboot`), para ponerla y para quitarla: init la copia a la de abajo una vez por arranque | h4-3c |
 | `ro.vendor.openui.audio_acdb_boot` | la copia de la anterior que init escribe en `early-boot` (`0` si no estaba puesta). Es la que lee el HAL: la ACDB se decide una vez por arranque. Solo informa; no se puede cambiar hasta reiniciar | h4-3c |
+| `persist.vendor.openui.audio_acdb_cut` | con la ACDB pedida, que tipos de calibracion del `.acdb` pasan al kernel: `full` (todos; sin poner), `nothing`, `no_afe`, `no_adm`, `no_asm`, `no_custom`, `only_afe`, `only_adm` (ver h4-3c2). **Solo cuenta tras reiniciar el telefono**: init la copia a la de abajo | h4-3c2 |
+| `ro.vendor.openui.audio_acdb_cut_boot` | la copia de la anterior que init escribe en `early-boot` (`full` si no estaba puesta). El HAL se la da al kernel (control `OpenUI ACDB Cut`) antes de abrir el loader. Solo informa | h4-3c2 |
 | `persist.vendor.openui.spk_guard_acdb_db` | atenuacion minima del HAL con ACDB activa, en dB (24..60). Sin poner, fuera de rango o por debajo de 24: 60 (ganancia 32/32768), el nivel de la primera prueba con ACDB. Bajar a 48 y a 36 es un `setprop` explicito y reiniciar. El HAL aplica el mayor de esta y `spk_guard_db`. **No se baja de 36 sin validarlo de oido** (ver h4-3c) | h4-3c |
 | `persist.vendor.openui.boot_cdsp` | con `1`, arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
 | `persist.vendor.openui.cdsprpcd` | con `1`, arranca `cdsprpcd` (el CDSP, con `boot_cdsp`) | h4-2a |
@@ -602,6 +604,58 @@ bits; `lib64/hw/audio.primary.sm6150.so` y `audio.primary.default.so`; las cinco
 `.acdb`; ninguna `build.prop` pone propiedades `vendor.openui` (la ACDB nace apagada); los rc copian el
 interruptor a su `ro.` de arranque una vez; `vendor.audio.feature.spkr_prot.enable=false`.
 
+### La ACDB por piezas (h4-3c2)
+
+En h4-3c B (ACDB entera) el primer stream del arranque dejo el ADSP sin contestar a ADM ni a ASM: `routing for
+syream 1 failed`, `CMD_EOS failed`, timeouts de `q6asm` (0x10bcd) y `adm_close`, `ADSP_ENOTREADY` y despues
+`ENEEDMORE`; el ADSP seguia ONLINE, ninguna salida arranco hasta reiniciar y el HAL reintentaba cada ~150 ms
+(el amplificador se encendio unas 65 veces). Sospechoso principal: la topologia AFE `0x1000b910` del altavoz,
+con el modulo TFADSP `0x1000b911`, que corre sin su configuracion de MIUI ni realimentacion; segundo, el COPP
+MiSound `0x1000a100`. Para probarlo por piezas sin recompilar:
+
+- **Kernel** (`techpack/audio`, en `q6_dlkm.ko` y `platform_dlkm.ko`): `/dev/msm_audio_cal` (por donde pasa
+  toda calibracion de usuario, tambien la de 32 bits) deja fuera los tipos de la variante: a ALLOCATE,
+  DEALLOCATE, PREPARE, SET y POST les contesta 0 sin pasarlos al driver; GET pasa. Lo que no llega deja al
+  driver como sin ACDB: puerto AFE con la topologia por defecto del ADSP, COPP `0x10312` (null), POPP `0x10be4`.
+  Una variante solo quita calibracion, nunca anade. Tipos que quita cada una (numero de `cal_type`):
+
+  | Variante | Quita |
+  |---|---|
+  | `full` | nada (como h4-3c) |
+  | `nothing` | todos (el loader abre e inicia, al ADSP no llega nada) |
+  | `no_afe` | AFE: 16, 17, 23, 24 (la topologia `0x1000b910` y su calibracion). **El arreglo probable** |
+  | `no_adm` | COPP: 9, 10, 11, 12 |
+  | `no_asm` | POPP: 13, 14, 15 |
+  | `no_custom` | las topologias propias: 10, 14, 24, 25, 39 (puede que las aperturas fallen al pedir topologias que no estan) |
+  | `only_afe` | todo menos AFE, 21 (retardo), 37 (metainfo) y 39 |
+  | `only_adm` | todo menos COPP, 37 y 39 |
+
+  El control `OpenUI ACDB Cut` fija la variante una vez por arranque: la primera que se pone, o `full` si llega
+  una calibracion antes; otra distinta despues da `-EBUSY` hasta reiniciar. Lineas del dmesg: `openui_cal: cut X
+  latched (...)`, `openui_cal: cut X refused: Y is in force...`, y una vez por tipo `openui_cal: cal_type N
+  dropped (cut X)` o `passed`. Y lo que corre cada stream: `openui: afe port 0x1000 topology ...`,
+  `openui: adm topology 0x... fe .. be .. app_type .. acdb ..` y `openui: asm topology 0x... app_type ...`.
+- **HAL:** con la ACDB pedida, antes de abrir el loader pone el control con `ro.vendor.openui.audio_acdb_cut_boot`
+  y lo relee. Si el kernel no tiene el control (kernel anterior) solo acepta `full`; si la variante no existe o el
+  kernel tiene otra, **no abre el loader** (este arranque va sin calibracion, con la guarda de ACDB):
+  `OpenUI: ACDB cut(X) NOT set (...)`. Bien: `OpenUI: ACDB cut(X) set in the kernel`. Las lineas de la guarda
+  acaban en `acdb(on) cut(X)` (`cut(X,refused)` si no se pudo).
+- **HAL, reintentos:** si `start_output_stream` falla, `speaker guard: stream start FAILED (ret N): usecase(..)
+  devices(..) fails_in_row(N) acdb(..)`. Tras 3 fallos seguidos el HAL no lo intenta durante 2 s, luego 4, 8...
+  hasta 30 s (`speaker guard: stream start held off N ms after N failures in a row`; en ese rato `out_write`
+  devuelve error sin tocar PCM ni dispositivo, y los sonidos no salen). La primera salida que arranca dice
+  `stream started after N failures in a row` y lo reinicia. La guarda (60 dB con ACDB) no cambia.
+- **Guiones:** `h4-sonido-android.sh` mira desde el arranque si el ADSP esta atascado y si alguna salida no
+  arranco, y se niega a sonar; si pasa en la ventana de la prueba, `*** STREAM NO ARRANCADO / ADSP ATASCADO: no
+  se ha medido nada ***` y codigo 6. `h1-explorar.sh`: filas "ADSP atascado", "salidas de audio que no
+  arrancan", "ACDB: variante de este arranque" y las topologias del ultimo stream.
+
+**Orden de prueba:** el del LEEME del paquete ("ORDEN DE PRUEBA de h4-3c2"): un reinicio por variante (`nothing`,
+`no_afe`, `no_adm`; despues `only_afe`, `only_adm`, `no_asm`), sin sonar nada a proposito, mirando solo el primer
+stream del arranque (el del desbloqueo) con `h1-explorar.sh` y `h4-sonido-android.sh --solo-estado`. Vuelta
+atras: `setprop persist.vendor.openui.audio_acdb 0` y `adb reboot`. Solo si una variante pasa limpia, y hablado,
+se suena con 60 dB. `h1-paquete.sh` exige en un paquete h4-3c2 la copia de la variante en los rc, una vez.
+
 **Ultrasonidos (apuntado, sin implementar).** En la MIUI: `vendor/lib/libultrasound.so` y
 `vendor/lib64/libultrasound.so` (las dos arquitecturas); `sensors.mius.proximity.so` en 32 y 64 (la
 necesita); `sensors.elliptic.so` solo en 64; la `libnotifyaudiohal.so` de 64 necesita `libultrasound` (ninguna de 32 la nombra);
@@ -616,7 +670,8 @@ ultrasonidos siguen comentados en los XML (`tucana, ultrasound`); no borrarlos.
 - dtbo propia desde nuestras overlays (hoy, la de stock de vendor/xiaomi/tucana);
 - audio: la tarjeta de sonido depende del ADSP y del WCD937x (h4-2); el HAL real esta desde h4-3b, solo con el
   altavoz y atenuado; desde h4-3c el servicio es de 64 bits y la ACDB esta detras de
-  `persist.vendor.openui.audio_acdb` (sin probar). Faltan auricular, cascos y microfonos, la proteccion del altavoz en el
+  `persist.vendor.openui.audio_acdb` (entera, atasca el ADSP en el primer stream; desde h4-3c2, por piezas con
+  `persist.vendor.openui.audio_acdb_cut`, sin probar). Faltan auricular, cascos y microfonos, la proteccion del altavoz en el
   ADSP, la proximidad por ultrasonidos y los cambios de Xiaomi del techpack (h4-3);
 - sensores (H5; de momento el demonio del PD, detras de `vendor.openui.sensorspd`, y su registro,
   `/vendor/etc/sensors/sns_reg_config` y `config/*.json`: faltan `sensors.qti`, el HAL y `/data/vendor/sensors`), modem y Wi-Fi como modulo (H6, paso 28), Bluetooth (H8), huella (H9) y camara (H10);
