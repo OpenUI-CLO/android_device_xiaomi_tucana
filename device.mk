@@ -146,7 +146,8 @@ PRODUCT_COPY_FILES += \
 # then ro.hardware, ro.product.board and ro.board.platform (sm6150): with the first one unset the
 # real HAL is loaded, and init.target.rc sets it to "default" (the stub of h4-3a) when the audio
 # of the kernel is not turned on or when persist.vendor.openui.audio_hal_stub=1. The service is
-# 32-bit (prefer32): the library that counts is /vendor/lib/hw/audio.primary.sm6150.so.
+# 64-bit since h4-3c (BoardConfig.mk, run_64bit): the libraries that count are the ones of
+# /vendor/lib64/hw, audio.primary.sm6150.so and the stub audio.primary.default.so.
 #   - libsndmonitor: dlopen()ed by the HAL (snd_mon feature) to follow the state of the card and
 #     of the ADSP through /proc/asound.
 #   - mixer_paths_idp.xml and audio_platform_info_intcodec.xml: the names the HAL looks for with

@@ -115,6 +115,17 @@ BOARD_VENDOR_KERNEL_MODULES_LOAD := $(addprefix $(KERNEL_MODULES_OUT)/, \
 BOARD_USES_ALSA_AUDIO := true
 AUDIO_FEATURE_ENABLED_INSTANCE_ID := true
 
+# OpenUI (H4, h4-3c): the audio service, and with it the HAL it loads, in 64 bits.
+# hardware/interfaces/audio/common/all-versions/default/service/Android.bp builds
+# android.hardware.audio.service with compile_multilib "prefer32" unless this variable is set, and
+# then "64": the same /vendor/bin/hw/android.hardware.audio.service and the same .rc, a 64-bit ELF.
+# Everything it loads was already built for arm64 next to the 32-bit copy and is in /vendor/lib64:
+# android.hardware.audio@7.1-impl, android.hardware.audio.effect@7.0-impl, audio.primary.sm6150,
+# audio.primary.default (the stub), audio.r_submix.default, libsndmonitor and the soundfx
+# libraries of audio_effects.xml. MIUI ran it in 32 bits; nothing of ours needs that, and the
+# ACDB loader of MIUI exists in both (proprietary-files.txt takes the 64-bit one).
+$(call soong_config_set_bool,android_hardware_audio,run_64bit,true)
+
 # boot.img v2 con el dtb dentro; sin offsets propios (V2). Ramdisk en gzip: el kernel no tiene RD_LZ4.
 BOARD_KERNEL_BASE := 0x00000000
 BOARD_KERNEL_PAGESIZE := 4096
