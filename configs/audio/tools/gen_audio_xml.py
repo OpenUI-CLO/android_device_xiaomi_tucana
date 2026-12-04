@@ -200,8 +200,25 @@ open(out + '/mixer_paths_idp.xml', 'w', encoding='utf-8', newline='\n').write(te
 # ------------------------------------------------------------ platform info
 HANDSETS = ('SND_DEVICE_OUT_HANDSET', 'SND_DEVICE_OUT_VOICE_HANDSET',
             'SND_DEVICE_OUT_VOICE_TTY_HCO_HANDSET', 'SND_DEVICE_OUT_ANC_HANDSET')
+# h4-3c: the ACDB device of the speaker is the one of stock. Tutu_Speaker_cal.acdb has both the
+# 15 of CLO (the stereo speakers of the IDP) and the 10011 of stock ("SPKR_PHONE_SPKR_TUTU_MONO"):
+# only the second one was tuned for this speaker. The other ids stay as in CLO until their
+# devices are brought up.
+ACDB_FROM_STOCK = ('SND_DEVICE_OUT_SPEAKER', 'SND_DEVICE_OUT_SPEAKER_REVERSE')
+ACDB = re.compile(r'^(\s*)<device name="([^"]*)" acdb_id="(\d+)"\s*/>\s*$')
+stock_acdb = {}
+for l in open(stock + '/audio_platform_info_intcodec.xml', encoding='utf-8', errors='replace'):
+    m = ACDB.match(l)
+    if m:
+        stock_acdb[m.group(2)] = m.group(3)
+n_acdb = 0
 res = []
 for l in open(clo + '/audio_platform_info_intcodec.xml', encoding='utf-8'):
+    m = ACDB.match(l)
+    if m and m.group(2) in ACDB_FROM_STOCK:
+        l = '%s<device name="%s" acdb_id="%s"/> <!-- tucana: as in stock; CLO has %s -->\n' % (
+            m.group(1), m.group(2), stock_acdb[m.group(2)], m.group(3))
+        n_acdb += 1
     m = re.match(r'^(\s*)<device name="([^"]*)"(.*)interface="([^"]*)"\s*/>\s*$', l)
     if m and 'WSA_CDC_DMA_RX_0' in m.group(4):
         if m.group(2) in HANDSETS:
@@ -209,13 +226,16 @@ for l in open(clo + '/audio_platform_info_intcodec.xml', encoding='utf-8'):
         else:
             l = l.replace('WSA_CDC_DMA_RX_0', 'PRI_MI2S_RX')
     res.append(l)
+assert n_acdb == len(ACDB_FROM_STOCK), n_acdb
 text = ''.join(res)
 note = '''    <!-- OpenUI, tucana: GENERATED from configs/msmsteppe/audio_platform_info_intcodec.xml of
          the audio HAL of CLO by configs/audio/tools/gen_audio_xml.py. Differences: the speaker
          devices use the back end PRI_MI2S_RX (TFA9874) instead of WSA_CDC_DMA_RX_0, and the
          handset devices use backend "handset" on RX_CDC_DMA_RX_0 (earpiece on the wcd937x), both
-         as in stock. The ACDB ids are still the ones of CLO: h4-3b runs without ACDB; stock
-         uses 10011 for the speaker and they are to be reviewed with the calibration (h4-3c).
+         as in stock. ACDB ids (h4-3c): SND_DEVICE_OUT_SPEAKER and _REVERSE take the 10011 of
+         stock; the rest are still the ones of CLO, to be reviewed device by device. The id
+         only matters with persist.vendor.openui.audio_acdb=1: without the loader nobody has
+         calibration for any id.
          Ultrasound proximity, kept for later (stock has these two devices; the HAL of CLO does
          not know them yet, so they stay as a note and are not deleted):
            device name="SND_DEVICE_OUT_ULTRASOUND" backend="handset" interface="RX_CDC_DMA_RX_0"

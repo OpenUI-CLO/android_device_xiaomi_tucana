@@ -82,8 +82,8 @@
         <param key="input_mic_max_count" value="4"/>
     </config_params>
     <acdb_ids>
-        <device name="SND_DEVICE_OUT_SPEAKER" acdb_id="15"/>
-        <device name="SND_DEVICE_OUT_SPEAKER_REVERSE" acdb_id="15"/>
+        <device name="SND_DEVICE_OUT_SPEAKER" acdb_id="10011"/> <!-- tucana: as in stock; CLO has 15 -->
+        <device name="SND_DEVICE_OUT_SPEAKER_REVERSE" acdb_id="10011"/> <!-- tucana: as in stock; CLO has 15 -->
         <device name="SND_DEVICE_OUT_SPEAKER_PROTECTED" acdb_id="124"/>
         <device name="SND_DEVICE_OUT_VOICE_SPEAKER_PROTECTED" acdb_id="101"/>
         <device name="SND_DEVICE_OUT_SPEAKER_PROTECTED_VBAT" acdb_id="124"/>
@@ -114,8 +114,10 @@
          the audio HAL of CLO by configs/audio/tools/gen_audio_xml.py. Differences: the speaker
          devices use the back end PRI_MI2S_RX (TFA9874) instead of WSA_CDC_DMA_RX_0, and the
          handset devices use backend "handset" on RX_CDC_DMA_RX_0 (earpiece on the wcd937x), both
-         as in stock. The ACDB ids are still the ones of CLO: h4-3b runs without ACDB; stock
-         uses 10011 for the speaker and they are to be reviewed with the calibration (h4-3c).
+         as in stock. ACDB ids (h4-3c): SND_DEVICE_OUT_SPEAKER and _REVERSE take the 10011 of
+         stock; the rest are still the ones of CLO, to be reviewed device by device. The id
+         only matters with persist.vendor.openui.audio_acdb=1: without the loader nobody has
+         calibration for any id.
          Ultrasound proximity, kept for later (stock has these two devices; the HAL of CLO does
          not know them yet, so they stay as a note and are not deleted):
            device name="SND_DEVICE_OUT_ULTRASOUND" backend="handset" interface="RX_CDC_DMA_RX_0"
