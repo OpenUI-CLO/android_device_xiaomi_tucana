@@ -23,7 +23,7 @@ Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 27
 | `persist.vendor.openui.spk_guard_db` | atenuacion fija del HAL real, en dB (0..60). Sin poner o fuera de rango: 24. La lee al abrirse: reiniciar. **No se baja de 24 sin proteccion de altavoz** (ver "Nivel") | h4-3b |
 | `persist.vendor.openui.audio_acdb` | con `1`, el HAL real abre `libacdbloader.so` y calibra el ADSP con los `.acdb` de MIUI. Sin poner: sin ACDB, como h4-3b2. **Solo cuenta tras reiniciar el telefono** (`adb reboot`), para ponerla y para quitarla: init la copia a la de abajo una vez por arranque | h4-3c |
 | `ro.vendor.openui.audio_acdb_boot` | la copia de la anterior que init escribe en `early-boot` (`0` si no estaba puesta). Es la que lee el HAL: la ACDB se decide una vez por arranque. Solo informa; no se puede cambiar hasta reiniciar | h4-3c |
-| `persist.vendor.openui.spk_guard_acdb_db` | atenuacion minima del HAL con ACDB activa, en dB (24..60). Sin poner, fuera de rango o por debajo de 24: 36. El HAL aplica el mayor de esta y `spk_guard_db`. **No se baja de 36 sin validarlo de oido** (ver h4-3c); la primera prueba con ACDB se hace con 60 | h4-3c |
+| `persist.vendor.openui.spk_guard_acdb_db` | atenuacion minima del HAL con ACDB activa, en dB (24..60). Sin poner, fuera de rango o por debajo de 24: 60 (ganancia 32/32768), el nivel de la primera prueba con ACDB. Bajar a 48 y a 36 es un `setprop` explicito y reiniciar. El HAL aplica el mayor de esta y `spk_guard_db`. **No se baja de 36 sin validarlo de oido** (ver h4-3c) | h4-3c |
 | `persist.vendor.openui.boot_cdsp` | con `1`, arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
 | `persist.vendor.openui.cdsprpcd` | con `1`, arranca `cdsprpcd` (el CDSP, con `boot_cdsp`) | h4-2a |
 
@@ -515,7 +515,7 @@ como historia de esa etapa: lo vigente es esto.
   hasta reiniciar el telefono, y el HAL manda el `acdb_id` 10011 con o sin ACDB. Leyendo la persist, un
   servicio rearrancado tras `setprop ... 0` (lo natural si el loader lo hace caer) volvia con `acdb(off)` y la
   guarda de 24 dB mientras el ADSP seguia con el modulo del amplificador despues de la guarda. Con la copia,
-  todos los procesos del HAL de un arranque deciden lo mismo (loader y guarda de 36), y **poner o quitar la
+  todos los procesos del HAL de un arranque deciden lo mismo (loader y guarda de ACDB), y **poner o quitar la
   ACDB solo vale tras `adb reboot`**. Los guiones dan la ACDB por activa si la copia de arranque lo dice,
   aunque la persist ya este a 0. `h1-paquete.sh` exige esa linea de init, tal cual, en los paquetes h4-3c.
 - El altavoz usa el dispositivo ACDB de stock, **10011** (`SPKR_PHONE_SPKR_TUTU_MONO`), no el 15 de CLO
@@ -546,18 +546,21 @@ ejecutar nada en el telefono:
 Por eso, con ACDB:
 
 1. el tope del kernel (`ampgain_cap=11`, sin boost) no se toca: es I2C, no depende del ADSP;
-2. la guarda del HAL sube a **36 dB** (`persist.vendor.openui.spk_guard_acdb_db`, por defecto 36; ganancia
-   519/32768): 12 dB de margen sobre los 24 pactados, hasta que una escalera de oido lo valide. El HAL aplica
-   el mayor de `spk_guard_db` y `spk_guard_acdb_db`, y la linea `stream start` lo ensena: `36 dB (gain
-   519/32768), samples attenuated: ... acdb(on)`. Con ACDB un `spk_guard_acdb_db` por debajo de 24 se rechaza
-   (linea de error y 36): las dos propiedades juntas no pueden dejar el altavoz con menos que la guarda de
-   h4-3b. Los 36 son un margen elegido, no deducido (un algoritmo de amplificador puede llevar mas de 12 dB de
-   ganancia de afinado): por eso **la primera prueba con ACDB se hace con `spk_guard_acdb_db=60`**, despues 48
-   y solo despues 36;
+2. la guarda del HAL sube a **60 dB** (`persist.vendor.openui.spk_guard_acdb_db`, por defecto 60; ganancia
+   32/32768): es el nivel de la primera prueba con ACDB, y el valor por defecto para que un arranque con
+   `audio_acdb=1` al que se le olvido el `setprop` de 60 salga con 60 y no con el ultimo escalon. Bajar a 48
+   (130/32768) y a 36 (519/32768) es un `setprop` explicito y un reinicio, de uno en uno. El HAL aplica
+   el mayor de `spk_guard_db` y `spk_guard_acdb_db`, y la linea `stream start` lo ensena: `60 dB (gain
+   32/32768), samples attenuated: ... acdb(on)`. Con ACDB un `spk_guard_acdb_db` por debajo de 24 se rechaza
+   (linea de error y 60): las dos propiedades juntas no pueden dejar el altavoz con menos que la guarda de
+   h4-3b. El minimo con el que los guiones dejan sonar con ACDB es 36: 12 dB de margen sobre los 24 pactados,
+   un margen elegido, no deducido (un algoritmo de amplificador puede llevar mas de 12 dB de ganancia de
+   afinado): por eso **la primera prueba con ACDB se hace con 60**, despues 48 y solo despues 36;
 3. `vendor.audio.feature.spkr_prot.enable` sigue en `false` (h4-3f);
 4. no se activa realimentacion ni VI, y nada escribe calibracion en el amplificador (ni MTP ni registros);
 5. `pruebas/h4-sonido-android.sh` se niega a sonar con ACDB activa si la guarda en vigor es menor de 36 dB o
-   no la puede ver.
+   no la puede ver; `pruebas/h1-explorar.sh` da RARO si con ACDB la guarda en vigor no llega a la pedida (60 dB
+   con `spk_guard_acdb_db` sin poner; N con ella puesta a N, de 36 en adelante).
 
 Riesgo que queda: el comportamiento del modulo `0x1000b911` sin realimentacion no se conoce (puede no hacer
 nada, atenuar, o aplicar su ganancia de afinado). La guarda va antes y el tope del kernel despues, y ninguno
@@ -589,7 +592,8 @@ el telefono la ACDB sigue en el kernel y en el ADSP, el HAL sigue en `acdb(on)` 
 
 **Orden de prueba:** el del LEEME del paquete (`pruebas/h1-paquete.sh`, "ORDEN DE PRUEBA de h4-3c"): A, solo
 64 bits con la ACDB apagada (tiene que comportarse como h4-3b2); B, telefono en silencio,
-`spk_guard_acdb_db=60`, `audio_acdb=1`, reinicio, y la escalera con 60, luego 48 y luego 36 dB. Con 36 dB cada
+`spk_guard_acdb_db=60` (se pone a mano aunque ya sea el valor por defecto: asi consta en la propiedad),
+`audio_acdb=1`, reinicio, y la escalera con 60, luego 48 y luego 36 dB. Con 36 dB cada
 escalon tiene que sonar 12 dB **mas bajo** que el mismo de h4-3b2: si suena igual de fuerte, la ACDB ya anade
 12 dB y se para ahi.
 
