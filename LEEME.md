@@ -21,8 +21,9 @@ Desde h4-2b el audio del kernel se enciende solo en cada arranque normal: los 27
 | `vendor.openui.sensorspd` | con `1`, arranca ademas `vendor.adsprpcd_sensorspd` (`adsprpcd sensorspd`); solo si el ADSP se pidio. El PD lee y escribe su registro en `persist/sensors` | h4-2a2 |
 | `persist.vendor.openui.audio_hal_stub` | con `1`, el servicio de audio carga el HAL stub (`audio.primary.default`, sin sonido) en vez del real. Reiniciar | h4-3b |
 | `persist.vendor.openui.spk_guard_db` | atenuacion fija del HAL real, en dB (0..60). Sin poner o fuera de rango: 24. La lee al abrirse: reiniciar. **No se baja de 24 sin proteccion de altavoz** (ver "Nivel") | h4-3b |
-| `persist.vendor.openui.audio_acdb` | con `1`, el HAL real abre `libacdbloader.so` y calibra el ADSP con los `.acdb` de MIUI. Sin poner: sin ACDB, como h4-3b2. La lee el HAL (no init). Reiniciar | h4-3c |
-| `persist.vendor.openui.spk_guard_acdb_db` | atenuacion minima del HAL con ACDB activa, en dB (0..60). Sin poner o fuera de rango: 36. El HAL aplica el mayor de esta y `spk_guard_db`. **No se baja de 36 sin validarlo de oido** (ver h4-3c) | h4-3c |
+| `persist.vendor.openui.audio_acdb` | con `1`, el HAL real abre `libacdbloader.so` y calibra el ADSP con los `.acdb` de MIUI. Sin poner: sin ACDB, como h4-3b2. **Solo cuenta tras reiniciar el telefono** (`adb reboot`), para ponerla y para quitarla: init la copia a la de abajo una vez por arranque | h4-3c |
+| `ro.vendor.openui.audio_acdb_boot` | la copia de la anterior que init escribe en `early-boot` (`0` si no estaba puesta). Es la que lee el HAL: la ACDB se decide una vez por arranque. Solo informa; no se puede cambiar hasta reiniciar | h4-3c |
+| `persist.vendor.openui.spk_guard_acdb_db` | atenuacion minima del HAL con ACDB activa, en dB (24..60). Sin poner, fuera de rango o por debajo de 24: 36. El HAL aplica el mayor de esta y `spk_guard_db`. **No se baja de 36 sin validarlo de oido** (ver h4-3c); la primera prueba con ACDB se hace con 60 | h4-3c |
 | `persist.vendor.openui.boot_cdsp` | con `1`, arranca el CDSP (`/sys/kernel/boot_cdsp/boot`) | h4-1b |
 | `persist.vendor.openui.cdsprpcd` | con `1`, arranca `cdsprpcd` (el CDSP, con `boot_cdsp`) | h4-2a |
 
@@ -498,13 +499,29 @@ como historia de esa etapa: lo vigente es esto.
   los ficheros de `persist.vendor.audio.calfile0..19` si existen; los `*.acdb` de `/vendor/etc/acdbdata`; y,
   si eso no dio mas de uno, los de `/vendor/etc/acdbdata/Tutu`. Ni el nombre de la tarjeta ni `hw_platform`
   intervienen en nuestro caso.
-- **Interruptor:** `persist.vendor.openui.audio_acdb` (sin poner o 0: no; 1: si; hace falta reiniciar). Sin
-  el, el HAL ni abre `libacdbloader.so` y se comporta como h4-3b2. Lo dice en logcat al arrancar
+- **Interruptor:** `persist.vendor.openui.audio_acdb` (sin poner o 0: no; 1: si; hace falta reiniciar el
+  telefono). Sin el, el HAL ni abre `libacdbloader.so` y se comporta como h4-3b2. Lo dice en logcat al arrancar
   (`platform_init: OpenUI: ACDB asked for ... loaded` / `not asked for`), al final de cada linea de la guarda
   (`acdb(on)` / `acdb(off)`) y, por cada calibracion que da al loader, `OpenUI: ACDB calibration sent:
-  snd_device(...) acdb_id(...) app_type(...) rate(...) initialized(...)`.
+  snd_device(...) acdb_id(...) app_type(...) rate(...) initialized(...)`. Esa linea sale tambien con
+  `initialized(0)` (loader abierto, inicio fallido): solo las `initialized(1)` son calibraciones de verdad, y
+  asi las cuentan los guiones.
+- **La decision es una por arranque** (correccion tras la revision). El HAL no lee la persist sino
+  `ro.vendor.openui.audio_acdb_boot`, que `init.target.rc` escribe una vez en `early-boot` a partir de ella
+  (las persist se cargan en `post-fs-data`, antes; la clase `hal` arranca en `boot`, despues). Por que: el
+  kernel conserva lo que le dio el loader aunque el HAL muera. Al cerrarse `/dev/msm_audio_cal` se llama al
+  `dealloc` de cada tipo de calibracion, pero `AFE_TOPOLOGY_CAL_TYPE` (`q6afe.c`) y `ADM_TOPOLOGY_CAL_TYPE`
+  (`msm-pcm-routing-v2.c`) estan registrados sin el: el par `acdb_id 10011 -> topologia AFE 0x1000b910` dura
+  hasta reiniciar el telefono, y el HAL manda el `acdb_id` 10011 con o sin ACDB. Leyendo la persist, un
+  servicio rearrancado tras `setprop ... 0` (lo natural si el loader lo hace caer) volvia con `acdb(off)` y la
+  guarda de 24 dB mientras el ADSP seguia con el modulo del amplificador despues de la guarda. Con la copia,
+  todos los procesos del HAL de un arranque deciden lo mismo (loader y guarda de 36), y **poner o quitar la
+  ACDB solo vale tras `adb reboot`**. Los guiones dan la ACDB por activa si la copia de arranque lo dice,
+  aunque la persist ya este a 0. `h1-paquete.sh` exige esa linea de init, tal cual, en los paquetes h4-3c.
 - El altavoz usa el dispositivo ACDB de stock, **10011** (`SPKR_PHONE_SPKR_TUTU_MONO`), no el 15 de CLO
-  (`gen_audio_xml.py`, `ACDB_FROM_STOCK`). Sin ACDB el numero no cambia nada.
+  (`gen_audio_xml.py`, `ACDB_FROM_STOCK`). Sin ACDB el numero no cambia nada (no hay calibracion registrada
+  para ningun id), pero llega al kernel en el app type cfg y se ve en el logcat: en la etapa A es la otra
+  diferencia con h4-3b2, ademas de los 64 bits.
 - SELinux: ninguna regla nueva. `/dev/msm_audio_cal` y `/dev/msm_rtac` son `audio_device` (`/dev/msm_.*`) y
   `hal_audio_server` ya tiene `rw_file_perms`; `/dev/ion` (`allow hal_audio ion_device:chr_file r_file_perms`);
   `/vendor/etc/acdbdata` es `vendor_configs_file`; `/sys/devices/soc0` es `vendor_sysfs_soc`, legible;
@@ -532,7 +549,11 @@ Por eso, con ACDB:
 2. la guarda del HAL sube a **36 dB** (`persist.vendor.openui.spk_guard_acdb_db`, por defecto 36; ganancia
    519/32768): 12 dB de margen sobre los 24 pactados, hasta que una escalera de oido lo valide. El HAL aplica
    el mayor de `spk_guard_db` y `spk_guard_acdb_db`, y la linea `stream start` lo ensena: `36 dB (gain
-   519/32768), samples attenuated: ... acdb(on)`;
+   519/32768), samples attenuated: ... acdb(on)`. Con ACDB un `spk_guard_acdb_db` por debajo de 24 se rechaza
+   (linea de error y 36): las dos propiedades juntas no pueden dejar el altavoz con menos que la guarda de
+   h4-3b. Los 36 son un margen elegido, no deducido (un algoritmo de amplificador puede llevar mas de 12 dB de
+   ganancia de afinado): por eso **la primera prueba con ACDB se hace con `spk_guard_acdb_db=60`**, despues 48
+   y solo despues 36;
 3. `vendor.audio.feature.spkr_prot.enable` sigue en `false` (h4-3f);
 4. no se activa realimentacion ni VI, y nada escribe calibracion en el amplificador (ni MTP ni registros);
 5. `pruebas/h4-sonido-android.sh` se niega a sonar con ACDB activa si la guarda en vigor es menor de 36 dB o
@@ -543,12 +564,39 @@ nada, atenuar, o aplicar su ganancia de afinado). La guarda va antes y el tope d
 de los dos depende de el. Si hiciera falta, un modo intermedio (solo COPP, sin la topologia AFE) esta por
 hacer.
 
-**Vueltas atras:** `setprop persist.vendor.openui.audio_acdb 0` y reiniciar (sin ACDB); el stub
-(`persist.vendor.openui.audio_hal_stub=1`); `vendor.openui.audio_off`.
+**Lo que no se sabe o no se ha mirado** (ademas de lo anterior):
+
+- Solo se ha decodificado la calibracion del dispositivo 10011 (y del 15) y del app type de musica. Los demas
+  dispositivos que salen por el mismo `PRI_MI2S_RX` siguen con los `acdb_id` de CLO y su calibracion en los
+  ficheros `Tutu` no esta mirada: `SND_DEVICE_OUT_SPEAKER` y `SPEAKER_REVERSE` llevan el 10011 de stock
+  (`audio_platform_info_intcodec.xml`); `SPEAKER_SAFE`, `VOICE_SPEAKER` (llamada, VoIP), `VOICE_SPEAKER_2` y
+  los combinados con auriculares, los de CLO (el XML o la tabla del HAL). Todos pasan por la guarda y por el
+  tope del kernel.
+- Con el loader cargado, `setParameters` con la clave `cal_data` (`platform_set_parameters` ->
+  `acdb_set_audio_cal`) deja que un cliente de audioserver empuje calibracion al ADSP, despues de la guarda.
+  Ya estaba en el HAL de CLO; lo acota solo el tope del kernel. Valorar rechazarla mientras no haya
+  proteccion (h4-3f).
+- El `libacdbloader.so` de 64 bits nunca corrio en la MIUI de este telefono (alli el servicio era de 32).
+- Ruido esperable en el primer arranque con ACDB, que no es un fallo: el loader no puede abrir `/dev/diag`
+  (sin el grupo `oem_2901`; por permisos, sin avc); `libadiertac` mira `/sys/kernel/debug` y
+  `/proc/asound/card0/codecs` y puede dejar una avc de `debugfs`; tras `ACDB initialized` el HAL manda la
+  calibracion del codec WCD por hwdep (no va al TFA).
+
+**Vueltas atras:** `setprop persist.vendor.openui.audio_acdb 0` **y `adb reboot`** (sin ACDB; sin reiniciar
+el telefono la ACDB sigue en el kernel y en el ADSP, el HAL sigue en `acdb(on)` y los guiones siguen exigiendo
+36 dB; si el servicio de audio cae en bucle, no esperar: `setprop` y `adb reboot`); el stub
+(`persist.vendor.openui.audio_hal_stub=1` y reiniciar); `persist.vendor.openui.audio_off=1` y reiniciar.
 
 **Orden de prueba:** el del LEEME del paquete (`pruebas/h1-paquete.sh`, "ORDEN DE PRUEBA de h4-3c"): A, solo
-64 bits con la ACDB apagada (tiene que comportarse como h4-3b2); B, `audio_acdb=1`, reinicio, y la escalera
-otra vez desde -40 con la guarda de 36 dB.
+64 bits con la ACDB apagada (tiene que comportarse como h4-3b2); B, telefono en silencio,
+`spk_guard_acdb_db=60`, `audio_acdb=1`, reinicio, y la escalera con 60, luego 48 y luego 36 dB. Con 36 dB cada
+escalon tiene que sonar 12 dB **mas bajo** que el mismo de h4-3b2: si suena igual de fuerte, la ACDB ya anade
+12 dB y se para ahi.
+
+**Lo que `h1-paquete.sh` comprueba en `vendor.img` de un paquete h4-3c:** el servicio de audio es un ELF de 64
+bits; `lib64/hw/audio.primary.sm6150.so` y `audio.primary.default.so`; las cinco librerias de ACDB y los 1+8
+`.acdb`; ninguna `build.prop` pone propiedades `vendor.openui` (la ACDB nace apagada); los rc copian el
+interruptor a su `ro.` de arranque una vez; `vendor.audio.feature.spkr_prot.enable=false`.
 
 **Ultrasonidos (apuntado, sin implementar).** En la MIUI: `vendor/lib/libultrasound.so` y
 `vendor/lib64/libultrasound.so` (las dos arquitecturas); `sensors.mius.proximity.so` en 32 y 64 (la
