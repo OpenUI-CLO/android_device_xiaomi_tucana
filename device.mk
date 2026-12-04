@@ -158,6 +158,10 @@ PRODUCT_COPY_FILES += \
 # Level: the speaker has no protection yet, so the HAL attenuates every stream by a fixed 24 dB
 # (speaker guard, hal/audio_hw.c; persist.vendor.openui.spk_guard_db), on top of the cap of the
 # amplifier driver. LEEME.md, h4-3b. There is no boot sound in this product.
+# Calibration (h4-3c): libacdbloader and the .acdb files of MIUI come with the blobs
+# (proprietary-files.txt) and the HAL only loads them with persist.vendor.openui.audio_acdb=1,
+# which nothing here sets: this image boots without calibration, as h4-3b did. With the property
+# the guard goes up to 36 dB (persist.vendor.openui.spk_guard_acdb_db). LEEME.md, h4-3c.
 PRODUCT_PACKAGES += \
     audio.primary.sm6150 \
     libsndmonitor

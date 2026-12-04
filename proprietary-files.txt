@@ -52,6 +52,33 @@ vendor/firmware/drv2604.bin
 # amplificador se queda apagado. Lo carga el kernel desde /vendor/firmware, como el del haptico.
 vendor/firmware/tfa98xx.cnt
 
+# Calibracion de audio del ADSP (H4, h4-3c): el cargador de ACDB de QTI y los datos de afinado de Xiaomi.
+# El HAL de audio (primary-hal, abierto) abre libacdbloader con dlopen SOLO si
+# persist.vendor.openui.audio_acdb=1 (LEEME.md, h4-3c); sin la propiedad nada de esto se usa.
+# - Las cinco bibliotecas no tienen fuente (QTI no publica acdb-loader ni audcal). Solo las de 64 bits: el
+#   servicio de audio es de 64 bits desde h4-3c. libacdbloader pide libaudcal, libacdbrtac, libadiertac y
+#   libacdb-fts (NEEDED), y de A16 libtinyalsa, libion, libcutils, libutils y liblog; libaudcal pide libdiag,
+#   que ya esta mas abajo. Todos sus simbolos se resuelven en el vendor de A16 (comprobado con nm).
+# - Los .acdb son datos, no codigo: las topologias y los parametros de cada dispositivo de audio para el
+#   ADSP. El cargador de MIUI lee los *.acdb de /vendor/etc/acdbdata y despues los de
+#   /vendor/etc/acdbdata/Tutu (la carpeta va fija dentro de libacdbloader; no depende del nombre de la
+#   tarjeta ni de hw_platform). Fuera Tutu_workspaceFile.qwsp: es el proyecto de la herramienta de afinado
+#   y el cargador solo abre *.acdb.
+vendor/lib64/libacdbloader.so
+vendor/lib64/libaudcal.so
+vendor/lib64/libacdbrtac.so
+vendor/lib64/libadiertac.so
+vendor/lib64/libacdb-fts.so
+vendor/etc/acdbdata/adsp_avs_config.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Bluetooth_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Codec_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_General_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Global_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Handset_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Hdmi_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Headset_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Speaker_cal.acdb
+
 # TEE (H2, DV7): qseecomd y los listeners que abre con dlopen. RPMB y SSD son obligatorios: si fallan, no
 # arranca ningun listener, y keymaster y gatekeeper esperan para siempre a vendor.sys.listeners.registered.
 # Fuera libsecureui (secure UI; arrastra tui_comm) y libspl, que la MIUI no trae: LineageOS tampoco las lleva.
