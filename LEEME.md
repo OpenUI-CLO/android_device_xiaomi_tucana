@@ -435,7 +435,10 @@ con la senal recortada. Asi que el tope se comprueba **antes** de dejar sonar a 
    volumen (bajo, medio, max) y luego el nivel del fichero. Sale con codigo 5 si el tono no llego al
    amplificador. No tocar `spk_guard_db` ni `ampgain_cap`. Con -40 dBFS no se oye nada con ningun volumen
    bajo o medio (silencio digital o 1 sobre 32767 tras la guarda): el guion dice el nivel que llega y, en
-   `RESULTADO`, `guarda del HAL: 24 dB (vista en esta reproduccion)`. En `dmesg`, `amplifier started` sale
+   `RESULTADO`, `guarda del HAL: 24 dB (vista en esta reproduccion), 1 salida arrancada en la ventana de la
+   prueba, y en el volcado de la salida mientras sonaba`: mira todas las lineas `stream start` del logcat de
+   la prueba (recogido antes de preguntar si se oyo, unos 6 s despues del tono) y la linea del volcado de la
+   salida activa; una sola que no diga 24 dB atenuando es codigo 3. En `dmesg`, `amplifier started` sale
    ya tras quitar el mute (se espera AMPE=1 tambien en el primer sonido tras arrancar; antes daba AMPE=0) y
    con los dos registros de estado al final (`status xxxx xxxx`; en el apagado, `status before 0016 e2c2` es
    lo visto el 04-12 sin errores).
@@ -457,7 +460,9 @@ con la senal recortada. Asi que el tope se comprueba **antes** de dejar sonar a 
 3. `OpenUI speaker guard: ... 24 dB (gain 2067/32768)` en `dumpsys media.audio_flinger` (bajo `Hal stream
    dump:`; con `--hal`, otra vez al final) y, tras cada sonido, la linea `speaker guard: stream start: 24 dB
    (gain 2067/32768), samples attenuated: ...` en logcat. Sin la negativa `avc: denied { read } ...
-   default_prop ... hal_audio_default` en `dmesg` (era `audio_hal.in_period_size`, que el HAL ya no lee).
+   default_prop ... hal_audio_default` en `dmesg`. Se dedujo, sin verla nombrada, que era
+   `audio_hal.in_period_size`, que el HAL ya no lee; si la negativa sigue, `logcat -b all -d | grep 'Access
+   denied finding property'` nada mas arrancar (antes de que el bufer ruede) dice cual es.
 4. `dumpsys media.audio_flinger`: la salida primaria es de deep buffer; al sonar, el PCM abierto es el 0
    (`/proc/asound/card0/pcm0p/sub0/hw_params`), no el 13.
 5. Solo entonces un sonido: `pruebas/h4-sonido-android.sh` (paso 7 de arriba).
