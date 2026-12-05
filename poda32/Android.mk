@@ -18,4 +18,11 @@ LOCAL_OVERRIDES_MODULES := \
     libstagefrighthw \
     libOmxCore \
     libmm-omxcore
+# CAS 1.2 (base_vendor.mk, prefer32) and the clearkey plugins of mediacas and mediadrm, which no
+# installed HAL loads. The CAS service itself overrides com.android.hardware.cas, which stays out:
+# the phone has no CAS (broadcast TV descrambling only).
+LOCAL_OVERRIDES_MODULES += \
+    android.hardware.cas@1.2-service \
+    libclearkeycasplugin \
+    libdrmclearkeyplugin
 include $(BUILD_PREBUILT)

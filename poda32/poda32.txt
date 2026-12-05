@@ -8,3 +8,6 @@ their dependencies.
 Taken out, because no 32-bit process uses them:
 - the OMX service (TARGET_SUPPORTS_OMX_SERVICE := false) and QTI's OMX core
   (libstagefrighthw, libOmxCore, libmm-omxcore): Codec2 does the media work;
+- CAS 1.2 (android.hardware.cas@1.2-service, 32-bit) and the clearkey plugins of
+  mediacas and mediadrm: no CAS on this phone (broadcast TV only), and no DRM HAL
+  that would load clearkey;
