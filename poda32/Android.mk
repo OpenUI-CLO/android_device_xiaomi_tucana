@@ -32,4 +32,12 @@ LOCAL_OVERRIDES_MODULES += \
 LOCAL_OVERRIDES_MODULES += \
     libril \
     libreference-ril
+# Legacy libhardware modules of handheld_vendor.mk and base_vendor.mk. local_time, power and
+# vibrator: nothing loads them (power and vibrator are our AIDL HALs), so they go in both
+# bitnesses. gralloc.default comes back as gralloc.default:64 (device.mk), as a precaution.
+LOCAL_OVERRIDES_MODULES += \
+    local_time.default \
+    power.default \
+    vibrator.default \
+    gralloc.default
 include $(BUILD_PREBUILT)

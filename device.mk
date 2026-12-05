@@ -215,16 +215,19 @@ PRODUCT_VENDOR_PROPERTIES += \
 # Pantalla (V8): composer 2.4 de AOSP en passthrough, que carga hwcomposer.qcom; mapper, allocator y
 # gralloc de hardware/qcom/display. Las tres bibliotecas de commonsys/display las cargan tambien los
 # blobs. libsdedrm.so, que el HWC abre al arrancar, va con los blobs de MIUI.
+# OpenUI (h4-4m): gralloc.qcom, hwcomposer.qcom and libdisplayconfig.qti only in 64 bits, where the
+# composer and allocator services load them. The mappers, libqdMetaData and libgralloc.qti keep
+# both copies: 32-bit apps map buffers through the 32-bit mapper (and Adreno's vulkan.adreno).
 PRODUCT_PACKAGES += \
     android.hardware.graphics.composer@2.4-service \
     android.hardware.graphics.mapper@3.0-impl-qti-display \
     android.hardware.graphics.mapper@4.0-impl-qti-display \
     vendor.qti.hardware.display.allocator-service \
-    gralloc.qcom \
-    hwcomposer.qcom \
+    gralloc.qcom:64 \
+    hwcomposer.qcom:64 \
     libqdMetaData \
     libgralloc.qti \
-    libdisplayconfig.qti
+    libdisplayconfig.qti:64
 
 # GPU (DV29): Adreno de la MIUI R. El cargador EGL de A16 solo busca libEGL_<ro.hardware.egl>.so en
 # /vendor/lib*/egl; sin la propiedad no carga ningun driver aunque los blobs esten. Valores de stock.
@@ -302,6 +305,9 @@ PRODUCT_COPY_FILES += \
 # and the mappers of 32 bits stay, for 32-bit apps.
 PRODUCT_PACKAGES += \
     openui_poda32
+# Overridden in openui_poda32 and brought back in 64 bits only.
+PRODUCT_PACKAGES += \
+    gralloc.default:64
 
 # Blobs de la MIUI R (V6): la lista, en proprietary-files.txt; los ficheros, en el repo privado
 # vendor/xiaomi/tucana, que genera extract-files.py.

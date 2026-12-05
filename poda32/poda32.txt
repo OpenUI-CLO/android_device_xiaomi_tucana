@@ -13,3 +13,7 @@ Taken out, because no 32-bit process uses them:
   that would load clearkey;
 - AOSP's libril and libreference-ril (32 and 64): no rild; the RIL of MIUI will need
   a 64-bit libril when it comes (libril:64);
+- the 32-bit copies of the display HAL libraries (gralloc.qcom, hwcomposer.qcom,
+  libdisplayconfig.qti: the services are 64-bit) and the legacy libhardware modules
+  local_time.default, power.default and vibrator.default (both bitnesses: nothing
+  loads them); gralloc.default stays in 64 bits only;
