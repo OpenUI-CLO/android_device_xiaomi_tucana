@@ -14,13 +14,8 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/init.recovery.adb.rc:$(TARGET_COPY_OUT_RECOVERY)/root/system/etc/init/init.recovery.adb.rc
 
-# OpenUI (h4-4m): ART's userfaultfd GC (CMC). The kernel has what ART 16 probes for
-# (mark_compact.cc, KernelSupportsUffd): MREMAP_DONTUNMAP, UFFD_USER_MODE_ONLY, UFFD_FEATURE_SIGBUS
-# and MMAP_TRYLOCK (kernel step 24). Explicit true: with "default" the build decides by kernel
-# version (post_process_props.py) and a 4.14 would get false. The first boot is longer (odrefresh
-# compiles again). Fallback without rebuilding:
-# setprop persist.device_config.runtime_native_boot.force_disable_uffd_gc true, and reboot.
-PRODUCT_ENABLE_UFFD_GC := true
+# OpenUI (h4-4m): PRODUCT_ENABLE_UFFD_GC (ART's userfaultfd GC) is set in openui_tucana.mk, not
+# here: as an inherited single-value variable it lost to default_art_config.mk ("default").
 
 # Keymaster y gatekeeper (H2, DV7 y DV30): los de QTI de la MIUI R, con qseecomd y la TA km4 (van en
 # proprietary-files.txt y se declaran en configs/vintf/manifest.xml). Sustituyen al KeyMint y al

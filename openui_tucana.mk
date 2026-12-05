@@ -26,5 +26,15 @@ PRODUCT_BRAND := Xiaomi
 PRODUCT_MODEL := Mi Note 10
 PRODUCT_MANUFACTURER := Xiaomi
 
+# OpenUI (h4-4m): ART's userfaultfd GC (CMC). The kernel has what ART 16 probes for
+# (mark_compact.cc, KernelSupportsUffd): MREMAP_DONTUNMAP, UFFD_USER_MODE_ONLY, UFFD_FEATURE_SIGBUS
+# and MMAP_TRYLOCK (kernel step 24). Explicit true: with "default" the build decides by kernel
+# version (post_process_props.py) and a 4.14 gets false. It has to be set in the product makefile
+# itself: a single-value variable from an inherited makefile (device.mk) loses to the one
+# default_art_config.mk sets earlier in the inheritance ("default"). The first boot is longer
+# (odrefresh compiles again). Fallback without rebuilding:
+# setprop persist.device_config.runtime_native_boot.force_disable_uffd_gc true, and reboot.
+PRODUCT_ENABLE_UFFD_GC := true
+
 # Con API 28 el 4.14 no se comprueba al arrancar: que check_vintf lo mire al compilar (DV14).
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := true
