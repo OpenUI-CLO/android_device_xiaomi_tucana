@@ -213,15 +213,16 @@ PRODUCT_VENDOR_PROPERTIES += \
 # Pantalla (V8): composer 2.4 de AOSP en passthrough, que carga hwcomposer.qcom; mapper, allocator y
 # gralloc de hardware/qcom/display. Las tres bibliotecas de commonsys/display las cargan tambien los
 # blobs. libsdedrm.so, que el HWC abre al arrancar, va con los blobs de MIUI.
-# OpenUI (h4-4m): gralloc.qcom, hwcomposer.qcom and libdisplayconfig.qti only in 64 bits, where the
-# composer and allocator services load them. The mappers, libqdMetaData and libgralloc.qti keep
-# both copies: 32-bit apps map buffers through the 32-bit mapper (and Adreno's vulkan.adreno).
+# OpenUI (h4-4m): hwcomposer.qcom and libdisplayconfig.qti only in 64 bits, where the composer
+# service loads them. The mappers, libqdMetaData, libgralloc.qti and gralloc.qcom keep both copies:
+# 32-bit apps map buffers through the 32-bit mapper, and the 32-bit Adreno (eglSubDriverAndroid,
+# vulkan.adreno) opens gralloc.qcom with hw_get_module("gralloc") (ro.hardware=qcom).
 PRODUCT_PACKAGES += \
     android.hardware.graphics.composer@2.4-service \
     android.hardware.graphics.mapper@3.0-impl-qti-display \
     android.hardware.graphics.mapper@4.0-impl-qti-display \
     vendor.qti.hardware.display.allocator-service \
-    gralloc.qcom:64 \
+    gralloc.qcom \
     hwcomposer.qcom:64 \
     libqdMetaData \
     libgralloc.qti \

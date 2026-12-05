@@ -13,8 +13,8 @@ Taken out, because no 32-bit process uses them:
   that would load clearkey;
 - AOSP's libril and libreference-ril (32 and 64): no rild; the RIL of MIUI will need
   a 64-bit libril when it comes (libril:64);
-- the 32-bit copies of the display HAL libraries (gralloc.qcom, hwcomposer.qcom,
-  libdisplayconfig.qti: the services are 64-bit) and the legacy libhardware modules
+- the 32-bit copies of the display HAL libraries hwcomposer.qcom and
+  libdisplayconfig.qti (the composer service is 64-bit) and the legacy libhardware modules
   local_time.default, power.default and vibrator.default (both bitnesses: nothing
   loads them); gralloc.default stays in 64 bits only;
 - the 32-bit copies of the audio libraries (HIDL implementations, audio.primary.*,
@@ -23,7 +23,8 @@ Taken out, because no 32-bit process uses them:
   files are unchanged.
 
 Kept in /vendor/lib: Adreno (egl/, libgsl, libadreno_utils, libllvm-glnext,
-libadreno_app_profiles, hw/vulkan.adreno), hw/android.hardware.graphics.mapper@3.0 and
-@4.0-impl-qti-display, and what they need (gralloc, qdMetaData, mapper interfaces,
+libadreno_app_profiles, hw/vulkan.adreno), hw/gralloc.qcom (the 32-bit Adreno opens it
+with hw_get_module("gralloc"), a dlopen that a NEEDED check does not see),
+hw/android.hardware.graphics.mapper@3.0 and @4.0-impl-qti-display, and what they need (gralloc, qdMetaData, mapper interfaces,
 libbase, libc++, libcutils, libutils, libhidlbase, libhardware, libion, libz), the
 rfsa/ files of the ADSP and the kernel modules.
