@@ -34,10 +34,10 @@ PRODUCT_VENDOR_PROPERTIES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/permissions/android.hardware.hardware_keystore.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.hardware_keystore.xml
 
-# BPF (V12, D17): NetBpfLoad y el bpfloader de plataforma ven el kernel como 5.4.299 (parche de LineageOS
-# en el fork de Connectivity). Con el 4.14 de hoy siguen fallando: los programas necesitan el BPF que trae
-# el paso 24 del kernel. 5.4 y no 5.10: con 5.10 el bpfloader de plataforma exigiria programas que el
-# backport no tiene. Va en product, como en LineageOS.
+# BPF (V12, D17): NetBpfLoad and the platform bpfloader see the kernel as 5.4.299 (LineageOS patch in
+# the Connectivity fork). Their programs load since kernel step 24, which brought the 5.10 BPF
+# backport (bpf.progs_loaded=1 on the phone). 5.4 and not 5.10: with 5.10 the platform bpfloader
+# would require programs the backport does not have. In product, as in LineageOS.
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.bpf.kver_override=5.4.299
 

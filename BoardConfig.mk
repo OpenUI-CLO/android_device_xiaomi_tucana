@@ -154,8 +154,9 @@ BOARD_KERNEL_CMDLINE += printk.devkmsg=on
 # la consola de pstore pierde las lineas INFO de init ("starting service", "exited with status") justo
 # cuando empiezan a fallar servicios. No hay consola serie ni fbcon (tty0 va sobre dummycon): no cuesta nada.
 BOARD_KERNEL_CMDLINE += ignore_loglevel
-# rc de bpfloader sin reboot_on_failure (fork de Connectivity): con el 4.14, hasta el paso 24 del kernel,
-# un fallo del bpfloader deja seguir el arranque con adb en vez de reiniciar en bucle (V12).
+# bpfloader rc without reboot_on_failure (Connectivity fork), kept as a safety net: a bpfloader
+# failure lets the boot go on with adb instead of a reboot loop (V12). Programs load since kernel
+# step 24.
 $(call soong_config_set_bool,openui,bpfloader_no_reboot,true)
 endif
 
