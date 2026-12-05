@@ -1,0 +1,10 @@
+OpenUI (h4-4m): 32-bit pruning of the vendor partition.
+
+tucana keeps running 32-bit apps (abilist32 = armeabi-v7a,armeabi, zygote64_32):
+/system/lib stays whole, and /vendor/lib keeps what a 32-bit app can load from the
+vendor partition, Adreno (EGL, GLES, Vulkan) and the gralloc mappers 3.0 and 4.0 with
+their dependencies.
+
+Taken out, because no 32-bit process uses them:
+- the OMX service (TARGET_SUPPORTS_OMX_SERVICE := false) and QTI's OMX core
+  (libstagefrighthw, libOmxCore, libmm-omxcore): Codec2 does the media work;

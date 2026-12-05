@@ -4,6 +4,12 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 # base.mk (QSSI) hereda build/target/product/verity.mk, que ya no existe en A16, si BOARD_AVB_ENABLE
 # no es true. El producto se evalua antes que BoardConfig.mk: se fija aqui con el mismo valor.
 BOARD_AVB_ENABLE := true
+# OpenUI (h4-4m): no OMX service. base_vendor.mk adds android.hardware.media.omx@1.0-service (a
+# 32-bit only binary, compile_multilib "32") for API <= 33 unless this is false; on tucana it ran
+# but hwservicemanager refused IOmxStore (not in the VINTF manifest) and OmxInfoBuilder found no
+# service: media goes through Codec2 (com.android.media.swcodec). Same switch and same place as
+# core_64_bit_only.mk: a product makefile, before base_vendor.mk is read.
+TARGET_SUPPORTS_OMX_SERVICE := false
 # Nombre de plataforma de QTI para sm6150. Solo lo define device/qcom/sm6150/sm6150.mk, que no se hereda.
 # base.mk lo mete en QCOM_BOARD_PLATFORMS; sin el, is-vendor-board-platform,QCOM sale falso: los forks de
 # LA.UM se saltan sus HAL y vendor_bootjars.mk reincluye dex_preopt.mk, que A16 rechaza.

@@ -297,6 +297,12 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/sensors/sns_reg_config:$(TARGET_COPY_OUT_VENDOR)/etc/sensors/sns_reg_config
 
+# OpenUI (h4-4m): 32-bit pruning of vendor (poda32/, poda32.txt). The OMX service goes with
+# TARGET_SUPPORTS_OMX_SERVICE (openui_tucana.mk); the rest are overrides of openui_poda32. Adreno
+# and the mappers of 32 bits stay, for 32-bit apps.
+PRODUCT_PACKAGES += \
+    openui_poda32
+
 # Blobs de la MIUI R (V6): la lista, en proprietary-files.txt; los ficheros, en el repo privado
 # vendor/xiaomi/tucana, que genera extract-files.py.
 $(call inherit-product, vendor/xiaomi/tucana/tucana-vendor.mk)

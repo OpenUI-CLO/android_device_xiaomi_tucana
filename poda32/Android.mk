@@ -1,0 +1,21 @@
+# OpenUI (h4-4m): pruning of 32-bit vendor code that nothing on tucana runs (poda32.txt).
+# main.mk (product-installed-modules) filters the overridden names out of the raw product package
+# lists BEFORE it resolves :32/:64, so an override of "foo" drops both copies of foo, and "foo:64"
+# in PRODUCT_PACKAGES survives it and brings the 64-bit copy back. LOCAL_OVERRIDES_MODULES is only
+# honoured for the EXECUTABLES, SHARED_LIBRARIES and ETC classes (base_rules.mk): an ETC module.
+LOCAL_PATH := $(call my-dir)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := openui_poda32
+LOCAL_MODULE_CLASS := ETC
+LOCAL_VENDOR_MODULE := true
+LOCAL_MODULE_RELATIVE_PATH := openui
+LOCAL_SRC_FILES := poda32.txt
+LOCAL_LICENSE_KINDS := legacy_notice
+LOCAL_LICENSE_CONDITIONS := notice
+# OMX core of QTI (device/qcom/qssi/base.mk, MM_CORE): nothing loads it without the OMX service.
+LOCAL_OVERRIDES_MODULES := \
+    libstagefrighthw \
+    libOmxCore \
+    libmm-omxcore
+include $(BUILD_PREBUILT)
