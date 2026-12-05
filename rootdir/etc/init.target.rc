@@ -24,6 +24,17 @@ on fs
 on late-fs
     mount_all --late
 
+# OpenUI (h4-4m): zram, from the zram0 line of fstab.default (zramsize=50%). lz4 instead of the
+# kernel default lzo (zram_drv.c), written before swapon_all sets disksize: comp_algorithm returns
+# EBUSY once the device is initialised. The trigger is the one fs_mgr asks for (fs_mgr.cpp,
+# ShouldSkipZramSetup); without mmd in the image, init-mmd-prop.rc sets mmd.enabled_aconfig=false at
+# sys.boot_completed=1, the same moment QTI's post_boot did it (that one now leaves zram alone,
+# device/qcom/common). vendor_init may read the property (vendor_init.te) and write sysfs_zram;
+# swapon_all runs in init. Recovery is not affected: it uses recovery.fstab.
+on property:mmd.enabled_aconfig=*
+    write /sys/block/zram0/comp_algorithm lz4
+    swapon_all /vendor/etc/fstab.default
+
 # OpenUI (H4, h4-1): restart_level = related on every subsystem, so that a crash of one of them
 # restarts that subsystem and not the phone. The kernel default is SYSTEM (RESET_SOC,
 # subsystem_restart.c); CLO changes it with ssr_setup, a blob we do not ship. init has no loops and
