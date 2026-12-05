@@ -366,7 +366,7 @@ service vendor.hvdcp_opti /vendor/bin/hvdcp_opti
     capabilities BLOCK_SUSPEND WAKE_ALARM
 
 # configstore, parado (H1-1). base_vendor.mk lo instala por el API 28 de lanzamiento, pero solo esta en la
-# FCM 4: con target-level 5 no puede ir en el manifest, y sin el aborta al registrarse y cae en bucle.
+# FCM 4: con target-level 5 o 6 (h4-4m) no puede ir en el manifest, y sin el aborta al registrarse y cae en bucle.
 # disable_configstore no sirve en A16 (Soong no pasa a Make un modulo no instalable). Esta definicion se lee
 # antes que la de /vendor/etc/init (init.target.rc va por import desde init.rc), asi que init ignora la otra.
 # SurfaceFlinger usa las ro.surface_flinger.*.

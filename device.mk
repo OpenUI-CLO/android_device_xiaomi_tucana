@@ -124,8 +124,8 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/excluded-input-devices.xml:$(TARGET_COPY_OUT_VENDOR)/etc/excluded-input-devices.xml
 
 # Termica (H3, K5, DV24): el HAL HIDL 2.0 de CLO (fork openui/a16 de vendor/qcom/opensource/thermal-hal),
-# con xo_therm como piel y los umbrales de la bateria de tucana; la matriz del target-level 5 pide
-# thermal 2.0. Solo informa al framework: la mitigacion la siguen haciendo las zonas del kernel. Trae su
+# con xo_therm como piel y los umbrales de la bateria de tucana; las matrices de los target-level 5 y 6
+# piden thermal 2.0 (h4-4m: target-level 6). Solo informa al framework: la mitigacion la siguen haciendo las zonas del kernel. Trae su
 # rc y su fragmento VINTF (1.0 y 2.0); la etiqueta esta en sepolicy_vndr generic (file_contexts).
 # El AIDL queda para T3.
 PRODUCT_PACKAGES += \

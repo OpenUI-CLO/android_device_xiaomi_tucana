@@ -202,7 +202,10 @@ VENDOR_SECURITY_PATCH := 2022-08-01
 # qcrild de la MIUI; sin ella el QSSI compila el rild de AOSP.
 ENABLE_VENDOR_RIL_SERVICE := true
 
-# VINTF (DV14): target-level 5; matriz de framework de QTI mas la nuestra, cuando haya HAL.
+# VINTF (DV14, h4-4m): target-level 6 with kernel level 5. Level 7 is not possible with the 4.14:
+# from T on, assemble_vintf refuses an explicit kernel level in the manifest
+# (kEnforceDeviceManifestNoKernelLevel) and level 7 only has 5.10/5.15 kernel requirements.
+# QTI framework matrix plus ours, when there is a HAL.
 DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/configs/vintf/manifest.xml
 # Matriz de framework de QTI (HAL vendor.qti que puede ofrecer el vendor) y matriz de device de QTI
 # (lo que el vendor pide al system), como sm6150.mk. La de vendor-common repite los mismos HAL.
