@@ -16,6 +16,10 @@ Formato de proprietary-files.txt: una ruta por linea, relativa a la ROM; '#' com
 - ;SYMLINK=ruta[,ruta]: enlaces instalados que apuntan al fichero (install_symlink).
 - vendor/bin/[subdir/]X, si es un ELF de 64 bits: modulo cc_prebuilt_binary "X", con sus NEEDED como
   shared_libs, igual que las bibliotecas. El build rechaza los ELF en PRODUCT_COPY_FILES.
+- vendor/lib/rfsa/<subdir>/X (ficheros que el DSP pide por FastRPC, sean datos o .so de Hexagon): modulo
+  prebuilt_rfsa "tucana_rfsa_<subdir>_X", que instala en /vendor/lib/rfsa/<subdir>/X. Va antes que la
+  regla de las bibliotecas: una .so de Hexagon no es una biblioteca de Android, y como ELF tampoco puede ir
+  en PRODUCT_COPY_FILES.
 - cualquier otra ruta de vendor/: se copia tal cual con PRODUCT_COPY_FILES.
 Lo generado en el destino se rehace entero en cada pasada; prebuilt/ y LEEME.md no se tocan.
 """
@@ -32,6 +36,7 @@ READELF = os.path.join(ARBOL, 'prebuilts/clang/host/linux-x86/clang-r522817/bin/
 LISTA = os.path.join(AQUI, 'proprietary-files.txt')
 LIB = re.compile(r'^vendor/(lib|lib64)/(?:(.+)/)?([^/]+)\.so$')
 BIN = re.compile(r'^vendor/bin/(?:(.+)/)?([^/]+)$')
+RFSA = re.compile(r'^vendor/lib/rfsa/([^/]+)/([^/]+)$')
 ARQ = {'lib': 'android_arm', 'lib64': 'android_arm64'}
 
 
@@ -86,7 +91,7 @@ def main():
     prop = os.path.join(dest, 'proprietary')
     if os.path.isdir(prop):
         shutil.rmtree(prop)
-    libs, bins, copias, sumas = {}, {}, [], []
+    libs, bins, rfsa, copias, sumas = {}, {}, [], [], []
     for ruta, enlaces in entradas:
         origen = os.path.join(rom, ruta)
         if os.path.islink(origen) or not os.path.isfile(origen):
@@ -96,6 +101,12 @@ def main():
         shutil.copyfile(origen, copia)
         os.chmod(copia, 0o644)
         sumas.append('%s  proprietary/%s' % (hashlib.sha256(open(copia, 'rb').read()).hexdigest(), ruta))
+        r = RFSA.match(ruta)
+        if r:
+            if enlaces:
+                sys.exit('SYMLINK solo vale para bibliotecas: ' + ruta)
+            rfsa.append((ruta,) + r.groups())
+            continue
         m = LIB.match(ruta)
         b = BIN.match(ruta)
         if b and es_elf64(copia) is not None:
@@ -154,6 +165,12 @@ def main():
             bp.append('    relative_install_path: "%s",' % subdir)
         bp += ['}', '']
         paquetes.append(nombre)
+    for ruta, subdir, fichero in sorted(rfsa):
+        nombre = 'tucana_rfsa_%s_%s' % (subdir, fichero)
+        bp += ['prebuilt_rfsa {', '    name: "%s",' % nombre, '    owner: "xiaomi",', '    vendor: true,',
+               '    src: "proprietary/%s",' % ruta, '    filename: "%s",' % fichero,
+               '    relative_install_path: "%s",' % subdir, '}', '']
+        paquetes.append(nombre)
 
     mk =['# Generado por device/xiaomi/tucana/extract-files.py a partir de proprietary-files.txt. No editar.', '',
           'PRODUCT_PACKAGES += \\'] + ['    %s \\' % p for p in paquetes[:-1]] + ['    %s' % paquetes[-1], '']
@@ -163,8 +180,8 @@ def main():
     for nombre, texto in (('Android.bp', bp), ('tucana-vendor.mk', mk), ('SHA256SUMS', sorted(sumas) + [''])):
         with open(os.path.join(dest, nombre), 'w', encoding='utf-8', newline='\n') as f:
             f.write('\n'.join(texto))
-    print('%d ficheros: %d bibliotecas (%d modulos), %d binarios, %d copias, %d enlaces' % (
-        len(entradas), sum(len(l['arq']) for l in libs.values()), len(libs), len(bins), len(copias),
+    print('%d ficheros: %d bibliotecas (%d modulos), %d binarios, %d de rfsa, %d copias, %d enlaces' % (
+        len(entradas), sum(len(l['arq']) for l in libs.values()), len(libs), len(bins), len(rfsa), len(copias),
         sum(len(l['enlaces']) for l in libs.values())))
 
 
