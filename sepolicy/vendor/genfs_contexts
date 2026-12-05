@@ -71,3 +71,8 @@ genfscon sysfs /devices/platform/soc/1d84000.ufshc/host0/target0:0:0/0:0:0:0/blo
 
 # /proc/last_kmsg of our kernel (pstore, CONFIG_PSTORE_LAST_KMSG); AOSP 16 has no type for it.
 genfscon proc /last_kmsg u:object_r:vendor_proc_last_kmsg:s0
+
+# h4-4v1: the kernel cap on the AMPGAIN of the TFA9874, read by the speaker guard of the audio HAL.
+# Only that file; the rest of the parameters of snd_soc_tfa98xx stays plain sysfs. The module loads
+# after the policy, as with /module/wlan/parameters/fwpath of AOSP.
+genfscon sysfs /module/snd_soc_tfa98xx/parameters/ampgain_cap u:object_r:vendor_sysfs_tfa_ampgain_cap:s0

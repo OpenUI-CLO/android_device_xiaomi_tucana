@@ -5,3 +5,7 @@ type vendor_sysfs_block_discard, fs_type, sysfs_type;
 
 # /proc/last_kmsg of our kernel (fs/pstore, CONFIG_PSTORE_LAST_KMSG=y in vendor/tucana.config).
 type vendor_proc_last_kmsg, fs_type, proc_type;
+
+# h4-4v1: /sys/module/snd_soc_tfa98xx/parameters/ampgain_cap, the kernel cap on the AMPGAIN of the
+# TFA9874 (0444). The audio HAL only reads it, to decide how far its speaker guard may go down.
+type vendor_sysfs_tfa_ampgain_cap, fs_type, sysfs_type;
