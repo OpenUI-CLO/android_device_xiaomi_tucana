@@ -11,3 +11,5 @@ Taken out, because no 32-bit process uses them:
 - CAS 1.2 (android.hardware.cas@1.2-service, 32-bit) and the clearkey plugins of
   mediacas and mediadrm: no CAS on this phone (broadcast TV only), and no DRM HAL
   that would load clearkey;
+- AOSP's libril and libreference-ril (32 and 64): no rild; the RIL of MIUI will need
+  a 64-bit libril when it comes (libril:64);

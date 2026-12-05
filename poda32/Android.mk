@@ -25,4 +25,11 @@ LOCAL_OVERRIDES_MODULES += \
     android.hardware.cas@1.2-service \
     libclearkeycasplugin \
     libdrmclearkeyplugin
+# AOSP's libril and reference RIL (base_vendor.mk), in 32 and 64 bits. Nothing loads them: there
+# is no rild (ENABLE_VENDOR_RIL_SERVICE) and the RIL of MIUI is not in the product yet. When it
+# comes, libril-qcril-hook-oem.so of MIUI needs a 64-bit libril (from source or from MIUI): add
+# libril:64 to PRODUCT_PACKAGES then. No 32-bit copy is needed (qcrild is 64-bit).
+LOCAL_OVERRIDES_MODULES += \
+    libril \
+    libreference-ril
 include $(BUILD_PREBUILT)
