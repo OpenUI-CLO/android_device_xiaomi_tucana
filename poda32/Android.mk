@@ -40,4 +40,19 @@ LOCAL_OVERRIDES_MODULES += \
     power.default \
     vibrator.default \
     gralloc.default
+# Audio: the service and the HAL are 64-bit since h4-3c (BoardConfig.mk, run_64bit). These come
+# back as :64 in device.mk; only their 32-bit copies go. Nothing in the 64-bit audio path changes.
+LOCAL_OVERRIDES_MODULES += \
+    audio.primary.default \
+    libbundlewrapper \
+    libdownmix \
+    libdynproc \
+    libeffectproxy \
+    libeffects \
+    libhapticgenerator \
+    libldnhncr \
+    libreverbwrapper \
+    libvisualizer \
+    libaudiopreprocessing \
+    android.hidl.memory@1.0-impl.vendor
 include $(BUILD_PREBUILT)

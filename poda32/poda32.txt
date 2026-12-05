@@ -17,3 +17,13 @@ Taken out, because no 32-bit process uses them:
   libdisplayconfig.qti: the services are 64-bit) and the legacy libhardware modules
   local_time.default, power.default and vibrator.default (both bitnesses: nothing
   loads them); gralloc.default stays in 64 bits only;
+- the 32-bit copies of the audio libraries (HIDL implementations, audio.primary.*,
+  r_submix, libsndmonitor, the soundfx libraries, libaudiopreprocessing and
+  android.hidl.memory@1.0-impl): the audio service is 64-bit since h4-3c. The 64-bit
+  files are unchanged.
+
+Kept in /vendor/lib: Adreno (egl/, libgsl, libadreno_utils, libllvm-glnext,
+libadreno_app_profiles, hw/vulkan.adreno), hw/android.hardware.graphics.mapper@3.0 and
+@4.0-impl-qti-display, and what they need (gralloc, qdMetaData, mapper interfaces,
+libbase, libc++, libcutils, libutils, libhidlbase, libhardware, libion, libz), the
+rfsa/ files of the ADSP and the kernel modules.

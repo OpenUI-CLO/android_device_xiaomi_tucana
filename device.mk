@@ -140,13 +140,16 @@ PRODUCT_PACKAGES += \
 # OpenUI (S5): audio_effects.xml goes on vendor. The effects HAL (hal_audio_default) may not read
 # /system/etc (neverallow, private/domain.te). It is AOSP's generic one; its 7 soundfx libraries are
 # already in /vendor/lib*/soundfx. CLO's replaces it in H4.
+# OpenUI (h4-4m): the libraries of the service in 64 bits only (:64), the bitness of the service
+# since h4-3c; the 64-bit files are the same as before. audio.primary.default is also in
+# handheld_vendor.mk: overridden in poda32/ and brought back here as :64.
 PRODUCT_SOONG_NAMESPACES += frameworks/av/services/audiopolicy/config
 PRODUCT_PACKAGES += \
     android.hardware.audio.service \
-    android.hardware.audio@7.1-impl \
-    android.hardware.audio.effect@7.0-impl \
-    audio.primary.default \
-    audio.r_submix.default \
+    android.hardware.audio@7.1-impl:64 \
+    android.hardware.audio.effect@7.0-impl:64 \
+    audio.primary.default:64 \
+    audio.r_submix.default:64 \
     audio_policy_configuration.xml \
     r_submix_audio_policy_configuration.xml \
     audio_policy_volumes.xml \
@@ -177,8 +180,8 @@ PRODUCT_COPY_FILES += \
 # which nothing here sets: this image boots without calibration, as h4-3b did. With the property
 # the guard goes up to 36 dB (persist.vendor.openui.spk_guard_acdb_db). LEEME.md, h4-3c.
 PRODUCT_PACKAGES += \
-    audio.primary.sm6150 \
-    libsndmonitor
+    audio.primary.sm6150:64 \
+    libsndmonitor:64
 # stagefright (frameworks/av/cmds/stagefright) is the only program of a userdebug image that
 # plays a file through AudioFlinger from the shell ("stagefright -a -o x.wav"), and no package
 # list brings it. pruebas/h4-sonido-android.sh needs it to test the path of Android; without it
@@ -305,9 +308,22 @@ PRODUCT_COPY_FILES += \
 # and the mappers of 32 bits stay, for 32-bit apps.
 PRODUCT_PACKAGES += \
     openui_poda32
-# Overridden in openui_poda32 and brought back in 64 bits only.
+# Overridden in openui_poda32 and brought back in 64 bits only. The audio ones (soundfx libraries of
+# audio_effects.xml, libaudiopreprocessing and the HIDL memory implementation) are loaded by the
+# 64-bit audio service only; base_vendor.mk and media_vendor.mk list them in both bitnesses.
 PRODUCT_PACKAGES += \
-    gralloc.default:64
+    gralloc.default:64 \
+    libbundlewrapper:64 \
+    libdownmix:64 \
+    libdynproc:64 \
+    libeffectproxy:64 \
+    libeffects:64 \
+    libhapticgenerator:64 \
+    libldnhncr:64 \
+    libreverbwrapper:64 \
+    libvisualizer:64 \
+    libaudiopreprocessing:64 \
+    android.hidl.memory@1.0-impl.vendor:64
 
 # Blobs de la MIUI R (V6): la lista, en proprietary-files.txt; los ficheros, en el repo privado
 # vendor/xiaomi/tucana, que genera extract-files.py.
