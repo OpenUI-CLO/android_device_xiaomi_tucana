@@ -79,6 +79,24 @@ vendor/etc/acdbdata/Tutu/Tutu_Hdmi_cal.acdb
 vendor/etc/acdbdata/Tutu/Tutu_Headset_cal.acdb
 vendor/etc/acdbdata/Tutu/Tutu_Speaker_cal.acdb
 
+# Recursos de audio que el ADSP pide por FastRPC (H4, h4-3c3). En h4-3c2 el COPP MiSound de Xiaomi
+# (topologia 0x1000a100, la que la ACDB del altavoz elige) pedia misound_res.bin al abrirse, no estaba
+# ("apps_std_fopen_with_env failed ... misound_res.bin") y el ADSP dejaba de responder al matrix map del ADM.
+# - El modulo MiSound va dentro del firmware del ADSP; estos ficheros son sus datos (misound_res.bin; los de
+#   karaoke solo en esos modos). dirac_resource.dar son los datos de Dirac, y libdirac-capiv2.so su modulo
+#   (ELF de Hexagon, no de Android; el ADSP comprueba su hash, asi que vale solo esta copia). El
+#   adsp_avs_config.acdb de arriba lo registra como modulo dinamico 0x1000d000; ninguna ACDB de dispositivo
+#   lo elige hoy, va por paridad con la MIUI.
+# - Los lee adsprpcd (vendor.adsprpcd_audiopd) desde /vendor/lib/rfsa/adsp, la ruta por defecto que va fija
+#   en libadsprpc; la MIUI no pone ADSP_LIBRARY_PATH ni reglas propias: quedan como vendor_file y los
+#   dominios de vendor ya los pueden leer. Sin rc ni sepolicy nuevos. extract-files.py los instala con
+#   prebuilt_rfsa. Fuera los de camara, sensores y aptX de esa carpeta.
+vendor/lib/rfsa/adsp/misound_res.bin
+vendor/lib/rfsa/adsp/misound_karaoke_res.bin
+vendor/lib/rfsa/adsp/misound_karaokemix_res.bin
+vendor/lib/rfsa/adsp/dirac_resource.dar
+vendor/lib/rfsa/adsp/libdirac-capiv2.so
+
 # TEE (H2, DV7): qseecomd y los listeners que abre con dlopen. RPMB y SSD son obligatorios: si fallan, no
 # arranca ningun listener, y keymaster y gatekeeper esperan para siempre a vendor.sys.listeners.registered.
 # Fuera libsecureui (secure UI; arrastra tui_comm) y libspl, que la MIUI no trae: LineageOS tampoco las lleva.
