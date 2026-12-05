@@ -710,6 +710,15 @@ desbloqueo es el primer stream); `full` solo si `only_adm` sale limpia. Vuelta a
 persist.vendor.openui.audio_acdb 0` y `adb reboot`. Que MiSound deje de atascar el ADSP con su fichero es lo que
 se espera, no algo comprobado: con el fichero, MiSound procesa de verdad por primera vez.
 
+**Limites conocidos del kernel de h4-3c3** (revision; sin medir): el puerto de atras se prepara y el TFA se
+desmutea antes del prepare del front-end, asi que cada arranque fallido deja el amplificador encendido sin datos
+el timeout del matrix map (~1 s estimado), hasta 3 intentos antes de la espera del HAL (solo con la ACDB; sin ella
+se reintenta en cada escritura, a rafagas de ~1 s en vez de encendido continuo). Los guiones apuntan "el mas largo
+sin flujo" y lo comparan con 1,5 s por intento: si lo pasa, h4-3c4 acorta la espera del matrix map en ese camino.
+`build_matrix` (cambio de ruta con el stream abierto) sigue dejando el stream sin datos si falla: en la prueba de
+`only_adm` no se cambia de dispositivo de audio. Dirac va por paridad con stock y en h4-3c2 nadie lo pidio: si
+adsprpc lo nombra, los guiones lo cuentan aparte (una variable de mas).
+
 **Ultrasonidos (apuntado, sin implementar).** En la MIUI: `vendor/lib/libultrasound.so` y
 `vendor/lib64/libultrasound.so` (las dos arquitecturas); `sensors.mius.proximity.so` en 32 y 64 (la
 necesita); `sensors.elliptic.so` solo en 64; la `libnotifyaudiohal.so` de 64 necesita `libultrasound` (ninguna de 32 la nombra);
