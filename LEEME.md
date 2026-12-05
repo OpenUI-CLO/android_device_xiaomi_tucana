@@ -671,6 +671,45 @@ topology` del kernel) y sin atasco; con ninguna salida los guiones dicen NOEV / 
 Vuelta atras: `setprop persist.vendor.openui.audio_acdb 0` y `adb reboot`. Solo si una variante pasa limpia, y
 hablado, se suena con 60 dB. `h1-paquete.sh` exige en un paquete h4-3c2 la copia de la variante en los rc, una vez.
 
+### Recursos del ADSP para MiSound y Dirac (h4-3c3)
+
+Lo que dieron las pruebas de h4-3c2: con la ACDB, el COPP MiSound `0x1000a100` pide `misound_res.bin` a
+`adsprpcd_audiopd` por FastRPC unos 30 ms tras abrir el stream (`apps_std_fopen_with_env failed ... for
+misound_res.bin`); el fichero no estaba y, 1 s despues, `adm_matrix_map` daba timeout y el ADSP dejaba de contestar.
+Con el kernel de h4-3c2 ese fallo no llegaba al HAL: la salida se daba por arrancada (`start_output_stream: exit`),
+el PCM seguia en RUNNING con `hw_ptr` 0 y el amplificador quedaba encendido sin datos.
+
+- **Imagen:** los cinco ficheros que la MIUI de stock lleva en `vendor/lib/rfsa/adsp` para audio, como modulos
+  `prebuilt_rfsa` (`extract-files.py` los genera para cualquier `vendor/lib/rfsa/<dir>/X` de
+  `proprietary-files.txt`): `misound_res.bin`, `misound_karaoke_res.bin`, `misound_karaokemix_res.bin`,
+  `dirac_resource.dar` y `libdirac-capiv2.so` (Dirac va tambien: `adsp_avs_config.acdb` registra su modulo). Los de
+  camara, sensores y aptX de esa carpeta, no. Sin rc, sin `ADSP_LIBRARY_PATH` y sin sepolicy, como en stock: la
+  ruta es la de serie de `libadsprpc` (`;/vendor/lib/rfsa/adsp;/vendor/lib/rfsa/dsp;/vendor/dsp`) y los ficheros
+  quedan como `vendor_file`.
+- **Kernel** (`techpack/audio/asoc/msm-pcm-routing-v2.c`): si `adm_matrix_map` falla (`ret < 0`; si va bien
+  devuelve los jiffies que sobraron), `msm_pcm_routing_reg_phy_stream` y su version compr devuelven el error, el
+  prepare falla y el HAL lo ve (`pcm_prepare returned`, su `stream start FAILED` y la espera de h4-3c2). Linea del
+  dmesg, una por COPP: `openui: matrix map failed ret N fe N session N port 0x.. copp N top 0x.. (phy_stream|compr|
+  build_matrix)`. Los COPP abiertos se quedan en el mapa de la sesion para que el cierre los libere (como cuando falla
+  `adm_open`); no se llama a `adm_close` en el error, que sumaria otro segundo de amplificador encendido.
+  `build_matrix` (cambios de ruta con el stream ya abierto) solo lo apunta.
+- **Guiones:** `h1-explorar.sh` anade las filas "rfsa/adsp de audio", "recursos del ADSP que faltan", "amplificador
+  encendido sin flujo", "PCM en marcha sin avanzar y salidas sin escribir" y "tipos de calibracion que llegaron al
+  kernel"; las salidas que dicen `exit` con el ADSP atascado ya no valen, y los avisos de calibracion ausente se
+  juzgan frente a la mascara de la variante. `h4-sonido-android.sh` separa "reproducido" (el PCM avanza) de "oido",
+  da el pico calculado frente al umbral de oido de la fase A (-48 dBFS), y un PCM en RUNNING con `hw_ptr` 0 es un
+  stream no arrancado (codigo 6). `h1-paquete.sh` mira los cinco ficheros en la imagen de vendor y los exige en los
+  paquetes h4-3c3 y posteriores.
+
+Seguridad, sin cambios: `ampgain_cap=11`, guarda de 60 dB con ACDB, `spkr_prot` apagado, sin realimentacion VI ni
+calibracion escrita al TFA, la ACDB apagada al nacer y las variantes de h4-3c2 como estaban.
+
+**Orden de prueba:** el del LEEME del paquete ("ORDEN DE PRUEBA de h4-3c3"): flashear sin formatear con la ACDB
+apagada y mirar las filas nuevas; despues `only_adm` con un reinicio y un solo desbloqueo (el sonido del
+desbloqueo es el primer stream); `full` solo si `only_adm` sale limpia. Vuelta atras: `setprop
+persist.vendor.openui.audio_acdb 0` y `adb reboot`. Que MiSound deje de atascar el ADSP con su fichero es lo que
+se espera, no algo comprobado: con el fichero, MiSound procesa de verdad por primera vez.
+
 **Ultrasonidos (apuntado, sin implementar).** En la MIUI: `vendor/lib/libultrasound.so` y
 `vendor/lib64/libultrasound.so` (las dos arquitecturas); `sensors.mius.proximity.so` en 32 y 64 (la
 necesita); `sensors.elliptic.so` solo en 64; la `libnotifyaudiohal.so` de 64 necesita `libultrasound` (ninguna de 32 la nombra);
@@ -686,7 +725,8 @@ ultrasonidos siguen comentados en los XML (`tucana, ultrasound`); no borrarlos.
 - audio: la tarjeta de sonido depende del ADSP y del WCD937x (h4-2); el HAL real esta desde h4-3b, solo con el
   altavoz y atenuado; desde h4-3c el servicio es de 64 bits y la ACDB esta detras de
   `persist.vendor.openui.audio_acdb` (entera, atasca el ADSP en el primer stream; desde h4-3c2, por piezas con
-  `persist.vendor.openui.audio_acdb_cut`, sin probar). Faltan auricular, cascos y microfonos, la proteccion del altavoz en el
+  `persist.vendor.openui.audio_acdb_cut`; desde h4-3c3, con los recursos de MiSound y Dirac en
+  `/vendor/lib/rfsa/adsp`, sin probar). Faltan auricular, cascos y microfonos, la proteccion del altavoz en el
   ADSP, la proximidad por ultrasonidos y los cambios de Xiaomi del techpack (h4-3);
 - sensores (H5; de momento el demonio del PD, detras de `vendor.openui.sensorspd`, y su registro,
   `/vendor/etc/sensors/sns_reg_config` y `config/*.json`: faltan `sensors.qti`, el HAL y `/data/vendor/sensors`), modem y Wi-Fi como modulo (H6, paso 28), Bluetooth (H8), huella (H9) y camara (H10);
