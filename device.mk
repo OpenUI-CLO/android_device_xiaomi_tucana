@@ -41,6 +41,15 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.bpf.kver_override=5.4.299
 
+# OpenUI (h4-4m): schedtune for the 4.14 kernel (no uclamp). libprocessgroup mounts /dev/stune from
+# the vendor cgroups.json, init.target.rc creates its five groups, and the vendor task profiles add
+# a schedtune group to A16's cpu ones (a vendor profile replaces the actions of the system profile
+# of the same name, so the cpu action is repeated). AudioAppPerformance (schedtune audio-app) and
+# the writepid of vendor.audio-hal (init.qcom.rc) start to work as they are.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/cgroups.json:$(TARGET_COPY_OUT_VENDOR)/etc/cgroups.json \
+    $(LOCAL_PATH)/configs/task_profiles.json:$(TARGET_COPY_OUT_VENDOR)/etc/task_profiles.json
+
 # RescueParty, mientras dure T2: su ultimo nivel reinicia a la recovery borrando /data, y en userdebug
 # solo se desactiva solo con el USB activo. En T2 la recovery del telefono es la de MIUI, que no se
 # flashea. Quitar para publicar (V21).
