@@ -1,0 +1,15 @@
+# Codec2 IComponentStore/default (h5a). As android.hardware.media.c2-default-service.rc of AOSP; the
+# mediacodec domain comes from file_contexts (sepolicy/vendor).
+service vendor.openui-media-c2-hal-1-2 /vendor/bin/hw/vendor.openui.media.c2@1.2-service
+    class hal
+    user mediacodec
+    group camera mediadrm drmrpc
+    ioprio rt 4
+    task_profiles ProcessCapacityHigh
+
+# QTI's store keeps its state under /data/vendor/media/qc2/. /data/vendor/media is also made by
+# init.qcom.rc (post-fs-data); mkdir of an existing directory is harmless, and with both here this
+# service does not depend on that file. Label: vendor_media_data_file (sepolicy_vndr file_contexts).
+on post-fs-data
+    mkdir /data/vendor/media 0770 mediacodec media
+    mkdir /data/vendor/media/qc2 0770 mediacodec media

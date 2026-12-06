@@ -1,0 +1,37 @@
+// Copyright (C) 2018 The Android Open Source Project
+// Copyright (C) 2026 The OpenUI Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//       http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Codec2 HIDL @1.2 IComponentStore/default (h5a), from frameworks/av/media/codec2/hal/services.
+// 64-bit only, like the store it loads. The store is picked by the source that defines
+// CreateVendorStore() (VendorStore.h) and the library it needs:
+// - fast path (h5a): VendorStoreQc2.cpp + libqcodec2 (QTI, MIUI R blob, vendor/xiaomi/tucana);
+// - open path (later): a source of our own on external/v4l2_codec2 in its place.
+cc_binary {
+    name: "vendor.openui.media.c2@1.2-service",
+    relative_install_path: "hw",
+    vendor: true,
+    compile_multilib: "first",
+    init_rc: ["vendor.openui.media.c2@1.2-service.rc"],
+    vintf_fragments: ["vendor.openui.media.c2@1.2-service.xml"],
+    defaults: ["libcodec2-hidl-defaults"],
+    srcs: [
+        "service.cpp",
+        "VendorStoreQc2.cpp",
+    ],
+    shared_libs: [
+        "libbinder",
+        "libqcodec2",
+    ],
+}
