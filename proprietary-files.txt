@@ -204,3 +204,17 @@ vendor/etc/sensors/config/sns_tilt_sw_enabled.json
 vendor/etc/sensors/config/sns_tilt_to_wake.json
 vendor/etc/sensors/config/tcs3701.json
 vendor/etc/sensors/config/vl53l1_tof_0.json
+
+# Video por hardware (H5, h5a; la via rapida): el Codec2 de QTI de la MIUI R, solo en 64 bits. No hay fuente: la
+# via abierta (un almacen propio sobre external/v4l2_codec2, adaptado a msm_vidc) queda para mas adelante y
+# sustituiria a las dos. Fuera el servicio de QTI (vendor.qti.media.c2@1.0-service): es de 32 bits y pide el OMX de
+# A11 (android.hardware.media.omx@1.0, libstagefright_omx). Lo sirve nuestro servicio de 64 bits
+# (hal/codec2: HIDL @1.2 IComponentStore/default), sin OMX.
+# - libqcodec2: el almacen de los componentes c2.qti.* sobre el driver V4L2 msm_vidc (/dev/video32 y video33).
+#   NEEDED: libcodec2_vndk, libqdMetaData, android.hardware.graphics.mapper@3.0, libhidlbase, libutils, libcutils,
+#   liblog y libc++, todos del vendor de A16; con nm, ningun simbolo sin resolver.
+# - libC2D2: la conversion de color por la GPU (C2D), que libqcodec2 abre con dlopen junto a libadreno_utils (ya
+#   arriba); sin ella el blob sigue con "c2d disabled" y sin conversion RGBA->YUV por hardware (grabar la pantalla).
+#   Solo pide libgsl (arriba) y bibliotecas de A16; no abre nada con dlopen.
+vendor/lib64/libqcodec2.so
+vendor/lib64/libC2D2.so
