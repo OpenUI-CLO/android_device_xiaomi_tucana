@@ -18,7 +18,9 @@
      OpenUI, tucana (h5a): measured frame rates of the c2.qti.* video components listed in media_codecs_c2.xml.
      The ranges are the ones measured on this SoC for the same hardware codecs (the Apache-licensed CodeAurora
      media_codecs_performance_v2.xml of MIUI R, written for OMX.qcom.video.*), moved to the Codec2 names.
-     Only components that media_codecs_c2.xml lists are here.
+     Only components that media_codecs_c2.xml lists are here. Without the 3840x2160 rates of the HEVC decoder (65-75),
+     the VP9 decoder (51-112) and the HEVC encoder (18-40): they are over the 4K30 ceiling of tucana's video SKU 1
+     (max-hw-load 1281600 MB/s), and getAchievableFrameRatesFor() would offer 4K at up to 60 fps or more.
 -->
 <MediaCodecs>
     <Encoders>
@@ -33,7 +35,6 @@
             <Limit name="measured-frame-rate-720x480" range="121-266" />
             <Limit name="measured-frame-rate-1280x720" range="49-107" />
             <Limit name="measured-frame-rate-1920x1080" range="55-121" />
-            <Limit name="measured-frame-rate-3840x2160" range="18-40" />
         </MediaCodec>
         <MediaCodec name="c2.qti.vp8.encoder" type="video/x-vnd.on2.vp8" update="true">
             <Limit name="measured-frame-rate-320x180" range="266-585" />
@@ -54,7 +55,6 @@
             <Limit name="measured-frame-rate-720x480" range="465-620" />
             <Limit name="measured-frame-rate-1280x720" range="200-390" />
             <Limit name="measured-frame-rate-1920x1080" range="210-230" />
-            <Limit name="measured-frame-rate-3840x2160" range="65-75" />
         </MediaCodec>
         <MediaCodec name="c2.qti.vp8.decoder" type="video/x-vnd.on2.vp8" update="true">
             <Limit name="measured-frame-rate-320x240" range="500-1100" />
@@ -67,7 +67,6 @@
             <Limit name="measured-frame-rate-640x360" range="345-760" />
             <Limit name="measured-frame-rate-1280x720" range="262-576" />
             <Limit name="measured-frame-rate-1920x1080" range="220-484" />
-            <Limit name="measured-frame-rate-3840x2160" range="51-112" />
         </MediaCodec>
     </Decoders>
 </MediaCodecs>

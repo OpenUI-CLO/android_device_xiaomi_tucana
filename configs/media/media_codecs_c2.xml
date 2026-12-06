@@ -20,8 +20,13 @@
      /vendor/etc/media_codecs_c2.xml and media_codecs_performance_c2.xml; a component of the store that is not
      listed here is left out of MediaCodecList.
 
-     The limits are the hardware ones of SM7150 that MIUI R declares for these same components (the encoder and
-     decoder tables of its media_codecs_c2.xml), written here again:
+     The limits are the hardware ones that MIUI R declares for these same components, written here again. They are
+     data from two QTI files of MIUI R's /vendor/etc (Copyright The Linux Foundation / Qualcomm Technologies, Inc.,
+     Licensed under the Apache License, Version 2.0; the c2 file also carries a QTI "Confidential and Proprietary"
+     line above that licence): media_codecs_c2.xml, whose tables (header "7150") do not tell
+     the video SKUs apart, and media_codecs_vendor_v2.xml, the one of tucana's SKU (target.version 2,
+     init.qcom.early_boot.sh). Where they differ, SKU 1 wins: VP8 up to 1920x1088, 489600 MB/s and 1080p60/720p120
+     (decoder and encoder, as v2), and 972000 MB/s for the others (979200 in the c2 file). Besides:
      - no Alias: there is no OMX on this phone (the OMX.qcom.* names would point at nothing);
      - no secure decoders (c2.qti.*.secure): they need the secure heaps and Widevine L1 (H2 or later);
      - left out of the store's list too: c2.qti.avc.decoder.low_latency, c2.qti.hevc.encoder.cq and
@@ -38,7 +43,7 @@
             <Limit name="size" min="96x96" max="4096x2160" />
             <Limit name="alignment" value="2x2" />
             <Limit name="block-size" value="16x16" />
-            <Limit name="blocks-per-second" range="24-979200" />
+            <Limit name="blocks-per-second" range="24-972000" />
             <Limit name="bitrate" range="1-100000000" />
             <Limit name="frame-rate" range="1-240" />
             <Limit name="concurrent-instances" max="16" />
@@ -52,7 +57,7 @@
             <Limit name="size" min="96x96" max="4096x2160" />
             <Limit name="alignment" value="2x2" />
             <Limit name="block-size" value="16x16" />
-            <Limit name="blocks-per-second" range="24-979200" />
+            <Limit name="blocks-per-second" range="24-972000" />
             <Limit name="bitrate" range="1-100000000" />
             <Limit name="frame-rate" range="1-240" />
             <Limit name="concurrent-instances" max="16" />
@@ -63,24 +68,22 @@
             <Feature name="adaptive-playback" />
         </MediaCodec>
         <MediaCodec name="c2.qti.vp8.decoder" type="video/x-vnd.on2.vp8" rank="256">
-            <Limit name="size" min="96x96" max="4096x2160" />
+            <Limit name="size" min="96x96" max="1920x1088" />
             <Limit name="alignment" value="2x2" />
             <Limit name="block-size" value="16x16" />
-            <Limit name="blocks-per-second" range="24-979200" />
+            <Limit name="blocks-per-second" range="24-489600" />
             <Limit name="bitrate" range="1-100000000" />
-            <Limit name="frame-rate" range="1-240" />
+            <Limit name="frame-rate" range="1-120" />
             <Limit name="concurrent-instances" max="16" />
-            <Limit name="performance-point-4096x2160" value="24" />
-            <Limit name="performance-point-3840x2160" value="30" />
-            <Limit name="performance-point-1920x1080" value="120" />
-            <Limit name="performance-point-1280x720" value="240" />
+            <Limit name="performance-point-1920x1080" value="60" />
+            <Limit name="performance-point-1280x720" value="120" />
             <Feature name="adaptive-playback" />
         </MediaCodec>
         <MediaCodec name="c2.qti.vp9.decoder" type="video/x-vnd.on2.vp9" rank="256">
             <Limit name="size" min="96x96" max="4096x2160" />
             <Limit name="alignment" value="2x2" />
             <Limit name="block-size" value="16x16" />
-            <Limit name="blocks-per-second" range="24-979200" />
+            <Limit name="blocks-per-second" range="24-972000" />
             <Limit name="bitrate" range="1-120000000" />
             <Limit name="frame-rate" range="1-240" />
             <Limit name="concurrent-instances" max="6" />
@@ -96,7 +99,7 @@
             <Limit name="size" min="96x96" max="4096x2160" />
             <Limit name="alignment" value="2x2" />
             <Limit name="block-size" value="16x16" />
-            <Limit name="blocks-per-second" range="24-979200" />
+            <Limit name="blocks-per-second" range="24-972000" />
             <Limit name="bitrate" range="1-100000000" />
             <Limit name="frame-rate" range="1-240" />
             <Limit name="concurrent-instances" max="16" />
@@ -110,7 +113,7 @@
             <Limit name="size" min="96x96" max="4096x2160" />
             <Limit name="alignment" value="2x2" />
             <Limit name="block-size" value="16x16" />
-            <Limit name="blocks-per-second" range="24-979200" />
+            <Limit name="blocks-per-second" range="24-972000" />
             <Limit name="bitrate" range="1-120000000" />
             <Limit name="frame-rate" range="1-240" />
             <Limit name="concurrent-instances" max="16" />
@@ -122,17 +125,15 @@
             <Feature name="bitrate-modes" value="VBR,CBR,CQ" />
         </MediaCodec>
         <MediaCodec name="c2.qti.vp8.encoder" type="video/x-vnd.on2.vp8" rank="256">
-            <Limit name="size" min="96x96" max="4096x2160" />
+            <Limit name="size" min="96x96" max="1920x1088" />
             <Limit name="alignment" value="2x2" />
             <Limit name="block-size" value="16x16" />
-            <Limit name="blocks-per-second" range="24-979200" />
-            <Limit name="bitrate" range="1-120000000" />
-            <Limit name="frame-rate" range="1-240" />
+            <Limit name="blocks-per-second" range="24-489600" />
+            <Limit name="bitrate" range="1-40000000" />
+            <Limit name="frame-rate" range="1-120" />
             <Limit name="concurrent-instances" max="16" />
-            <Limit name="performance-point-4096x2304" value="24" />
-            <Limit name="performance-point-3840x2160" value="30" />
-            <Limit name="performance-point-1920x1080" value="120" />
-            <Limit name="performance-point-1280x720" value="240" />
+            <Limit name="performance-point-1920x1080" value="60" />
+            <Limit name="performance-point-1280x720" value="120" />
             <Feature name="bitrate-modes" value="VBR,CBR" />
         </MediaCodec>
     </Encoders>
