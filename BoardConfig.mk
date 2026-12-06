@@ -228,7 +228,8 @@ TARGET_HW_DISK_ENCRYPTION := false
 TARGET_HW_DISK_ENCRYPTION_PERF := false
 
 # Video OMX (V6, V7): fuera hasta tener libqdMetaData de vendor y los blobs de video (libMpeg4SwEncoder).
-# Interruptor propio del fork hardware/qcom/media. Quitar esta linea cuando esten.
+# Interruptor propio del fork hardware/qcom/media. Desde h5a se queda: el video por hardware va por
+# Codec2 (hal/codec2, device.mk), no por OMX.
 TARGET_DISABLE_OMX_VIDEO := true
 
 # SELinux (V11). system_ext y product: la de QTI del QSSI. vendor: los directorios de sepolicy_vndr

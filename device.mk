@@ -108,6 +108,18 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.memtrack-service.tucana
 
+# Video por hardware (h5a, via rapida): Codec2 HIDL @1.2 IComponentStore/default propio
+# (hal/codec2, 64 bits) que sirve el almacen de QTI de la MIUI R (libqcodec2 y libC2D2, en
+# tucana-vendor.mk). Sin OMX (TARGET_DISABLE_OMX_VIDEO, TARGET_SUPPORTS_OMX_SERVICE). Los xml solo
+# listan c2.qti.*, sin alias OMX ni secure, con rank 256 para ir antes que los de software de la APEX
+# (512); por eso no hace falta debug.stagefright.ccodec (el 4 por defecto ya los usa todos). La via
+# abierta (almacen propio sobre external/v4l2_codec2) cambiaria solo hal/codec2/VendorStore*.cpp.
+PRODUCT_PACKAGES += \
+    vendor.openui.media.c2@1.2-service
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/media/media_codecs_c2.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_c2.xml \
+    $(LOCAL_PATH)/configs/media/media_codecs_performance_c2.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_performance_c2.xml
+
 # Vibrador (H3, K6, V10): el HAL AIDL de CLO (fork openui/a16 de vendor/qcom/opensource/vibrator), en
 # IVibrator V1 y con el input drv260x:haptics del driver de Xiaomi. Trae su rc y su fragmento VINTF;
 # la etiqueta esta en sepolicy_vndr qva (file_contexts y hal_vibrator.te). No se hereda
