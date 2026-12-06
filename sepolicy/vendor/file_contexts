@@ -10,6 +10,12 @@
 /(vendor|system/vendor)/bin/hw/android\.hardware\.memtrack-service\.tucana  u:object_r:hal_memtrack_default_exec:s0
 /(vendor|system/vendor)/bin/hw/android\.hardware\.power-service\.tucana     u:object_r:hal_power_default_exec:s0
 
+# Codec2 propio (h5a, hal/codec2), en el dominio de AOSP de los servicios Codec2: mediacodec
+# (system/sepolicy/vendor/mediacodec.te: servidor de hal_codec2, vndbinder, video_device, ion_device
+# y gpu_device). sepolicy_vndr anade /data/vendor/media (vendor_media_data_file, generic mediacodec.te)
+# y vendor_video_prop (qva mediacodec.te).
+/(vendor|system/vendor)/bin/hw/vendor\.openui\.media\.c2@1\.2-service       u:object_r:mediacodec_exec:s0
+
 # Non-A/B firmware partitions of tucana. CLO msmsteppe labels only the _[ab] names
 # (sepolicy_vndr generic/vendor/msmsteppe/file_contexts:62,67,73); same types as there. As plain
 # block_device, fsck could be allowed on them in permissive; with these labels it stays denied in

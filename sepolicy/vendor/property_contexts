@@ -6,3 +6,9 @@
 # can set that and vendor_hvdcp can read it, but vendor_hvdcp cannot set it (neverallow outside
 # init/vendor_init). Same label as the rest of the hvdcp_opti props, which it may set.
 persist.vendor.std_pd.                       u:object_r:vendor_hvdcp_opti_prop:s0
+
+# QTI's Codec2 store (libqcodec2, h5a) reads vendor.qc2.log.{msg,buffers,trace} and
+# vendor.qc2.venc.{avgqp,dts}.enable, which sepolicy_vndr does not list: as vendor_default_prop,
+# mediacodec could not read them (denials in enforcing, default values used). Same label as the
+# vendor.media.* props of the video stack, which mediacodec may read (qva mediacodec.te).
+vendor.qc2.                                  u:object_r:vendor_video_prop:s0
