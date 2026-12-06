@@ -18,6 +18,7 @@
 // CreateVendorStore() (VendorStore.h) and the library it needs:
 // - fast path (h5a): VendorStoreQc2.cpp + libqcodec2 (QTI, MIUI R blob, vendor/xiaomi/tucana);
 // - open path (later): a source of our own on external/v4l2_codec2 in its place.
+// EmptyStore.cpp is served instead when the vendor store is off or fails (service.cpp); it is kept on both paths.
 cc_binary {
     name: "vendor.openui.media.c2@1.2-service",
     relative_install_path: "hw",
@@ -28,6 +29,7 @@ cc_binary {
     defaults: ["libcodec2-hidl-defaults"],
     srcs: [
         "service.cpp",
+        "EmptyStore.cpp",
         "VendorStoreQc2.cpp",
     ],
     shared_libs: [

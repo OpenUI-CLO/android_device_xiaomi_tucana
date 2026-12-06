@@ -13,3 +13,8 @@ service vendor.openui-media-c2-hal-1-2 /vendor/bin/hw/vendor.openui.media.c2@1.2
 on post-fs-data
     mkdir /data/vendor/media 0770 mediacodec media
     mkdir /data/vendor/media/qc2 0770 mediacodec media
+    # Start guard of service.cpp (starts without registering), counted per boot: back to 0 here. write rather than rm,
+    # which logs a failed command when the file is not there; write creates it 0600 root, so chown and chmod follow.
+    write /data/vendor/media/openui-c2-tries 0
+    chown mediacodec media /data/vendor/media/openui-c2-tries
+    chmod 0660 /data/vendor/media/openui-c2-tries

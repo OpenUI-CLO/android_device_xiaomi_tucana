@@ -31,7 +31,7 @@ namespace android::openui::c2 {
 // names stay as they are, as long as the component names listed in media_codecs_c2.xml are kept or
 // the XML is changed with them.
 //
-// Returns nullptr if the store cannot be created.
+// Returns nullptr if the store cannot be created; service.cpp then serves the empty store (EmptyStore.h).
 std::shared_ptr<C2ComponentStore> CreateVendorStore();
 
 }  // namespace android::openui::c2
