@@ -3,4 +3,5 @@
 # h4-4v1: the speaker guard reads the kernel cap on AMPGAIN every time an output stream leaves standby
 # (/sys/module/snd_soc_tfa98xx/parameters/ampgain_cap, genfs_contexts). Read only; the directories on
 # the way are plain sysfs, which every domain may search (system/sepolicy private/domain.te).
-allow hal_audio_default vendor_sysfs_tfa_ampgain_cap:file r_file_perms;
+# open(), read() and nothing else: a denial fails safe (the guard stays at 60 dB with the ACDB, 24 without).
+allow hal_audio_default vendor_sysfs_tfa_ampgain_cap:file { open read getattr };
