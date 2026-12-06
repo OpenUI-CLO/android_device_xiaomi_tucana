@@ -20,6 +20,13 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/non_ab_device.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
 $(call inherit-product, device/xiaomi/tucana/device.mk)
 
+# System sounds (h5a). CLO's device/qcom/qssi/base.mk leaves OriginalAudio.mk
+# commented out, so the image had no media/audio at all: no lock, unlock,
+# touch or charging sounds, and the default notification, ringtone and alarm
+# named by handheld_system.mk (OnTheHunt, Ring_Synth_04, Alarm_Classic) did
+# not exist. AllAudio.mk is AOSP's full set (Apache 2.0) and has all three.
+$(call inherit-product, frameworks/base/data/sounds/AllAudio.mk)
+
 PRODUCT_NAME := openui_tucana
 PRODUCT_DEVICE := tucana
 PRODUCT_BRAND := Xiaomi
