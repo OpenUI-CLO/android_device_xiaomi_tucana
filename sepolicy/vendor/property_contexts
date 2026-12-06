@@ -12,3 +12,7 @@ persist.vendor.std_pd.                       u:object_r:vendor_hvdcp_opti_prop:s
 # mediacodec could not read them (denials in enforcing, default values used). Same label as the
 # vendor.media.* props of the video stack, which mediacodec may read (qva mediacodec.te).
 vendor.qc2.                                  u:object_r:vendor_video_prop:s0
+
+# Way back of the Codec2 service (h5a, hal/codec2/service.cpp): 1 serves an empty store, without loading the vendor
+# store, and video goes to the software codecs. Set with adb root (su); read by mediacodec, as vendor.qc2.
+persist.vendor.openui.c2_off                 u:object_r:vendor_video_prop:s0 exact bool
