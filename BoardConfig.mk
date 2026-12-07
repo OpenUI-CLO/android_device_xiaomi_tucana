@@ -99,6 +99,10 @@ BOARD_VENDOR_KERNEL_MODULES_LOAD := $(addprefix $(KERNEL_MODULES_OUT)/, \
     wcd937x_slave_dlkm.ko \
     snd-soc-tfa98xx.ko \
     machine_dlkm.ko)
+# h5b: /vendor/lib/modules/modules.options, read by the modprobe of init.target.rc (libmodprobe takes
+# it from the directory of the --all list). Today only the daily AMPGAIN cap of the speaker
+# amplifier, 22 instead of the driver default 11; see the file.
+BOARD_VENDOR_KERNEL_MODULES_OPTIONS_FILE := $(DEVICE_PATH)/configs/modules.options
 
 # OpenUI (H4, h4-3b): the audio HAL of CLO (vendor/qcom/opensource/audio-hal/primary-hal), built as
 # audio.primary.sm6150. Its msmsteppe.mk is NOT inherited (it brings kernel module names, HIDL 2.0-6.0

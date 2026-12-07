@@ -367,6 +367,19 @@ en 24 dB o mas. Para oir las pruebas no se toca la guarda: se sube el nivel del 
 MMAP: solo con la proteccion del ADSP en marcha. `pruebas/h4-sonido-android.sh` se niega a sonar con la guarda
 por debajo de 24 dB o con `ampgain_cap` por encima de 11.
 
+**h5b (08-12-2026): tope diario 22.** Lo de arriba es la historia de h4-3b a h4-4v1. Desde h5b:
+- `configs/modules.options` (instalado como `/vendor/lib/modules/modules.options` por
+  `BOARD_VENDOR_KERNEL_MODULES_OPTIONS_FILE`) carga snd-soc-tfa98xx con `ampgain_cap=22`: +6 dB sobre el 11,
+  sin boost. La ley medida es 20*log10(N/11) +-0,2 dB; con 22 y un seno a fondo de escala no hay recorte
+  electrico y el altavoz comprime 0,5 dB (docs/volumen-altavoz.md del proyecto). El defecto del driver sigue
+  en 11: quitar esa linea es la vuelta atras.
+- Un `snd_soc_tfa98xx.ampgain_cap=N` en la cmdline (imagenes de prueba) sigue mandando: libmodprobe lo anade
+  detras del de modules.options y el kernel se queda con el ultimo valor.
+- El HAL (v1c, `SPK_GUARD_CAP_MAX` 22) da la guarda pedida (0 dB por defecto sin ACDB) con el tope leido en 22
+  o menos; sin leer o por encima de 22, el mismo fallo seguro de antes (60 con ACDB, 24 como minimo sin ella).
+- La voz en manos libres no pasa por la guarda: con el tope 22 tambien sube 6 dB. Aceptado sin probar (no hay
+  llamadas en las pruebas).
+
 Lo que no pasa por la guarda: un cliente ALSA directo con root (`tinyplay`, `pruebas/h4-altavoz.sh`). Ahi solo
 acotan el nivel del fichero (-24 dBFS como mucho en el guion) y el tope del kernel.
 La guarda atenua tambien lo que vaya a otros dispositivos (cuando los haya): es a proposito, la ruta de un

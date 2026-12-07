@@ -144,6 +144,8 @@ on property:persist.vendor.openui.boot_cdsp=1
 # to a node that may not exist (one error in the log) and both adsprpcd start with no ADSP. init
 # has no condition on files: pruebas/h1-paquete.sh checks the modules of the package against its
 # kernel before flashing, and pruebas/h1-explorar.sh compares /proc/modules with the list.
+# h5b: the same modprobe reads /vendor/lib/modules/modules.options (snd_soc_tfa98xx ampgain_cap=22)
+# and then the module options of the kernel command line, which come later and so win.
 on property:vendor.openui.audio_modules=1
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s --all=/vendor/lib/modules/modules.load
     setprop vendor.openui.audio_modules_loaded 1

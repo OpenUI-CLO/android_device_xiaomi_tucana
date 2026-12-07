@@ -1,0 +1,13 @@
+# OpenUI (h5b): options that /vendor/bin/modprobe passes to the vendor kernel modules. Installed
+# as /vendor/lib/modules/modules.options by BOARD_VENDOR_KERNEL_MODULES_OPTIONS_FILE (BoardConfig.mk);
+# libmodprobe reads it from the directory of the --all list (init.target.rc). One line per module.
+#
+# snd_soc_tfa98xx ampgain_cap: the cap on the AMPGAIN of the TFA9874 speaker amplifier, boost off
+# (driver default 11). 22 is +6 dB over 11, the daily cap chosen from the measurements of 07/08-12-2026
+# (docs/volumen-altavoz.md, "Ley de AMPGAIN medida" and "Techo medido"): gain 20*log10(N/11) within
+# 0.2 dB, no electrical clipping, speaker compression 0.5 dB with a full scale sine. The audio HAL keeps
+# the guard asked for only with the cap read at 22 or less (SPK_GUARD_CAP_MAX); above it, fail safe.
+# A snd_soc_tfa98xx.ampgain_cap=N on the kernel command line (test boot images) still wins: modprobe
+# appends it after this line and the kernel takes the last value. Taking this line out is the way
+# back to 11.
+options snd_soc_tfa98xx ampgain_cap=22
