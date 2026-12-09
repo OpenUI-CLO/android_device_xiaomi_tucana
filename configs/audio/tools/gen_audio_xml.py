@@ -14,7 +14,8 @@
 #     - default values that are not items of their enum in our kernel are replaced by the item
 #       audio_route falls back to;
 #     - headphones: companders off and a fixed gain of the PA below the top of its scale (no
-#       calibration is loaded), default gain at the bottom, class H modes of stock;
+#       calibration is loaded), default gain at the bottom, class H modes of stock; no path
+#       turns a compander of the headphones on;
 #     - microphones: paths amic1 and amic4 of stock; handset-mic and speaker-mic use the main
 #       analog microphone instead of the digital ones of the IDP; analog gain of stock;
 #     - handset: the earpiece of tucana hangs from the wcd937x (EAR), as in stock: device path
@@ -95,6 +96,8 @@ HPH_VOLUME = '13'
 PATH_VALUES = {
     'headphones': {'RX_COMP1 Switch': '0', 'RX_COMP2 Switch': '0',
                    'HPHL_COMP Switch': '0', 'HPHR_COMP Switch': '0'},
+    # Left only, for TTY calls. It sets no gain: it plays with the default one, the lowest.
+    'tty-headphones': {'RX_COMP1 Switch': '0', 'HPHL_COMP Switch': '0'},
 }
 PATH_BEFORE = {
     ('headphones', 'HPHL_RDAC Switch'): [
@@ -234,6 +237,11 @@ assert defaults_done == set(DEFAULTS), set(DEFAULTS) - defaults_done
 path_want = set(PATH_FILL) | set(PATH_BEFORE) | set(MIC_PATHS) | {'amic'} | {(p, n) for p in PATH_VALUES for n in PATH_VALUES[p]}
 assert path_done == path_want, path_want ^ path_done
 text =''.join(dst)
+# With a compander on, the gain of the PA no longer comes from 'HPHL/HPHR Volume'.
+for l in text.split('\n'):
+    mc = CTL.match(l)
+    assert not (mc and re.match(r'^(RX_COMP\d|HPH[LR]_COMP) Switch$', mc.group(2))
+                and mc.group(4) != '0'), l
 
 defaults = '''
     <!-- tucana: the speaker amplifier (TFA9874) hangs from PRI_MI2S_RX. Same back end
