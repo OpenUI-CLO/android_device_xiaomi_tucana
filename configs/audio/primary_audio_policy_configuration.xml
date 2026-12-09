@@ -12,9 +12,10 @@
        - no earpiece, USB or Bluetooth device: the policy never asks the HAL for them, so a
          path that has not been tried on this kernel is never enabled. They come back one by
          one;
-       - no stereo, fast, VoIP or MMAP input: one microphone per stream, 48 kHz mono, is what
-         has been recorded on this kernel. Other rates and channel counts are converted by
-         AudioFlinger.
+       - no stereo, fast or MMAP input: one microphone per stream, 48 kHz mono. Other rates
+         and channel counts are converted by AudioFlinger. The HAL records the source
+         VOICE_COMMUNICATION through its VoIP front end (MultiMedia10) whatever the flags are;
+         every other source goes through MultiMedia1.
      The same file serves the stub HAL (audio.primary.default) when the real one is switched off
      with persist.vendor.openui.audio_hal_stub.
 
