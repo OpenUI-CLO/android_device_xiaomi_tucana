@@ -11,6 +11,8 @@
 #       offload, mmap, voice, port mixers, loopback) is commented out: the speaker guard of the
 #       HAL cannot attenuate it. To be opened again with the speaker protection (h4-3f);
 #     - PRIM_MI2S_RX Channels/SampleRate/Format get the values of stock (Two, KHZ_48, S24_LE);
+#     - default values that are not items of their enum in our kernel are replaced by the item
+#       audio_route falls back to;
 #     - handset: the earpiece of tucana hangs from the wcd937x (EAR), as in stock: device path
 #       taken from stock and one "<usecase> handset" path for each "<usecase> headphones";
 #     - the ultrasound controls and paths of stock are appended, commented out (see the note
@@ -36,6 +38,16 @@ def off(line, why):
     return '%s<!-- tucana, %s: %s -->\n' % (indent, why, body)
 
 NOT_IN_KERNEL = ('RX_Native',)
+# Default values (top level of <mixer>) that tucana changes: name -> (value, note).
+DEFAULTS = {
+    # CLO writes strings that are not items of these enums in our kernel (sm6150.c, wcd937x.c).
+    # audio_route then warns and takes item 0, which is what is spelled out here.
+    'RX_CDC_DMA_RX_0 Format': ('S16_LE', 'not an item of this enum in our kernel'),
+    'TX_CDC_DMA_TX_3 Format': ('S16_LE', 'not an item of this enum in our kernel'),
+    'RDAC3_MUX': ('RX1', 'not an item of this enum in our kernel'),
+    'ADC2 MUX': ('INP2', 'not an item of this enum in our kernel'),
+}
+defaults_done = set()
 NO_WSA = 'no WSA881x'
 GUARD = 'closed until h4-3f (not through out_write)'
 
@@ -105,6 +117,13 @@ for l in src:
         dst.append(l)
         continue
     name, value = mc.group(2), mc.group(4)
+    if cur is None and name in DEFAULTS:
+        new, why = DEFAULTS[name]
+        assert name not in defaults_done and new != value, name
+        defaults_done.add(name)
+        dst.append('%s<ctl name="%s" value="%s" /> <!-- tucana: CLO has %s, %s -->\n'
+                   % (mc.group(1), name, new, value, why))
+        continue
     mm = re.match(r'^WSA_CDC_DMA_RX_0 Audio Mixer (MultiMedia\d+)$', name)
     if mm:
         new = l.replace('WSA_CDC_DMA_RX_0 Audio Mixer', 'PRI_MI2S_RX Audio Mixer')
@@ -125,6 +144,7 @@ for l in src:
         continue
     dst.append(l)
 
+assert defaults_done == set(DEFAULTS), set(DEFAULTS) - defaults_done
 text =''.join(dst)
 
 defaults = '''
