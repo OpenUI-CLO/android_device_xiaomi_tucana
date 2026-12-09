@@ -1,0 +1,8 @@
+{
+  "default": {
+    "FORCE_SDCLANG_OFF": true,
+    "SDCLANG": false,
+    "SDCLANG_PATH": "/opt/sdclang-no-disponible",
+    "SDCLANG_FLAGS": ""
+  }
+}
