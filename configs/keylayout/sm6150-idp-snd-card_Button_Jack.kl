@@ -1,0 +1,6 @@
+# Buttons of a wired headset (MBHC of the wcd937x). Only the hook key is mapped: the button
+# detection of this kernel still reports volume and voice command keys that nobody pressed,
+# and they would raise the volume of what is playing in the ears. The other keys of the
+# device (114, 115, 582) come back when the detection is fixed.
+
+key 226   HEADSETHOOK

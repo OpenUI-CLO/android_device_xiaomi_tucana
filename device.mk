@@ -199,6 +199,10 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/audio/mixer_paths_idp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/mixer_paths_idp.xml \
     $(LOCAL_PATH)/configs/audio/audio_platform_info_intcodec.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_platform_info_intcodec.xml \
     $(LOCAL_PATH)/configs/audio/primary_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/primary_audio_policy_configuration.xml
+# Key layout of the headset buttons (input device "sm6150-idp-snd-card Button Jack"): only the
+# hook key, see the file.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/keylayout/sm6150-idp-snd-card_Button_Jack.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/sm6150-idp-snd-card_Button_Jack.kl
 # The features of the HAL are chosen at run time with these properties (audio_extn_feature_init;
 # a missing one counts as false). The ones that matter are spelled out: no speaker protection of
 # the HAL (it needs the ADSP module and its calibration: h4-3f), no TFA extension of CLO (an
