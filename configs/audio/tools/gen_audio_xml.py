@@ -15,6 +15,8 @@
 #       audio_route falls back to;
 #     - headphones: companders off and a fixed gain of the PA below the top of its scale (no
 #       calibration is loaded), default gain at the bottom, class H modes of stock;
+#     - microphones: paths amic1 and amic4 of stock; handset-mic and speaker-mic use the main
+#       analog microphone instead of the digital ones of the IDP; analog gain of stock;
 #     - handset: the earpiece of tucana hangs from the wcd937x (EAR), as in stock: device path
 #       taken from stock and one "<usecase> handset" path for each "<usecase> headphones";
 #     - the ultrasound controls and paths of stock are appended, commented out (see the note
@@ -53,6 +55,37 @@ DEFAULTS = {
     'HPHL Volume': ('0', 'the highest gain; here the lowest, the paths set theirs'),
     'HPHR Volume': ('0', 'the highest gain; here the lowest, the paths set theirs'),
     'RX HPH Mode': ('CLS_H_LOHIFI', 'this is the one of stock'),
+    # Microphones: analog gain of stock.
+    'ADC1 Volume': ('8', 'this is the one of stock'),
+    'ADC2 Volume': ('8', 'this is the one of stock'),
+    'ADC3 Volume': ('8', 'this is the one of stock'),
+}
+# Microphones: tucana has no digital ones. Main (bottom) on AMIC1/ADC1, headset on AMIC2/ADC2
+# (amic2 of CLO), second (top) on AMIC4/ADC3. Controls of stock.
+AMIC_PATHS = '''    <!-- tucana: analog microphones, as in stock (amic1 main, amic4 top) -->
+    <path name="amic1">
+        <ctl name="TX DEC0 MUX" value="SWR_MIC" />
+        <ctl name="TX SMIC MUX0" value="ADC0" />
+        <ctl name="TX_CDC_DMA_TX_3 Channels" value="One" />
+        <ctl name="TX_AIF1_CAP Mixer DEC0" value="1" />
+        <ctl name="ADC1_MIXER Switch" value="1" />
+    </path>
+
+    <path name="amic4">
+        <ctl name="TX DEC0 MUX" value="SWR_MIC" />
+        <ctl name="TX SMIC MUX0" value="ADC3" />
+        <ctl name="TX_CDC_DMA_TX_3 Channels" value="One" />
+        <ctl name="TX_AIF1_CAP Mixer DEC0" value="1" />
+        <ctl name="ADC3_MIXER Switch" value="1" />
+    </path>
+
+'''
+# Device paths that point to a digital microphone in CLO: path -> (of CLO, of tucana). One
+# microphone each for now, the main one, as stock does for speaker-mic.
+MIC_PATHS = {
+    'speaker-mic': ('dmic1', 'amic1'),
+    'handset-mic': ('dmic3', 'amic1'),
+    'voice-tty-vco-handset-mic': ('dmic3', 'amic1'),
 }
 # Headphones (wcd937x, HPHL/HPHR). No ADSP calibration is loaded, so the companders stay off and
 # the gain of the PA comes from its register, as in stock: 'HPHL/HPHR Volume' 13 of 0..20. The
@@ -114,6 +147,10 @@ for l in src:
     mo = PATH_OPEN.match(l)
     if mo and cur is None:
         cur = mo.group(1)
+        if cur == 'amic2':
+            assert 'amic1' not in names and 'amic4' not in names
+            dst.append(AMIC_PATHS)
+            path_done.add('amic')
         cur_start = len(dst)
         dst.append(l)
         if cur == 'handset':
@@ -147,6 +184,11 @@ for l in src:
         continue
     mc = CTL.match(l)
     if not mc:
+        if cur in MIC_PATHS and '<path name="%s" />' % MIC_PATHS[cur][0] in l:
+            old, new = MIC_PATHS[cur]
+            l = '%s <!-- tucana: CLO has %s, no digital microphones here -->\n' % (
+                l.rstrip().replace(old, new), old)
+            path_done.add(cur)
         dst.append(l)
         continue
     name, value = mc.group(2), mc.group(4)
@@ -188,7 +230,7 @@ for l in src:
     dst.append(l)
 
 assert defaults_done == set(DEFAULTS), set(DEFAULTS) - defaults_done
-path_want = set(PATH_FILL) | set(PATH_BEFORE) | {(p, n) for p in PATH_VALUES for n in PATH_VALUES[p]}
+path_want = set(PATH_FILL) | set(PATH_BEFORE) | set(MIC_PATHS) | {'amic'} | {(p, n) for p in PATH_VALUES for n in PATH_VALUES[p]}
 assert path_done == path_want, path_want ^ path_done
 text =''.join(dst)
 
@@ -200,6 +242,9 @@ defaults = '''
     <ctl name="PRIM_MI2S_RX Format" value="S24_LE" />
     <!-- tucana: power mode of the headphones path, as in stock (not in CLO) -->
     <ctl name="RX_HPH_PWR_MODE" value="ULP" />
+    <!-- tucana: the analog microphone inputs are off unless a path opens them (not in CLO) -->
+    <ctl name="ADC1_MIXER Switch" value="0" />
+    <ctl name="ADC3_MIXER Switch" value="0" />
 '''
 key = '<mixer>\n'
 assert text.count(key) == 1

@@ -36,6 +36,9 @@
     <ctl name="PRIM_MI2S_RX Format" value="S24_LE" />
     <!-- tucana: power mode of the headphones path, as in stock (not in CLO) -->
     <ctl name="RX_HPH_PWR_MODE" value="ULP" />
+    <!-- tucana: the analog microphone inputs are off unless a path opens them (not in CLO) -->
+    <ctl name="ADC1_MIXER Switch" value="0" />
+    <ctl name="ADC3_MIXER Switch" value="0" />
     <!-- These are the initial mixer settings -->
     <ctl name="Voice Rx Device Mute" id="0" value="0" />
     <ctl name="Voice Rx Device Mute" id="1" value="-1" />
@@ -379,9 +382,9 @@
     <ctl name="TX_DEC6 Volume" value="84" />
     <ctl name="TX_DEC7 Volume" value="84" />
 
-    <ctl name="ADC1 Volume" value="12" />
-    <ctl name="ADC2 Volume" value="12" />
-    <ctl name="ADC3 Volume" value="12" />
+    <ctl name="ADC1 Volume" value="8" /> <!-- tucana: CLO has 12, this is the one of stock -->
+    <ctl name="ADC2 Volume" value="8" /> <!-- tucana: CLO has 12, this is the one of stock -->
+    <ctl name="ADC3 Volume" value="8" /> <!-- tucana: CLO has 12, this is the one of stock -->
 
     <!-- Compander controls -->
     <!-- tucana, no WSA881x: <ctl name="WSA_COMP1 Switch" value="0" /> -->
@@ -2454,6 +2457,23 @@
     </path>
 
     <!-- These are actual sound device specific mixer settings -->
+    <!-- tucana: analog microphones, as in stock (amic1 main, amic4 top) -->
+    <path name="amic1">
+        <ctl name="TX DEC0 MUX" value="SWR_MIC" />
+        <ctl name="TX SMIC MUX0" value="ADC0" />
+        <ctl name="TX_CDC_DMA_TX_3 Channels" value="One" />
+        <ctl name="TX_AIF1_CAP Mixer DEC0" value="1" />
+        <ctl name="ADC1_MIXER Switch" value="1" />
+    </path>
+
+    <path name="amic4">
+        <ctl name="TX DEC0 MUX" value="SWR_MIC" />
+        <ctl name="TX SMIC MUX0" value="ADC3" />
+        <ctl name="TX_CDC_DMA_TX_3 Channels" value="One" />
+        <ctl name="TX_AIF1_CAP Mixer DEC0" value="1" />
+        <ctl name="ADC3_MIXER Switch" value="1" />
+    </path>
+
     <path name="amic2">
         <ctl name="TX DEC0 MUX" value="SWR_MIC" />
         <ctl name="TX SMIC MUX0" value="ADC2" />
@@ -2576,7 +2596,7 @@
     </path>
 
     <path name="speaker-mic">
-        <path name="dmic1" />
+        <path name="amic1" /> <!-- tucana: CLO has dmic1, no digital microphones here -->
     </path>
 
     <path name="speaker-protected">
@@ -2658,7 +2678,7 @@
     </path>
 
     <path name="handset-mic">
-        <path name="dmic3" />
+        <path name="amic1" /> <!-- tucana: CLO has dmic3, no digital microphones here -->
     </path>
 
     <path name="headphones">
@@ -2984,7 +3004,7 @@
     </path>
 
     <path name="voice-tty-vco-handset-mic">
-        <path name="dmic3" />
+        <path name="amic1" /> <!-- tucana: CLO has dmic3, no digital microphones here -->
     </path>
 
     <path name="unprocessed-handset-mic">
