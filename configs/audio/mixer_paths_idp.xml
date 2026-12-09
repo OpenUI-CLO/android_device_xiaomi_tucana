@@ -453,13 +453,13 @@
     </path>
 
     <path name="echo-reference">
-        <ctl name="AUDIO_REF_EC_UL1 MUX" value="WSA_CDC_DMA_RX_0" />
-        <ctl name="EC Reference Channels" value="Two"/>
+        <!-- tucana, no echo reference for this output yet: <ctl name="AUDIO_REF_EC_UL1 MUX" value="WSA_CDC_DMA_RX_0" /> -->
+        <!-- tucana, no echo reference for this output yet: <ctl name="EC Reference Channels" value="Two"/> -->
     </path>
 
     <path name="echo-reference handset">
-        <ctl name="AUDIO_REF_EC_UL1 MUX" value="WSA_CDC_DMA_RX_0" />
-        <ctl name="EC Reference Channels" value="One"/>
+        <!-- tucana, no echo reference for this output yet: <ctl name="AUDIO_REF_EC_UL1 MUX" value="WSA_CDC_DMA_RX_0" /> -->
+        <!-- tucana, no echo reference for this output yet: <ctl name="EC Reference Channels" value="One"/> -->
     </path>
 
     <path name="echo-reference headphones">
@@ -482,13 +482,13 @@
     </path>
 
     <path name="echo-reference-voip">
-        <ctl name="AUDIO_REF_EC_UL10 MUX" value="WSA_CDC_DMA_RX_0" />
-        <ctl name="EC Reference Channels" value="Two"/>
+        <!-- tucana, no echo reference for this output yet: <ctl name="AUDIO_REF_EC_UL10 MUX" value="WSA_CDC_DMA_RX_0" /> -->
+        <!-- tucana, no echo reference for this output yet: <ctl name="EC Reference Channels" value="Two"/> -->
     </path>
 
     <path name="echo-reference-voip handset">
-        <ctl name="AUDIO_REF_EC_UL10 MUX" value="WSA_CDC_DMA_RX_0" />
-        <ctl name="EC Reference Channels" value="One"/>
+        <!-- tucana, no echo reference for this output yet: <ctl name="AUDIO_REF_EC_UL10 MUX" value="WSA_CDC_DMA_RX_0" /> -->
+        <!-- tucana, no echo reference for this output yet: <ctl name="EC Reference Channels" value="One"/> -->
     </path>
 
     <path name="echo-reference-voip headphones">

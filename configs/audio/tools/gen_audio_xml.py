@@ -6,7 +6,7 @@
 #   mixer_paths_idp.xml
 #     - "WSA_CDC_DMA_RX_0 Audio Mixer MultiMediaN" becomes "PRI_MI2S_RX Audio Mixer MultiMediaN";
 #     - the controls of the WSA macro and of the WSA881x (WSA*, SpkrLeft*, SpkrRight*) are
-#       commented out: that hardware is not there;
+#       commented out: that hardware is not there, and neither is its echo reference;
 #     - what would reach PRI_MI2S_RX without passing through out_write() of the HAL (compress
 #       offload, mmap, voice, port mixers, loopback) is commented out: the speaker guard of the
 #       HAL cannot attenuate it. To be opened again with the speaker protection (h4-3f);
@@ -115,6 +115,11 @@ path_done = set()
 defaults_done = set()
 NO_WSA = 'no WSA881x'
 GUARD = 'closed until h4-3f (not through out_write)'
+# Echo reference of the speaker and of the earpiece: CLO takes it from the WSA back end, which
+# never runs here, and the kernel has no item for PRI_MI2S_RX. Those paths are left empty: no
+# echo cancellation on the speaker until a reference is chosen.
+NO_EC = 'no echo reference for this output yet'
+ec_off = set()
 
 def stock_path_body(fname, name):
     """ctl lines of a top-level path of a stock file."""
@@ -225,6 +230,14 @@ for l in src:
         new = l.replace('WSA_CDC_DMA_RX_0', 'PRI_MI2S_RX')
         dst.append(off(new, GUARD))
         continue
+    if re.match(r'^AUDIO_REF_EC_UL\d+ MUX$', name) and value.startswith('WSA_'):
+        assert cur is not None
+        ec_off.add(cur)
+        dst.append(off(l, NO_EC))
+        continue
+    if name == 'EC Reference Channels' and cur in ec_off:
+        dst.append(off(l, NO_EC))
+        continue
     if re.match(r'^(WSA|SpkrLeft|SpkrRight)', name):
         dst.append(off(l, NO_WSA))
         continue
@@ -234,6 +247,7 @@ for l in src:
     dst.append(l)
 
 assert defaults_done == set(DEFAULTS), set(DEFAULTS) - defaults_done
+assert len(ec_off) == 4, ec_off
 path_want = set(PATH_FILL) | set(PATH_BEFORE) | set(MIC_PATHS) | {'amic'} | {(p, n) for p in PATH_VALUES for n in PATH_VALUES[p]}
 assert path_done == path_want, path_want ^ path_done
 text =''.join(dst)
