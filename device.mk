@@ -176,8 +176,8 @@ PRODUCT_COPY_FILES += \
 #     of the ADSP through /proc/asound.
 #   - mixer_paths_idp.xml and audio_platform_info_intcodec.xml: the names the HAL looks for with
 #     the card "sm6150-idp-snd-card". Generated from the ones of CLO: configs/audio/tools.
-#   - primary_audio_policy_configuration.xml: ours instead of the generic one of AOSP (only the
-#     speaker, one mixed PCM output; the reasons are in the file). audio_policy_configuration.xml
+#   - primary_audio_policy_configuration.xml: ours instead of the generic one of AOSP (the
+#     speaker and the 3.5 mm jack, one mixed PCM output; the reasons are in the file). audio_policy_configuration.xml
 #     and the volume tables are still the generic ones.
 # Level: the speaker has no protection yet, so the HAL attenuates every stream by a fixed 24 dB
 # (speaker guard, hal/audio_hw.c; persist.vendor.openui.spk_guard_db), on top of the cap of the

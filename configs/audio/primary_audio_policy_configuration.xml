@@ -3,19 +3,21 @@
      audio_policy_configuration.xml of AOSP (which adds r_submix, the volume tables of AOSP and
      nothing else).
 
-     Only what h4-3b has tested or is about to test is declared: the speaker, through one mixed
-     PCM output. On purpose there is
+     Only what has been tested or is about to be tested is declared: the speaker and the wired
+     outputs of the 3.5 mm jack (headset, headphones, line), through one mixed PCM output. On
+     purpose there is
        - no compress offload, direct or MMAP output: their samples would not pass through
          out_write() of the HAL, where the speaker guard attenuates them (the HAL refuses those
          streams as well while the guard is on);
-       - no earpiece, wired headset, USB or Bluetooth device and no microphone: the policy never
-         asks the HAL for them, so a path that has not been tried on this kernel is never
-         enabled. They come back one by one (h4-3c and later).
+       - no earpiece, USB or Bluetooth device and no microphone: the policy never asks the HAL
+         for them, so a path that has not been tried on this kernel is never enabled. They come
+         back one by one.
      The same file serves the stub HAL (audio.primary.default) when the real one is switched off
      with persist.vendor.openui.audio_hal_stub.
 
      48 kHz stereo 16 bit is what the HAL of CLO opens for its primary output; the back end
-     (PRI_MI2S_RX) runs at 48 kHz, 24 bits. -->
+     of the speaker (PRI_MI2S_RX) runs at 48 kHz, 24 bits, the one of the jack
+     (RX_CDC_DMA_RX_0) at 48 kHz, 16 bits. -->
 <module name="primary" halVersion="3.0">
     <attachedDevices>
         <item>Speaker</item>
@@ -30,9 +32,21 @@
     <devicePorts>
         <devicePort tagName="Speaker" type="AUDIO_DEVICE_OUT_SPEAKER" role="sink">
         </devicePort>
+        <devicePort tagName="Wired Headset" type="AUDIO_DEVICE_OUT_WIRED_HEADSET" role="sink">
+        </devicePort>
+        <devicePort tagName="Wired Headphones" type="AUDIO_DEVICE_OUT_WIRED_HEADPHONE" role="sink">
+        </devicePort>
+        <devicePort tagName="Line" type="AUDIO_DEVICE_OUT_LINE" role="sink">
+        </devicePort>
     </devicePorts>
     <routes>
         <route type="mix" sink="Speaker"
+               sources="primary output"/>
+        <route type="mix" sink="Wired Headset"
+               sources="primary output"/>
+        <route type="mix" sink="Wired Headphones"
+               sources="primary output"/>
+        <route type="mix" sink="Line"
                sources="primary output"/>
     </routes>
 </module>
