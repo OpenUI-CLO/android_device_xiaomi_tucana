@@ -4,14 +4,17 @@
      nothing else).
 
      Only what has been tested or is about to be tested is declared: the speaker and the wired
-     outputs of the 3.5 mm jack (headset, headphones, line), through one mixed PCM output. On
-     purpose there is
+     outputs of the 3.5 mm jack (headset, headphones, line), through one mixed PCM output, and
+     the built-in and wired headset microphones, through one PCM input. On purpose there is
        - no compress offload, direct or MMAP output: their samples would not pass through
          out_write() of the HAL, where the speaker guard attenuates them (the HAL refuses those
          streams as well while the guard is on);
-       - no earpiece, USB or Bluetooth device and no microphone: the policy never asks the HAL
-         for them, so a path that has not been tried on this kernel is never enabled. They come
-         back one by one.
+       - no earpiece, USB or Bluetooth device: the policy never asks the HAL for them, so a
+         path that has not been tried on this kernel is never enabled. They come back one by
+         one;
+       - no stereo, fast, VoIP or MMAP input: one microphone per stream, 48 kHz mono, is what
+         has been recorded on this kernel. Other rates and channel counts are converted by
+         AudioFlinger.
      The same file serves the stub HAL (audio.primary.default) when the real one is switched off
      with persist.vendor.openui.audio_hal_stub.
 
@@ -21,12 +24,18 @@
 <module name="primary" halVersion="3.0">
     <attachedDevices>
         <item>Speaker</item>
+        <item>Built-In Mic</item>
+        <item>Built-In Back Mic</item>
     </attachedDevices>
     <defaultOutputDevice>Speaker</defaultOutputDevice>
     <mixPorts>
         <mixPort name="primary output" role="source" flags="AUDIO_OUTPUT_FLAG_PRIMARY">
             <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
                      samplingRates="48000" channelMasks="AUDIO_CHANNEL_OUT_STEREO"/>
+        </mixPort>
+        <mixPort name="primary input" role="sink">
+            <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
+                     samplingRates="48000" channelMasks="AUDIO_CHANNEL_IN_MONO"/>
         </mixPort>
     </mixPorts>
     <devicePorts>
@@ -38,6 +47,12 @@
         </devicePort>
         <devicePort tagName="Line" type="AUDIO_DEVICE_OUT_LINE" role="sink">
         </devicePort>
+        <devicePort tagName="Built-In Mic" type="AUDIO_DEVICE_IN_BUILTIN_MIC" role="source">
+        </devicePort>
+        <devicePort tagName="Built-In Back Mic" type="AUDIO_DEVICE_IN_BACK_MIC" role="source">
+        </devicePort>
+        <devicePort tagName="Wired Headset Mic" type="AUDIO_DEVICE_IN_WIRED_HEADSET" role="source">
+        </devicePort>
     </devicePorts>
     <routes>
         <route type="mix" sink="Speaker"
@@ -48,5 +63,7 @@
                sources="primary output"/>
         <route type="mix" sink="Line"
                sources="primary output"/>
+        <route type="mix" sink="primary input"
+               sources="Built-In Mic,Built-In Back Mic,Wired Headset Mic"/>
     </routes>
 </module>
