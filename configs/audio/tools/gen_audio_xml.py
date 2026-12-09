@@ -13,6 +13,8 @@
 #     - PRIM_MI2S_RX Channels/SampleRate/Format get the values of stock (Two, KHZ_48, S24_LE);
 #     - default values that are not items of their enum in our kernel are replaced by the item
 #       audio_route falls back to;
+#     - headphones: companders off and a fixed gain of the PA below the top of its scale (no
+#       calibration is loaded), default gain at the bottom, class H modes of stock;
 #     - handset: the earpiece of tucana hangs from the wcd937x (EAR), as in stock: device path
 #       taken from stock and one "<usecase> handset" path for each "<usecase> headphones";
 #     - the ultrasound controls and paths of stock are appended, commented out (see the note
@@ -46,7 +48,33 @@ DEFAULTS = {
     'TX_CDC_DMA_TX_3 Format': ('S16_LE', 'not an item of this enum in our kernel'),
     'RDAC3_MUX': ('RX1', 'not an item of this enum in our kernel'),
     'ADC2 MUX': ('INP2', 'not an item of this enum in our kernel'),
+    # Headphones: the gain of the PA is the lowest unless a path sets it, so that a path that
+    # forgets it plays low, never at the top of the scale. Class H as in stock.
+    'HPHL Volume': ('0', 'the highest gain; here the lowest, the paths set theirs'),
+    'HPHR Volume': ('0', 'the highest gain; here the lowest, the paths set theirs'),
+    'RX HPH Mode': ('CLS_H_LOHIFI', 'this is the one of stock'),
 }
+# Headphones (wcd937x, HPHL/HPHR). No ADSP calibration is loaded, so the companders stay off and
+# the gain of the PA comes from its register, as in stock: 'HPHL/HPHR Volume' 13 of 0..20. The
+# back end stays at 48 kHz (stock runs it at 96 kHz).
+HPH_VOLUME = '13'
+PATH_VALUES = {
+    'headphones': {'RX_COMP1 Switch': '0', 'RX_COMP2 Switch': '0',
+                   'HPHL_COMP Switch': '0', 'HPHR_COMP Switch': '0'},
+}
+PATH_BEFORE = {
+    ('headphones', 'HPHL_RDAC Switch'): [
+        '        <!-- tucana: fixed gain of the PA, companders off (no calibration loaded) -->\n',
+        '        <ctl name="HPHL Volume" value="%s" />\n' % HPH_VOLUME,
+        '        <ctl name="HPHR Volume" value="%s" />\n' % HPH_VOLUME,
+    ],
+}
+# Paths that CLO leaves empty and the HAL applies with the headphones: values of stock.
+PATH_FILL = {
+    'hph-highquality-mode': [('RX_HPH_PWR_MODE', 'LOHIFI'), ('RX HPH Mode', 'CLS_H_LOHIFI')],
+    'hph-lowpower-mode': [('RX_HPH_PWR_MODE', 'ULP'), ('RX HPH Mode', 'CLS_H_LOHIFI')],
+}
+path_done = set()
 defaults_done = set()
 NO_WSA = 'no WSA881x'
 GUARD = 'closed until h4-3f (not through out_write)'
@@ -92,6 +120,11 @@ for l in src:
             dst.append('        <!-- tucana: earpiece on the EAR output of the wcd937x, controls as in stock -->\n')
             dst.extend(stock_path_body('mixer_paths_overlay_static.xml', 'handset'))
             skip_body = True
+        if cur in PATH_FILL:
+            dst.append('        <!-- tucana: as in stock; empty in CLO -->\n')
+            for n, v in PATH_FILL[cur]:
+                dst.append('        <ctl name="%s" value="%s" />\n' % (n, v))
+            path_done.add(cur)
         continue
     if PATH_CLOSE.match(l) and cur is not None:
         dst.append(l)
@@ -117,6 +150,16 @@ for l in src:
         dst.append(l)
         continue
     name, value = mc.group(2), mc.group(4)
+    if (cur, name) in PATH_BEFORE:
+        dst.extend(PATH_BEFORE[(cur, name)])
+        path_done.add((cur, name))
+    if cur in PATH_VALUES and name in PATH_VALUES[cur]:
+        new = PATH_VALUES[cur][name]
+        assert new != value, name
+        dst.append('%s<ctl name="%s" value="%s" /> <!-- tucana: CLO has %s -->\n'
+                   % (mc.group(1), name, new, value))
+        path_done.add((cur, name))
+        continue
     if cur is None and name in DEFAULTS:
         new, why = DEFAULTS[name]
         assert name not in defaults_done and new != value, name
@@ -145,6 +188,8 @@ for l in src:
     dst.append(l)
 
 assert defaults_done == set(DEFAULTS), set(DEFAULTS) - defaults_done
+path_want = set(PATH_FILL) | set(PATH_BEFORE) | {(p, n) for p in PATH_VALUES for n in PATH_VALUES[p]}
+assert path_done == path_want, path_want ^ path_done
 text =''.join(dst)
 
 defaults = '''
@@ -153,6 +198,8 @@ defaults = '''
     <ctl name="PRIM_MI2S_RX Channels" value="Two" />
     <ctl name="PRIM_MI2S_RX SampleRate" value="KHZ_48" />
     <ctl name="PRIM_MI2S_RX Format" value="S24_LE" />
+    <!-- tucana: power mode of the headphones path, as in stock (not in CLO) -->
+    <ctl name="RX_HPH_PWR_MODE" value="ULP" />
 '''
 key = '<mixer>\n'
 assert text.count(key) == 1

@@ -34,6 +34,8 @@
     <ctl name="PRIM_MI2S_RX Channels" value="Two" />
     <ctl name="PRIM_MI2S_RX SampleRate" value="KHZ_48" />
     <ctl name="PRIM_MI2S_RX Format" value="S24_LE" />
+    <!-- tucana: power mode of the headphones path, as in stock (not in CLO) -->
+    <ctl name="RX_HPH_PWR_MODE" value="ULP" />
     <!-- These are the initial mixer settings -->
     <ctl name="Voice Rx Device Mute" id="0" value="0" />
     <ctl name="Voice Rx Device Mute" id="1" value="-1" />
@@ -364,8 +366,8 @@
     <ctl name="RX_RX0 Digital Volume" value="84" />
     <ctl name="RX_RX1 Digital Volume" value="84" />
     <ctl name="RX_RX2 Digital Volume" value="84" />
-    <ctl name="HPHL Volume" value="20" />
-    <ctl name="HPHR Volume" value="20" />
+    <ctl name="HPHL Volume" value="0" /> <!-- tucana: CLO has 20, the highest gain; here the lowest, the paths set theirs -->
+    <ctl name="HPHR Volume" value="0" /> <!-- tucana: CLO has 20, the highest gain; here the lowest, the paths set theirs -->
     <ctl name="EAR SPKR PA Gain" value="G_DEFAULT" />
 
     <ctl name="TX_DEC0 Volume" value="84" />
@@ -388,7 +390,7 @@
     <ctl name="COMP8 Switch" value="0" />
 
     <!-- Headphone Default mode - AB -->
-    <ctl name="RX HPH Mode" value="CLS_AB" />
+    <ctl name="RX HPH Mode" value="CLS_H_LOHIFI" /> <!-- tucana: CLO has CLS_AB, this is the one of stock -->
 
     <!-- IIR/voice anc -->
     <ctl name="IIR0 Band1" id ="0" value="268435456" />
@@ -2667,10 +2669,13 @@
         <ctl name="RX INT1_1 MIX1 INP0" value="RX1" />
         <ctl name="RX INT0 DEM MUX" value="CLSH_DSM_OUT" />
         <ctl name="RX INT1 DEM MUX" value="CLSH_DSM_OUT" />
-        <ctl name="RX_COMP1 Switch" value="1" />
-        <ctl name="RX_COMP2 Switch" value="1" />
-        <ctl name="HPHL_COMP Switch" value="1" />
-        <ctl name="HPHR_COMP Switch" value="1" />
+        <ctl name="RX_COMP1 Switch" value="0" /> <!-- tucana: CLO has 1 -->
+        <ctl name="RX_COMP2 Switch" value="0" /> <!-- tucana: CLO has 1 -->
+        <ctl name="HPHL_COMP Switch" value="0" /> <!-- tucana: CLO has 1 -->
+        <ctl name="HPHR_COMP Switch" value="0" /> <!-- tucana: CLO has 1 -->
+        <!-- tucana: fixed gain of the PA, companders off (no calibration loaded) -->
+        <ctl name="HPHL Volume" value="13" />
+        <ctl name="HPHR Volume" value="13" />
         <ctl name="HPHL_RDAC Switch" value="1" />
         <ctl name="HPHR_RDAC Switch" value="1" />
     </path>
@@ -2685,9 +2690,15 @@
     </path>
 
     <path name="hph-highquality-mode">
+        <!-- tucana: as in stock; empty in CLO -->
+        <ctl name="RX_HPH_PWR_MODE" value="LOHIFI" />
+        <ctl name="RX HPH Mode" value="CLS_H_LOHIFI" />
     </path>
 
     <path name="hph-lowpower-mode">
+        <!-- tucana: as in stock; empty in CLO -->
+        <ctl name="RX_HPH_PWR_MODE" value="ULP" />
+        <ctl name="RX HPH Mode" value="CLS_H_LOHIFI" />
     </path>
 
     <path name="true-native-mode">
