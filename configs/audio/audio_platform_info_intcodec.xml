@@ -79,7 +79,7 @@
         <param key="hifi_filter" value="false"/>
         <param key="native_audio_mode" value="true"/>
         <param key="hfp_pcm_dev_id" value="39"/>
-        <param key="input_mic_max_count" value="4"/>
+        <param key="input_mic_max_count" value="1"/> <!-- tucana: CLO has 4 -->
     </config_params>
     <acdb_ids>
         <device name="SND_DEVICE_OUT_SPEAKER" acdb_id="10011"/> <!-- tucana: as in stock; CLO has 15 -->
@@ -114,7 +114,9 @@
          the audio HAL of CLO by configs/audio/tools/gen_audio_xml.py. Differences: the speaker
          devices use the back end PRI_MI2S_RX (TFA9874) instead of WSA_CDC_DMA_RX_0, and the
          handset devices use backend "handset" on RX_CDC_DMA_RX_0 (earpiece on the wcd937x), both
-         as in stock. ACDB ids (h4-3c): SND_DEVICE_OUT_SPEAKER and _REVERSE take the 10011 of
+         as in stock. Capture: input_mic_max_count is 1 (one microphone per stream for now) and
+         four more capture devices are named on TX_CDC_DMA_TX_3.
+         ACDB ids (h4-3c): SND_DEVICE_OUT_SPEAKER and _REVERSE take the 10011 of
          stock; the rest are still the ones of CLO, to be reviewed device by device. The id
          only matters with persist.vendor.openui.audio_acdb=1: without the loader nobody has
          calibration for any id.
@@ -190,6 +192,10 @@
         <device name="SND_DEVICE_IN_SPEAKER_DMIC_AEC_NS" interface="TX_CDC_DMA_TX_3"/>
         <device name="SND_DEVICE_IN_HEADSET_MIC" interface="TX_CDC_DMA_TX_3"/>
         <device name="SND_DEVICE_IN_HEADSET_MIC_FLUENCE" interface="TX_CDC_DMA_TX_3"/>
+        <device name="SND_DEVICE_IN_HEADSET_MIC_AEC" interface="TX_CDC_DMA_TX_3"/> <!-- tucana: not in CLO -->
+        <device name="SND_DEVICE_IN_VOICE_REC_MIC_AEC" interface="TX_CDC_DMA_TX_3"/> <!-- tucana: not in CLO -->
+        <device name="SND_DEVICE_IN_VOICE_REC_MIC_AEC_NS" interface="TX_CDC_DMA_TX_3"/> <!-- tucana: not in CLO -->
+        <device name="SND_DEVICE_IN_VOICE_REC_HEADSET_MIC" interface="TX_CDC_DMA_TX_3"/> <!-- tucana: not in CLO -->
         <device name="SND_DEVICE_IN_VOICE_SPEAKER_MIC" interface="TX_CDC_DMA_TX_3"/>
         <device name="SND_DEVICE_IN_VOICE_HEADSET_MIC" interface="TX_CDC_DMA_TX_3"/>
         <device name="SND_DEVICE_IN_HDMI_MIC" interface="HDMI"/>

@@ -23,7 +23,8 @@
 #       written with them).
 #   audio_platform_info_intcodec.xml
 #     - interface WSA_CDC_DMA_RX_0 becomes PRI_MI2S_RX; the handset devices go to
-#       backend "handset" on RX_CDC_DMA_RX_0.
+#       backend "handset" on RX_CDC_DMA_RX_0;
+#     - input_mic_max_count 1 and the capture devices that had no back end.
 #
 # Use:  gen_audio_xml.py <clo configs/msmsteppe> <stock vendor/etc> <output dir>
 # Nothing is downloaded and stock files are only read.
@@ -323,6 +324,13 @@ for l in open(stock + '/audio_platform_info_intcodec.xml', encoding='utf-8', err
     m = ACDB.match(l)
     if m:
         stock_acdb[m.group(2)] = m.group(3)
+# Capture: one microphone per stream for now, so that the HAL never picks one of the
+# multi-microphone devices (their paths are still the digital ones of the IDP). And the capture
+# devices that CLO leaves on the default back end of the HAL (SLIMBUS_0_TX) get the real one.
+MORE_TX_AFTER = 'SND_DEVICE_IN_HEADSET_MIC_FLUENCE'
+MORE_TX = ('SND_DEVICE_IN_HEADSET_MIC_AEC', 'SND_DEVICE_IN_VOICE_REC_MIC_AEC',
+           'SND_DEVICE_IN_VOICE_REC_MIC_AEC_NS', 'SND_DEVICE_IN_VOICE_REC_HEADSET_MIC')
+n_mic = 0
 n_acdb = 0
 res = []
 for l in open(clo + '/audio_platform_info_intcodec.xml', encoding='utf-8'):
@@ -337,14 +345,26 @@ for l in open(clo + '/audio_platform_info_intcodec.xml', encoding='utf-8'):
             l = '%s<device name="%s" backend="handset" interface="RX_CDC_DMA_RX_0"/>\n' % (m.group(1), m.group(2))
         else:
             l = l.replace('WSA_CDC_DMA_RX_0', 'PRI_MI2S_RX')
+    if 'key="input_mic_max_count"' in l:
+        assert 'value="4"' in l
+        l = l.rstrip().replace('value="4"', 'value="1"') + ' <!-- tucana: CLO has 4 -->\n'
+        n_mic += 1
     res.append(l)
+    if m and m.group(2) == MORE_TX_AFTER:
+        for d in MORE_TX:
+            res.append('%s<device name="%s" interface="TX_CDC_DMA_TX_3"/> <!-- tucana: not in CLO -->\n'
+                       % (m.group(1), d))
+        n_mic += 1
 assert n_acdb == len(ACDB_FROM_STOCK), n_acdb
+assert n_mic == 2, n_mic
 text = ''.join(res)
 note = '''    <!-- OpenUI, tucana: GENERATED from configs/msmsteppe/audio_platform_info_intcodec.xml of
          the audio HAL of CLO by configs/audio/tools/gen_audio_xml.py. Differences: the speaker
          devices use the back end PRI_MI2S_RX (TFA9874) instead of WSA_CDC_DMA_RX_0, and the
          handset devices use backend "handset" on RX_CDC_DMA_RX_0 (earpiece on the wcd937x), both
-         as in stock. ACDB ids (h4-3c): SND_DEVICE_OUT_SPEAKER and _REVERSE take the 10011 of
+         as in stock. Capture: input_mic_max_count is 1 (one microphone per stream for now) and
+         four more capture devices are named on TX_CDC_DMA_TX_3.
+         ACDB ids (h4-3c): SND_DEVICE_OUT_SPEAKER and _REVERSE take the 10011 of
          stock; the rest are still the ones of CLO, to be reviewed device by device. The id
          only matters with persist.vendor.openui.audio_acdb=1: without the loader nobody has
          calibration for any id.
