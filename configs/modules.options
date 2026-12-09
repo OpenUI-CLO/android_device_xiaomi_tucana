@@ -4,8 +4,7 @@
 #
 # snd_soc_tfa98xx ampgain_cap: the cap on the AMPGAIN of the TFA9874 speaker amplifier, boost off
 # (driver default 11). 31 is +9 dB over 11 (+3 dB over the 22 of h5b), the daily cap chosen from the
-# measurements of 07/08-12-2026 (docs/volumen-altavoz.md, "Ley de AMPGAIN medida", "Techo medido" and
-# "Medidas con h4-nivel"): gain 20*log10(N/11) within 0.2 dB, no electrical clipping, speaker
+# measurements of 07/08-12-2026: gain 20*log10(N/11) within 0.2 dB, no electrical clipping, speaker
 # compression 0.86 dB with a full scale sine; music already reaches -9 dBFS RMS, the level tested with
 # 22, so only the cap raises it. Daily use pending the music test of h5c. The audio HAL keeps the guard
 # asked for only with the cap read at 31 or less (SPK_GUARD_CAP_MAX); above it, fail safe.

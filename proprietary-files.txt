@@ -1,5 +1,5 @@
 # OpenUI, tucana: ficheros que se toman de la MIUI R V13.0.2.0.RFDMIXM, porque no tienen fuente ni
-# sustituto propio todavia (el porque de cada uno, en docs/sustitutos.md y docs/vendor-android16.md).
+# sustituto propio todavia.
 # Rutas relativas a la ROM extraida. Los copia extract-files.py al repo privado vendor/xiaomi/tucana.
 # Cada biblioteca declara sus NEEDED y Soong comprueba que A16 los resuelve; no hay copias de la VNDK.
 

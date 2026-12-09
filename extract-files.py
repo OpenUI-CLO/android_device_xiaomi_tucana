@@ -12,7 +12,7 @@ Formato de proprietary-files.txt: una ruta por linea, relativa a la ROM; '#' com
     vendor/lib64/egl/libEGL_adreno.so;SYMLINK=vendor/lib64/libEGL_adreno.so
 - vendor/lib*/[subdir/]X.so: modulo cc_prebuilt_library_shared "X" (las dos arquitecturas, si estan),
   con sus NEEDED como shared_libs: Soong comprueba al compilar que todos existen en el vendor de A16 y
-  que no queda ningun simbolo sin resolver. Sin VNDK (V6 de docs/vendor-android16.md).
+  que no queda ningun simbolo sin resolver. Sin VNDK.
 - ;SYMLINK=ruta[,ruta]: enlaces instalados que apuntan al fichero (install_symlink).
 - vendor/bin/[subdir/]X, si es un ELF de 64 bits: modulo cc_prebuilt_binary "X", con sus NEEDED como
   shared_libs, igual que las bibliotecas. El build rechaza los ELF en PRODUCT_COPY_FILES.

@@ -142,8 +142,8 @@ on property:persist.vendor.openui.boot_cdsp=1
 # Known limit: init does not stop an action when an exec fails, so audio_modules_loaded=1 means
 # "modprobe ran", not "every module loaded". If the load fails and boot_adsp is 1, the write goes
 # to a node that may not exist (one error in the log) and both adsprpcd start with no ADSP. init
-# has no condition on files: pruebas/h1-paquete.sh checks the modules of the package against its
-# kernel before flashing, and pruebas/h1-explorar.sh compares /proc/modules with the list.
+# has no condition on files: the modules of the vendor image have to match the kernel they are
+# flashed with, and /proc/modules is compared with the list in testing.
 # h5b: the same modprobe reads /vendor/lib/modules/modules.options (snd_soc_tfa98xx ampgain_cap=22)
 # and then the module options of the kernel command line, which come later and so win.
 on property:vendor.openui.audio_modules=1
@@ -200,7 +200,7 @@ on property:vendor.openui.audio_modules=1
 # may be after boot_completed; it was a subsystem restart, not a panic, but a failure of that kind
 # that did end in a panic would loop with the brake rearmed on every turn (adb is reachable for
 # some seconds each time: audio_off=1). When boot_completed arrives on this ROM is not measured
-# yet; pruebas/h1-explorar.sh notes it next to the reset of the ADSP.
+# yet.
 # vendor_init may set both kinds of property (vendor_default_prop) and read sys.boot_completed
 # (boot_status_prop, system/sepolicy/private/vendor_init.te), as init.qcom.rc already does.
 # Way back: audio_off=1 and a reboot, or the vendor.img of h4-2a3.

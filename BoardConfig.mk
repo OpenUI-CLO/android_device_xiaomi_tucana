@@ -1,5 +1,4 @@
-# OpenUI, tucana (sm6150 / SDMMAGPIE). Valores: V4 de docs/vendor-android16.md, particiones de la GPT
-# de la MIUI R (docs/datos/miui-r/particiones.tsv). La GPT no se toca nunca.
+# OpenUI, tucana (sm6150 / SDMMAGPIE). Particiones: las de la GPT de la MIUI R, que no se toca nunca.
 DEVICE_PATH := device/xiaomi/tucana
 
 # Arquitectura

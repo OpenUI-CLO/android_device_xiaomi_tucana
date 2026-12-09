@@ -191,8 +191,7 @@ PRODUCT_PACKAGES += \
     libsndmonitor:64
 # stagefright (frameworks/av/cmds/stagefright) is the only program of a userdebug image that
 # plays a file through AudioFlinger from the shell ("stagefright -a -o x.wav"), and no package
-# list brings it. pruebas/h4-sonido-android.sh needs it to test the path of Android; without it
-# only its --solo-estado works. Debug builds only.
+# list brings it. The speaker tests use it to check the path of Android. Debug builds only.
 PRODUCT_PACKAGES_DEBUG += \
     stagefright
 PRODUCT_COPY_FILES += \
