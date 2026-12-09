@@ -5,4 +5,7 @@
 
     <!-- Sin sensor de luz en H1. -->
     <bool name="config_automatic_brightness_available">false</bool>
+
+    <!-- The 3.5 mm jack is reported through input switch events (no h2w uevent). -->
+    <bool name="config_useDevInputEventForAudioJack">true</bool>
 </resources>
