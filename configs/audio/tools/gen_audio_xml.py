@@ -17,7 +17,8 @@
 #       calibration is loaded), default gain at the bottom, class H modes of stock; no path
 #       turns a compander of the headphones on;
 #     - microphones: paths amic1 and amic4 of stock; handset-mic and speaker-mic use the main
-#       analog microphone instead of the digital ones of the IDP; analog gain of stock;
+#       analog microphone instead of the digital ones of the IDP; the capture gain that stock
+#       gets from its calibration is set in the microphone paths;
 #     - handset: the earpiece of tucana hangs from the wcd937x (EAR), as in stock: device path
 #       taken from stock and one "<usecase> handset" path for each "<usecase> headphones";
 #     - the ultrasound controls and paths of stock are appended, commented out (see the note
@@ -57,13 +58,23 @@ DEFAULTS = {
     'HPHL Volume': ('0', 'the highest gain; here the lowest, the paths set theirs'),
     'HPHR Volume': ('0', 'the highest gain; here the lowest, the paths set theirs'),
     'RX HPH Mode': ('CLS_H_LOHIFI', 'this is the one of stock'),
-    # Microphones: analog gain of stock.
+    # Microphones: idle analog gain of stock. The microphone paths set the one they record with.
     'ADC1 Volume': ('8', 'this is the one of stock'),
     'ADC2 Volume': ('8', 'this is the one of stock'),
     'ADC3 Volume': ('8', 'this is the one of stock'),
 }
 # Microphones: tucana has no digital ones. Main (bottom) on AMIC1/ADC1, headset on AMIC2/ADC2
 # (amic2 of CLO), second (top) on AMIC4/ADC3. Controls of stock.
+# Capture gain: stock records with 'ADCn Volume' 6 to 12 and gets about 20 dB more from the
+# ADSP calibration, which is not loaded here. Measured on the phone, 'ADCn Volume' is 1.5 dB a
+# step and 'TX_DEC0 Volume' 1 dB a step, and with 8 and 84 (0 dB) speech is recorded some
+# 18 dB too low. So the paths record with the analog gain stock uses for voice recording and
+# make up the rest in the decimator: +6 dB and +12 dB.
+MIC_ADC = '12'
+MIC_DEC = '96'
+MIC_GAIN = '''        <ctl name="ADC%%s Volume" value="%s" />
+        <ctl name="TX_DEC0 Volume" value="%s" />
+''' % (MIC_ADC, MIC_DEC)
 AMIC_PATHS = '''    <!-- tucana: analog microphones, as in stock (amic1 main, amic4 top) -->
     <path name="amic1">
         <ctl name="TX DEC0 MUX" value="SWR_MIC" />
@@ -71,7 +82,7 @@ AMIC_PATHS = '''    <!-- tucana: analog microphones, as in stock (amic1 main, am
         <ctl name="TX_CDC_DMA_TX_3 Channels" value="One" />
         <ctl name="TX_AIF1_CAP Mixer DEC0" value="1" />
         <ctl name="ADC1_MIXER Switch" value="1" />
-    </path>
+''' + MIC_GAIN % '1' + '''    </path>
 
     <path name="amic4">
         <ctl name="TX DEC0 MUX" value="SWR_MIC" />
@@ -79,7 +90,7 @@ AMIC_PATHS = '''    <!-- tucana: analog microphones, as in stock (amic1 main, am
         <ctl name="TX_CDC_DMA_TX_3 Channels" value="One" />
         <ctl name="TX_AIF1_CAP Mixer DEC0" value="1" />
         <ctl name="ADC3_MIXER Switch" value="1" />
-    </path>
+''' + MIC_GAIN % '3' + '''    </path>
 
 '''
 # Device paths that point to a digital microphone in CLO: path -> (of CLO, of tucana). One
@@ -105,6 +116,10 @@ PATH_BEFORE = {
         '        <ctl name="HPHL Volume" value="%s" />\n' % HPH_VOLUME,
         '        <ctl name="HPHR Volume" value="%s" />\n' % HPH_VOLUME,
     ],
+    # amic2 is the path of CLO: same capture gain as the built-in microphones.
+    ('amic2', 'TX DEC0 MUX'): [
+        '        <!-- tucana: capture gain, no calibration loaded -->\n',
+    ] + (MIC_GAIN % '2').splitlines(True),
 }
 # Paths that CLO leaves empty and the HAL applies with the headphones: values of stock.
 PATH_FILL = {
