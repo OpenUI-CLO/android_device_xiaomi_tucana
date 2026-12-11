@@ -21,6 +21,7 @@
 #       gets from its calibration is set in the microphone paths;
 #     - handset: the earpiece of tucana hangs from the wcd937x (EAR), as in stock: device path
 #       taken from stock and one "<usecase> handset" path for each "<usecase> headphones";
+#       by default ear mode is off and the gain of its PA is at the bottom of the scale;
 #     - the ultrasound controls and paths of stock are appended, commented out (see the note
 #       written with them).
 #   audio_platform_info_intcodec.xml
@@ -126,6 +127,23 @@ PATH_FILL = {
     'hph-highquality-mode': [('RX_HPH_PWR_MODE', 'LOHIFI'), ('RX HPH Mode', 'CLS_H_LOHIFI')],
     'hph-lowpower-mode': [('RX_HPH_PWR_MODE', 'ULP'), ('RX HPH Mode', 'CLS_H_LOHIFI')],
 }
+# Earpiece (wcd937x, EAR). Items of 'EAR PA GAIN' in the kernel (wcd937x_ear_pa_gain_text),
+# loudest first; 'G_7P5_DB' is how it spells -7.5 dB. audio_route takes item 0, the loudest,
+# for a string it does not know, so every value written is checked against this list.
+EAR_PA_GAINS = (
+    'G_6_DB', 'G_4P5_DB', 'G_3_DB', 'G_1P5_DB', 'G_0_DB',
+    'G_M1P5_DB', 'G_M3_DB', 'G_M4P5_DB',
+    'G_M6_DB', 'G_7P5_DB', 'G_M9_DB',
+    'G_M10P5_DB', 'G_M12_DB', 'G_M13P5_DB',
+    'G_M15_DB', 'G_M16P5_DB', 'G_M18_DB',
+)
+EAR_MODES = ('OFF', 'ON')
+# Defaults. The kernel starts with the gain at the top: without a default a path that forgets
+# the gain would play there. Ear mode is a flag of the driver that stays as last written.
+EAR_GAIN_DEFAULT = 'G_M18_DB'
+EAR_MODE_DEFAULT = 'OFF'
+assert len(set(EAR_PA_GAINS)) == 17
+assert EAR_GAIN_DEFAULT in EAR_PA_GAINS and EAR_MODE_DEFAULT in EAR_MODES
 path_done = set()
 defaults_done = set()
 NO_WSA = 'no WSA881x'
@@ -283,7 +301,11 @@ defaults = '''
     <!-- tucana: the analog microphone inputs are off unless a path opens them (not in CLO) -->
     <ctl name="ADC1_MIXER Switch" value="0" />
     <ctl name="ADC3_MIXER Switch" value="0" />
-'''
+    <!-- tucana: earpiece. Ear mode off, as in stock, and the gain of its PA at the bottom of
+         the scale unless a path sets it: the kernel starts at the top (not in CLO) -->
+    <ctl name="RX_EAR Mode" value="%s" />
+    <ctl name="EAR PA GAIN" value="%s" />
+''' % (EAR_MODE_DEFAULT, EAR_GAIN_DEFAULT)
 key = '<mixer>\n'
 assert text.count(key) == 1
 text = text.replace(key, key + defaults, 1)
@@ -345,6 +367,12 @@ head = '''<!-- OpenUI, tucana: GENERATED from configs/msmsteppe/mixer_paths_idp.
 '''
 i = text.index('<mixer>')
 text = text[:i] + head + text[i:]
+# Earpiece: what the file really writes (commented lines aside), default first.
+ear_gains = re.findall(r'^[ \t]*<ctl name="EAR PA GAIN" value="([^"]*)"', text, re.M)
+ear_modes = re.findall(r'^[ \t]*<ctl name="RX_EAR Mode" value="([^"]*)"', text, re.M)
+assert len(ear_gains) == 2 and ear_gains[0] == EAR_GAIN_DEFAULT, ear_gains
+assert all(g in EAR_PA_GAINS for g in ear_gains), ear_gains
+assert ear_modes == [EAR_MODE_DEFAULT, 'ON'] and 'ON' in EAR_MODES, ear_modes
 open(out + '/mixer_paths_idp.xml', 'w', encoding='utf-8', newline='\n').write(text)
 
 # ------------------------------------------------------------ platform info

@@ -39,6 +39,10 @@
     <!-- tucana: the analog microphone inputs are off unless a path opens them (not in CLO) -->
     <ctl name="ADC1_MIXER Switch" value="0" />
     <ctl name="ADC3_MIXER Switch" value="0" />
+    <!-- tucana: earpiece. Ear mode off, as in stock, and the gain of its PA at the bottom of
+         the scale unless a path sets it: the kernel starts at the top (not in CLO) -->
+    <ctl name="RX_EAR Mode" value="OFF" />
+    <ctl name="EAR PA GAIN" value="G_M18_DB" />
     <!-- These are the initial mixer settings -->
     <ctl name="Voice Rx Device Mute" id="0" value="0" />
     <ctl name="Voice Rx Device Mute" id="1" value="-1" />
