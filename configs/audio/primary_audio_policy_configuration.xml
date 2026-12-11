@@ -3,15 +3,17 @@
      audio_policy_configuration.xml of AOSP (which adds r_submix, the volume tables of AOSP and
      nothing else).
 
-     Only what has been tested or is about to be tested is declared: the speaker and the wired
-     outputs of the 3.5 mm jack (headset, headphones, line), through one mixed PCM output, and
+     Only what has been tested or is about to be tested is declared: the speaker, the earpiece
+     and the wired outputs of the 3.5 mm jack (headset, headphones, line), through one mixed PCM
+     output, and
      the built-in and wired headset microphones, through one PCM input. On purpose there is
        - no compress offload, direct or MMAP output: their samples would not pass through
          out_write() of the HAL, where the speaker guard attenuates them (the HAL refuses those
          streams as well while the guard is on);
-       - no earpiece, USB or Bluetooth device: the policy never asks the HAL for them, so a
-         path that has not been tried on this kernel is never enabled. They come back one by
-         one;
+       - no USB or Bluetooth device: the policy never asks the HAL for them, so a path that
+         has not been tried on this kernel is never enabled. They come back one by one;
+       - no voice-call port: the earpiece is the default device for communication (VoIP), but
+         the mixer file has no voice-call paths for it;
        - no stereo, fast or MMAP input: one microphone per stream, 48 kHz mono. Other rates
          and channel counts are converted by AudioFlinger. The HAL records the source
          VOICE_COMMUNICATION through its VoIP front end (MultiMedia10) whatever the flags are;
@@ -20,11 +22,12 @@
      with persist.vendor.openui.audio_hal_stub.
 
      48 kHz stereo 16 bit is what the HAL of CLO opens for its primary output; the back end
-     of the speaker (PRI_MI2S_RX) runs at 48 kHz, 24 bits, the one of the jack
-     (RX_CDC_DMA_RX_0) at 48 kHz, 16 bits. -->
+     of the speaker (PRI_MI2S_RX) runs at 48 kHz, 24 bits, the one of the jack and of the
+     earpiece (RX_CDC_DMA_RX_0) at 48 kHz, 16 bits. -->
 <module name="primary" halVersion="3.0">
     <attachedDevices>
         <item>Speaker</item>
+        <item>Earpiece</item>
         <item>Built-In Mic</item>
         <item>Built-In Back Mic</item>
     </attachedDevices>
@@ -42,6 +45,8 @@
     <devicePorts>
         <devicePort tagName="Speaker" type="AUDIO_DEVICE_OUT_SPEAKER" role="sink">
         </devicePort>
+        <devicePort tagName="Earpiece" type="AUDIO_DEVICE_OUT_EARPIECE" role="sink">
+        </devicePort>
         <devicePort tagName="Wired Headset" type="AUDIO_DEVICE_OUT_WIRED_HEADSET" role="sink">
         </devicePort>
         <devicePort tagName="Wired Headphones" type="AUDIO_DEVICE_OUT_WIRED_HEADPHONE" role="sink">
@@ -57,6 +62,8 @@
     </devicePorts>
     <routes>
         <route type="mix" sink="Speaker"
+               sources="primary output"/>
+        <route type="mix" sink="Earpiece"
                sources="primary output"/>
         <route type="mix" sink="Wired Headset"
                sources="primary output"/>
