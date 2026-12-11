@@ -21,7 +21,8 @@
 #       gets from its calibration is set in the microphone paths;
 #     - handset: the earpiece of tucana hangs from the wcd937x (EAR), as in stock: device path
 #       taken from stock and one "<usecase> handset" path for each "<usecase> headphones";
-#       by default ear mode is off and the gain of its PA is at the bottom of the scale;
+#       by default ear mode is off and the gain of its PA is at the bottom of the scale; the
+#       path sets a fixed gain below the one of stock (no calibration is loaded);
 #     - the ultrasound controls and paths of stock are appended, commented out (see the note
 #       written with them).
 #   audio_platform_info_intcodec.xml
@@ -142,8 +143,13 @@ EAR_MODES = ('OFF', 'ON')
 # the gain would play there. Ear mode is a flag of the driver that stays as last written.
 EAR_GAIN_DEFAULT = 'G_M18_DB'
 EAR_MODE_DEFAULT = 'OFF'
+# Gain of the 'handset' path. Stock has G_6_DB, the top of the scale, with a calibration that
+# is not loaded here. Keep it different from the default: audio_route only writes a control
+# whose value changes, and that difference makes it write the gain at every enable and disable.
+EAR_GAIN_HANDSET = 'G_M6_DB'
 assert len(set(EAR_PA_GAINS)) == 17
 assert EAR_GAIN_DEFAULT in EAR_PA_GAINS and EAR_MODE_DEFAULT in EAR_MODES
+assert EAR_GAIN_HANDSET in EAR_PA_GAINS and EAR_GAIN_HANDSET != EAR_GAIN_DEFAULT
 path_done = set()
 defaults_done = set()
 NO_WSA = 'no WSA881x'
@@ -196,8 +202,18 @@ for l in src:
         cur_start = len(dst)
         dst.append(l)
         if cur == 'handset':
-            dst.append('        <!-- tucana: earpiece on the EAR output of the wcd937x, controls as in stock -->\n')
-            dst.extend(stock_path_body('mixer_paths_overlay_static.xml', 'handset'))
+            dst.append('        <!-- tucana: earpiece on the EAR output of the wcd937x, controls as in stock except the gain of the PA -->\n')
+            n_gain = 0
+            for b in stock_path_body('mixer_paths_overlay_static.xml', 'handset'):
+                mb = CTL.match(b)
+                if mb.group(2) == 'EAR PA GAIN':
+                    assert mb.group(4) == EAR_PA_GAINS[0], b
+                    dst.append('        <!-- tucana: stock has %s, the highest gain; no calibration loaded -->\n'
+                               % mb.group(4))
+                    b = '        <ctl name="EAR PA GAIN" value="%s" />\n' % EAR_GAIN_HANDSET
+                    n_gain += 1
+                dst.append(b)
+            assert n_gain == 1, n_gain
             skip_body = True
         if cur in PATH_FILL:
             dst.append('        <!-- tucana: as in stock; empty in CLO -->\n')
@@ -370,8 +386,7 @@ text = text[:i] + head + text[i:]
 # Earpiece: what the file really writes (commented lines aside), default first.
 ear_gains = re.findall(r'^[ \t]*<ctl name="EAR PA GAIN" value="([^"]*)"', text, re.M)
 ear_modes = re.findall(r'^[ \t]*<ctl name="RX_EAR Mode" value="([^"]*)"', text, re.M)
-assert len(ear_gains) == 2 and ear_gains[0] == EAR_GAIN_DEFAULT, ear_gains
-assert all(g in EAR_PA_GAINS for g in ear_gains), ear_gains
+assert ear_gains == [EAR_GAIN_DEFAULT, EAR_GAIN_HANDSET], ear_gains
 assert ear_modes == [EAR_MODE_DEFAULT, 'ON'] and 'ON' in EAR_MODES, ear_modes
 open(out + '/mixer_paths_idp.xml', 'w', encoding='utf-8', newline='\n').write(text)
 
