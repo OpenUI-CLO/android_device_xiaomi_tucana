@@ -398,6 +398,14 @@ HANDSETS = ('SND_DEVICE_OUT_HANDSET', 'SND_DEVICE_OUT_VOICE_HANDSET',
 # only the second one was tuned for this speaker. The other ids stay as in CLO until their
 # devices are brought up.
 ACDB_FROM_STOCK = ('SND_DEVICE_OUT_SPEAKER', 'SND_DEVICE_OUT_SPEAKER_REVERSE')
+# Devices that the file of CLO leaves at the default of the HAL and stock gives an id of its
+# own: wired and USB headphones and A2DP (10012), the headset microphone (10008) and the USB
+# headset microphone (10009). Added at the end of the list with the id read from stock.
+ACDB_MORE_FROM_STOCK = ('SND_DEVICE_IN_USB_HEADSET_MIC', 'SND_DEVICE_IN_HEADSET_MIC',
+                        'SND_DEVICE_OUT_HEADPHONES', 'SND_DEVICE_OUT_HEADPHONES_44_1',
+                        'SND_DEVICE_OUT_USB_HEADSET', 'SND_DEVICE_OUT_BT_A2DP',
+                        'SND_DEVICE_OUT_USB_HEADPHONES')
+ACDB_END = re.compile(r'^(\s*)</acdb_ids>\s*$')
 ACDB = re.compile(r'^(\s*)<device name="([^"]*)" acdb_id="(\d+)"\s*/>\s*$')
 stock_acdb = {}
 for l in open(stock + '/audio_platform_info_intcodec.xml', encoding='utf-8', errors='replace'):
@@ -412,9 +420,20 @@ MORE_TX = ('SND_DEVICE_IN_HEADSET_MIC_AEC', 'SND_DEVICE_IN_VOICE_REC_MIC_AEC',
            'SND_DEVICE_IN_VOICE_REC_MIC_AEC_NS', 'SND_DEVICE_IN_VOICE_REC_HEADSET_MIC')
 n_mic = 0
 n_acdb = 0
+n_more = 0
+clo_acdb = set()
 res = []
 for l in open(clo + '/audio_platform_info_intcodec.xml', encoding='utf-8'):
+    m = ACDB_END.match(l)
+    if m:
+        for d in ACDB_MORE_FROM_STOCK:
+            assert d not in clo_acdb, d
+            res.append('%s    <device name="%s" acdb_id="%s"/> <!-- tucana: as in stock; not in CLO -->\n'
+                       % (m.group(1), d, stock_acdb[d]))
+            n_more += 1
     m = ACDB.match(l)
+    if m:
+        clo_acdb.add(m.group(2))
     if m and m.group(2) in ACDB_FROM_STOCK:
         l = '%s<device name="%s" acdb_id="%s"/> <!-- tucana: as in stock; CLO has %s -->\n' % (
             m.group(1), m.group(2), stock_acdb[m.group(2)], m.group(3))
@@ -436,6 +455,7 @@ for l in open(clo + '/audio_platform_info_intcodec.xml', encoding='utf-8'):
                        % (m.group(1), d))
         n_mic += 1
 assert n_acdb == len(ACDB_FROM_STOCK), n_acdb
+assert n_more == len(ACDB_MORE_FROM_STOCK), n_more
 assert n_mic == 2, n_mic
 text = ''.join(res)
 note = '''    <!-- OpenUI, tucana: GENERATED from configs/msmsteppe/audio_platform_info_intcodec.xml of
@@ -445,9 +465,11 @@ note = '''    <!-- OpenUI, tucana: GENERATED from configs/msmsteppe/audio_platfo
          as in stock. Capture: input_mic_max_count is 1 (one microphone per stream for now) and
          four more capture devices are named on TX_CDC_DMA_TX_3.
          ACDB ids (h4-3c): SND_DEVICE_OUT_SPEAKER and _REVERSE take the 10011 of
-         stock; the rest are still the ones of CLO, to be reviewed device by device. The id
-         only matters with persist.vendor.openui.audio_acdb=1: without the loader nobody has
-         calibration for any id.
+         stock. The headphones, USB headset and A2DP devices (10012), the headset microphone
+         (10008) and the USB headset microphone (10009) take the ids of stock too, at the end
+         of acdb_ids. The rest are still the ones of CLO, to be reviewed device by device. The
+         id only matters with persist.vendor.openui.audio_acdb=1: without the loader nobody
+         has calibration for any id.
          Ultrasound proximity, kept for later (stock has these two devices; the HAL of CLO does
          not know them yet, so they stay as a note and are not deleted):
            device name="SND_DEVICE_OUT_ULTRASOUND" backend="handset" interface="RX_CDC_DMA_RX_0"

@@ -109,6 +109,13 @@
         <device name="SND_DEVICE_IN_UNPROCESSED_USB_HEADSET_HEX_MIC" acdb_id="162"/>
         <device name="SND_DEVICE_IN_VOCE_RECOG_USB_HEADSET_HEX_MIC" acdb_id="162"/>
         <device name="SND_DEVICE_IN_HANDSET_GENERIC_QMIC" acdb_id="157"/>
+        <device name="SND_DEVICE_IN_USB_HEADSET_MIC" acdb_id="10009"/> <!-- tucana: as in stock; not in CLO -->
+        <device name="SND_DEVICE_IN_HEADSET_MIC" acdb_id="10008"/> <!-- tucana: as in stock; not in CLO -->
+        <device name="SND_DEVICE_OUT_HEADPHONES" acdb_id="10012"/> <!-- tucana: as in stock; not in CLO -->
+        <device name="SND_DEVICE_OUT_HEADPHONES_44_1" acdb_id="10012"/> <!-- tucana: as in stock; not in CLO -->
+        <device name="SND_DEVICE_OUT_USB_HEADSET" acdb_id="10012"/> <!-- tucana: as in stock; not in CLO -->
+        <device name="SND_DEVICE_OUT_BT_A2DP" acdb_id="10012"/> <!-- tucana: as in stock; not in CLO -->
+        <device name="SND_DEVICE_OUT_USB_HEADPHONES" acdb_id="10012"/> <!-- tucana: as in stock; not in CLO -->
     </acdb_ids>
     <!-- OpenUI, tucana: GENERATED from configs/msmsteppe/audio_platform_info_intcodec.xml of
          the audio HAL of CLO by configs/audio/tools/gen_audio_xml.py. Differences: the speaker
@@ -117,9 +124,11 @@
          as in stock. Capture: input_mic_max_count is 1 (one microphone per stream for now) and
          four more capture devices are named on TX_CDC_DMA_TX_3.
          ACDB ids (h4-3c): SND_DEVICE_OUT_SPEAKER and _REVERSE take the 10011 of
-         stock; the rest are still the ones of CLO, to be reviewed device by device. The id
-         only matters with persist.vendor.openui.audio_acdb=1: without the loader nobody has
-         calibration for any id.
+         stock. The headphones, USB headset and A2DP devices (10012), the headset microphone
+         (10008) and the USB headset microphone (10009) take the ids of stock too, at the end
+         of acdb_ids. The rest are still the ones of CLO, to be reviewed device by device. The
+         id only matters with persist.vendor.openui.audio_acdb=1: without the loader nobody
+         has calibration for any id.
          Ultrasound proximity, kept for later (stock has these two devices; the HAL of CLO does
          not know them yet, so they stay as a note and are not deleted):
            device name="SND_DEVICE_OUT_ULTRASOUND" backend="handset" interface="RX_CDC_DMA_RX_0"
