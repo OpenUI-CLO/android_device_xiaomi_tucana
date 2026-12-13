@@ -177,7 +177,8 @@ PRODUCT_COPY_FILES += \
 #   - mixer_paths_idp.xml and audio_platform_info_intcodec.xml: the names the HAL looks for with
 #     the card "sm6150-idp-snd-card". Generated from the ones of CLO: configs/audio/tools.
 #     mixer_paths_idp_acdb.xml is the one it loads instead in a boot with the calibration: the
-#     same file without the capture gain of the microphone paths.
+#     same file without the capture gain of the microphone paths, and with the earpiece gain
+#     of stock (G_6_DB) in the handset path.
 #   - primary_audio_policy_configuration.xml: ours instead of the generic one of AOSP (the
 #     speaker, the 3.5 mm jack and the microphones, one mixed PCM output and one input; the
 #     reasons are in the file). audio_policy_configuration.xml

@@ -158,15 +158,16 @@ EAR_GAIN_DEFAULT = 'G_M18_DB'
 EAR_MODE_DEFAULT = 'OFF'
 # Gain of the 'handset' path. Stock has G_6_DB, the top of the scale, with its calibration.
 # Without the calibration (mixer_paths_idp.xml) the path plays 6 dB lower, at G_0_DB; the file
-# of the boots that load it (mixer_paths_idp_acdb.xml) has the gain of stock. Never above
-# G_6_DB. Keep both different from the default: audio_route only writes a control whose value
+# of the boots that load it (mixer_paths_idp_acdb.xml) has the gain of stock; a boot that
+# asks for the ACDB and does not get it initialised goes back to the plain file (HAL,
+# platform_init). Never above G_6_DB. Keep both different from the default: audio_route only writes a control whose value
 # changes, and that difference makes it write the gain at every enable and disable.
 EAR_GAIN_HANDSET = 'G_0_DB'
 EAR_GAIN_HANDSET_ACDB = 'G_6_DB'
 assert len(set(EAR_PA_GAINS)) == 17 and EAR_PA_GAINS[0] == 'G_6_DB'
 assert EAR_GAIN_DEFAULT in EAR_PA_GAINS and EAR_MODE_DEFAULT in EAR_MODES
 for g in (EAR_GAIN_HANDSET, EAR_GAIN_HANDSET_ACDB):
-    assert g in EAR_PA_GAINS and EAR_PA_GAINS.index(g) >= 0 and g != EAR_GAIN_DEFAULT, g
+    assert g in EAR_PA_GAINS and g != EAR_GAIN_DEFAULT, g
 # Index 0 is the loudest: the gain of the ACDB file is not lower than the one of the plain file.
 assert EAR_PA_GAINS.index(EAR_GAIN_HANDSET_ACDB) <= EAR_PA_GAINS.index(EAR_GAIN_HANDSET)
 assert EAR_GAIN_HANDSET_ACDB != EAR_GAIN_HANDSET
