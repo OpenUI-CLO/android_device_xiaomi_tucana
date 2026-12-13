@@ -232,6 +232,10 @@ PRODUCT_VENDOR_PROPERTIES += \
     vendor.audio.feature.fm.enable=false \
     vendor.audio.feature.hfp.enable=false \
     vendor.audio.feature.keep_alive.enable=false
+# OpenUI: AudioService sends the display rotation to the audio HAL only with this. The HAL keeps
+# its optional stereo with the earpiece (persist.vendor.openui.stereo_ear) to landscape.
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.audio.monitorRotation=true
 
 # Pantalla (V8): composer 2.4 de AOSP en passthrough, que carga hwcomposer.qcom; mapper, allocator y
 # gralloc de hardware/qcom/display. Las tres bibliotecas de commonsys/display las cargan tambien los
