@@ -47,6 +47,10 @@
          the scale unless a path sets it: the kernel starts at the top (not in CLO) -->
     <ctl name="RX_EAR Mode" value="OFF" />
     <ctl name="EAR PA GAIN" value="G_M18_DB" />
+    <!-- tucana: INT0 mix input closed and at its lowest gain unless a path opens it
+         (handset-stereo); written here so that every reset goes back to them (not in CLO) -->
+    <ctl name="RX INT0_2 MUX" value="ZERO" />
+    <ctl name="RX_RX0 Mix Digital Volume" value="0" />
     <!-- These are the initial mixer settings -->
     <ctl name="Voice Rx Device Mute" id="0" value="0" />
     <ctl name="Voice Rx Device Mute" id="1" value="-1" />
@@ -584,6 +588,12 @@
         <path name="deep-buffer-playback" />
     </path>
 
+    <path name="deep-buffer-playback speaker-and-handset-stereo">
+        <!-- tucana: stereo with the speaker (not in CLO) -->
+        <path name="deep-buffer-playback handset" />
+        <path name="deep-buffer-playback" />
+    </path>
+
     <path name="deep-buffer-playback speaker-safe-and-headphones">
         <path name="deep-buffer-playback headphones" />
         <path name="deep-buffer-playback" />
@@ -677,6 +687,12 @@
         <path name="low-latency-playback headphones" />
         <path name="low-latency-playback" />
     </path>
+
+    <path name="low-latency-playback speaker-and-handset-stereo">
+        <!-- tucana: stereo with the speaker (not in CLO) -->
+        <path name="low-latency-playback handset" />
+        <path name="low-latency-playback" />
+    </path>
     <path name="low-latency-playback speaker-safe-and-headphones">
         <path name="low-latency-playback headphones" />
         <path name="low-latency-playback" />
@@ -724,6 +740,12 @@
     <path name="audio-ull-playback speaker-and-headphones">
         <path name="audio-ull-playback" />
         <path name="audio-ull-playback headphones" />
+    </path>
+
+    <path name="audio-ull-playback speaker-and-handset-stereo">
+        <!-- tucana: stereo with the speaker (not in CLO) -->
+        <path name="audio-ull-playback handset" />
+        <path name="audio-ull-playback" />
     </path>
 
     <path name="audio-ull-playback speaker-safe-and-headphones">
@@ -2686,6 +2708,26 @@
         <!-- tucana, path of the IDP: <ctl name="EAR SPKR PA Gain" value="G_6_DB" /> -->
     </path>
 
+    <path name="handset-stereo">
+        <!-- tucana: earpiece as channel 1 of the stereo with the speaker; RX0 to the INT0 mix
+             input at -84 dB so that the two-channel port runs -->
+        <ctl name="RX_EAR Mode" value="ON" />
+        <ctl name="RX_MACRO RX0 MUX" value="AIF1_PB" />
+        <ctl name="RX_MACRO RX1 MUX" value="AIF1_PB" />
+        <ctl name="RX_CDC_DMA_RX_0 Channels" value="Two" />
+        <ctl name="RX INT0_1 MIX1 INP0" value="RX1" />
+        <ctl name="RX_RX0 Mix Digital Volume" value="0" />
+        <ctl name="RX INT0_2 MUX" value="RX0" />
+        <ctl name="RX_RX0 Digital Volume" value="84" />
+        <ctl name="RX_COMP1 Switch" value="0" />
+        <ctl name="RX_COMP2 Switch" value="0" />
+        <ctl name="HPHL_COMP Switch" value="0" />
+        <ctl name="RX INT0 DEM MUX" value="CLSH_DSM_OUT" />
+        <ctl name="EAR_RDAC Switch" value="1" />
+        <ctl name="RDAC3_MUX" value="RX1" />
+        <ctl name="EAR PA GAIN" value="G_M6_DB" />
+    </path>
+
     <path name="handset-mic">
         <path name="amic1" /> <!-- tucana: CLO has dmic3, no digital microphones here -->
     </path>
@@ -2795,6 +2837,12 @@
 
     <path name="speaker-and-headphones">
         <path name="headphones" />
+        <path name="speaker" />
+    </path>
+
+    <path name="speaker-and-handset-stereo">
+        <!-- tucana: stereo with the speaker (not in CLO) -->
+        <path name="handset-stereo" />
         <path name="speaker" />
     </path>
 

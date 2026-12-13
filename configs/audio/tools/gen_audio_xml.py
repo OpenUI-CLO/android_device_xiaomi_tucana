@@ -25,6 +25,10 @@
 #       by default ear mode is off and the gain of its PA is at the bottom of the scale; the
 #       path sets a fixed gain below the one of stock (no calibration is loaded; the file of
 #       the boots with the calibration has the gain of stock, below);
+#     - stereo with the speaker (optional, the HAL decides): device path "handset-stereo", the
+#       earpiece as the second channel at a gain below the one of "handset", and the
+#       "speaker-and-handset-stereo" paths of deep-buffer, low-latency and ull playback; the
+#       INT0 mix input it uses is closed by default;
 #     - the ultrasound controls and paths of stock are appended, commented out (see the note
 #       written with them).
 #   mixer_paths_idp_acdb.xml
@@ -35,6 +39,7 @@
 #   audio_platform_info_intcodec.xml
 #     - interface WSA_CDC_DMA_RX_0 becomes PRI_MI2S_RX; the handset devices go to
 #       backend "handset" on RX_CDC_DMA_RX_0;
+#     - the two devices of the stereo with the speaker, which CLO does not have;
 #     - input_mic_max_count 1 and the capture devices that had no back end.
 #
 # Use:  gen_audio_xml.py <clo configs/msmsteppe> <stock vendor/etc> <output dir>
@@ -176,6 +181,56 @@ EAR_NOTE_HANDSET_ACDB = '        <!-- tucana: earpiece on the EAR output of the 
 EAR_GAIN_NOTE = '        <!-- tucana: stock has G_6_DB, the highest gain, with its calibration; not loaded here -->\n'
 EAR_GAIN_NOTE_ACDB = '        <!-- tucana: G_6_DB as in stock; these boots load its calibration -->\n'
 EAR_GAIN_LINE = '        <ctl name="EAR PA GAIN" value="%s" />\n'
+# OpenUI: stereo with the speaker. The HAL device speaker-and-handset-stereo splits into the
+# speaker (PRI_MI2S_RX, channel 0) and handset-stereo (RX_CDC_DMA_RX_0 at two channels, the
+# earpiece plays channel 1). The port only runs with both channels read, so RX0 goes to the INT0
+# mix input at its lowest gain (-84 dB, 'RX_RX0 Mix Digital Volume' 0). Controls of 'handset'
+# plus the ones of that mix input; 'HPHL_COMP Switch' 0 because a compander on it makes the
+# kernel ignore 'EAR PA GAIN'. Gain: the same in both files (the HAL never picks the device in
+# the boots with the ACDB), never louder than 'handset' of the plain file, never above G_6_DB,
+# and different from the default (see above).
+EAR_GAIN_STEREO = 'G_M6_DB'
+assert EAR_GAIN_STEREO in EAR_PA_GAINS and EAR_GAIN_STEREO != EAR_GAIN_DEFAULT
+assert EAR_PA_GAINS.index(EAR_GAIN_STEREO) >= EAR_PA_GAINS.index(EAR_GAIN_HANDSET)
+assert EAR_PA_GAINS.index(EAR_GAIN_STEREO) >= EAR_PA_GAINS.index('G_6_DB')
+MIX_MUX = 'RX INT0_2 MUX'
+MIX_VOL = 'RX_RX0 Mix Digital Volume'
+MIX_VOL_MIN = '0'
+STEREO_DEV = 'handset-stereo'
+STEREO_COMBO = 'speaker-and-handset-stereo'
+STEREO_PATH = ('''    <path name="%s">
+        <!-- tucana: earpiece as channel 1 of the stereo with the speaker; RX0 to the INT0 mix
+             input at -84 dB so that the two-channel port runs -->
+        <ctl name="RX_EAR Mode" value="ON" />
+        <ctl name="RX_MACRO RX0 MUX" value="AIF1_PB" />
+        <ctl name="RX_MACRO RX1 MUX" value="AIF1_PB" />
+        <ctl name="RX_CDC_DMA_RX_0 Channels" value="Two" />
+        <ctl name="RX INT0_1 MIX1 INP0" value="RX1" />
+        <ctl name="%s" value="%s" />
+        <ctl name="%s" value="RX0" />
+        <ctl name="RX_RX0 Digital Volume" value="84" />
+        <ctl name="RX_COMP1 Switch" value="0" />
+        <ctl name="RX_COMP2 Switch" value="0" />
+        <ctl name="HPHL_COMP Switch" value="0" />
+        <ctl name="RX INT0 DEM MUX" value="CLSH_DSM_OUT" />
+        <ctl name="EAR_RDAC Switch" value="1" />
+        <ctl name="RDAC3_MUX" value="RX1" />
+''' % (STEREO_DEV, MIX_VOL, MIX_VOL_MIN, MIX_MUX)
+    + EAR_GAIN_LINE % EAR_GAIN_STEREO + '    </path>\n')
+STEREO_NOTE = '        <!-- tucana: stereo with the speaker (not in CLO) -->\n'
+STEREO_COMBO_PATH = ('''    <path name="%s">
+''' + STEREO_NOTE + '''        <path name="%s" />
+        <path name="speaker" />
+    </path>
+''') % (STEREO_COMBO, STEREO_DEV)
+# Use cases the HAL may play on the combination (they go through out_write).
+STEREO_USECASES = ('deep-buffer-playback', 'low-latency-playback', 'audio-ull-playback')
+STEREO_UC_PATH = '''    <path name="%s %s">
+''' + STEREO_NOTE + '''        <path name="%s handset" />
+        <path name="%s" />
+    </path>
+'''
+stereo_done = []
 path_done = set()
 defaults_done = set()
 NO_WSA = 'no WSA881x'
@@ -256,6 +311,22 @@ for l in src:
                 dst.append(body[0].replace(cur, twin))
                 dst.extend(body[1:])
                 names.add(twin)
+        # Stereo paths, each after the ones it includes.
+        stereo_add = None
+        uc = cur[:-len(' speaker-and-headphones')]
+        if cur == 'handset':
+            stereo_add = (STEREO_DEV, STEREO_PATH)
+        elif cur == 'speaker-and-headphones':
+            stereo_add = (STEREO_COMBO, STEREO_COMBO_PATH)
+        elif cur.endswith(' speaker-and-headphones') and uc in STEREO_USECASES:
+            assert uc in names and uc + ' handset' in names, uc
+            stereo_add = (uc + ' ' + STEREO_COMBO, STEREO_UC_PATH % (uc, STEREO_COMBO, uc, uc))
+        if stereo_add:
+            assert stereo_add[0] not in names, stereo_add[0]
+            names.add(stereo_add[0])
+            stereo_done.append(stereo_add[0])
+            dst.append('\n')
+            dst.append(stereo_add[1])
         cur = None
         skip_body = False
         continue
@@ -324,6 +395,7 @@ assert defaults_done == set(DEFAULTS), set(DEFAULTS) - defaults_done
 assert len(ec_off) == 4, ec_off
 path_want = set(PATH_FILL) | set(PATH_BEFORE) | set(MIC_PATHS) | {'amic'} | {(p, n) for p in PATH_VALUES for n in PATH_VALUES[p]}
 assert path_done == path_want, path_want ^ path_done
+assert stereo_done == [u + ' ' + STEREO_COMBO for u in STEREO_USECASES] + [STEREO_DEV, STEREO_COMBO], stereo_done
 text =''.join(dst)
 # With a compander on, the gain of the PA no longer comes from 'HPHL/HPHR Volume'.
 for l in text.split('\n'):
@@ -346,7 +418,11 @@ defaults = '''
          the scale unless a path sets it: the kernel starts at the top (not in CLO) -->
     <ctl name="RX_EAR Mode" value="%s" />
     <ctl name="EAR PA GAIN" value="%s" />
-''' % (EAR_MODE_DEFAULT, EAR_GAIN_DEFAULT)
+    <!-- tucana: INT0 mix input closed and at its lowest gain unless a path opens it
+         (handset-stereo); written here so that every reset goes back to them (not in CLO) -->
+    <ctl name="%s" value="ZERO" />
+    <ctl name="%s" value="%s" />
+''' % (EAR_MODE_DEFAULT, EAR_GAIN_DEFAULT, MIX_MUX, MIX_VOL, MIX_VOL_MIN)
 key = '<mixer>\n'
 assert text.count(key) == 1
 text = text.replace(key, key + defaults, 1)
@@ -411,8 +487,21 @@ text = text[:i] + head + text[i:]
 # Earpiece: what the file really writes (commented lines aside), default first.
 ear_gains = re.findall(r'^[ \t]*<ctl name="EAR PA GAIN" value="([^"]*)"', text, re.M)
 ear_modes = re.findall(r'^[ \t]*<ctl name="RX_EAR Mode" value="([^"]*)"', text, re.M)
-assert ear_gains == [EAR_GAIN_DEFAULT, EAR_GAIN_HANDSET], ear_gains
-assert ear_modes == [EAR_MODE_DEFAULT, 'ON'] and 'ON' in EAR_MODES, ear_modes
+assert ear_gains == [EAR_GAIN_DEFAULT, EAR_GAIN_HANDSET, EAR_GAIN_STEREO], ear_gains
+assert ear_modes == [EAR_MODE_DEFAULT, 'ON', 'ON'] and 'ON' in EAR_MODES, ear_modes
+# The INT0 mix input: written only by the defaults and by handset-stereo, volume before mux.
+mix, cur = [], None
+for l in text.split('\n'):
+    m = PATH_OPEN.match(l)
+    if m and cur is None:
+        cur = m.group(1)
+    elif PATH_CLOSE.match(l):
+        cur = None
+    mc = CTL.match(l)
+    if mc and mc.group(2) in (MIX_MUX, MIX_VOL):
+        mix.append((cur, mc.group(2), mc.group(4)))
+assert mix == [(None, MIX_MUX, 'ZERO'), (None, MIX_VOL, MIX_VOL_MIN),
+               (STEREO_DEV, MIX_VOL, MIX_VOL_MIN), (STEREO_DEV, MIX_MUX, 'RX0')], mix
 open(out + '/mixer_paths_idp.xml', 'w', encoding='utf-8', newline='\n').write(text)
 
 # ------------------------------------- mixer paths of the boots with the ACDB
@@ -477,7 +566,7 @@ for l in acdb:
     assert not (mc and re.match(r'^(RX_COMP\d|HPH[LR]_COMP) Switch$', mc.group(2))
                 and mc.group(4) != '0'), l
 assert re.findall(r'^[ \t]*<ctl name="EAR PA GAIN" value="([^"]*)"', text_acdb, re.M) == [
-    EAR_GAIN_DEFAULT, EAR_GAIN_HANDSET_ACDB]
+    EAR_GAIN_DEFAULT, EAR_GAIN_HANDSET_ACDB, EAR_GAIN_STEREO]
 assert re.findall(r'^[ \t]*<ctl name="RX_EAR Mode" value="([^"]*)"', text_acdb, re.M) == ear_modes
 head_acdb = '''<!-- OpenUI, tucana: GENERATED from configs/msmsteppe/mixer_paths_idp.xml of the audio HAL of
      CLO by configs/audio/tools/gen_audio_xml.py; change the generator, not this file. Every
@@ -519,6 +608,12 @@ for l in open(stock + '/audio_platform_info_intcodec.xml', encoding='utf-8', err
 MORE_TX_AFTER = 'SND_DEVICE_IN_HEADSET_MIC_FLUENCE'
 MORE_TX = ('SND_DEVICE_IN_HEADSET_MIC_AEC', 'SND_DEVICE_IN_VOICE_REC_MIC_AEC',
            'SND_DEVICE_IN_VOICE_REC_MIC_AEC_NS', 'SND_DEVICE_IN_VOICE_REC_HEADSET_MIC')
+# Stereo with the speaker: the combination and its earpiece leg, which takes the back end of the
+# handset. The HAL must know both names before this file is installed.
+MORE_RX_AFTER = 'SND_DEVICE_OUT_SPEAKER_AND_ANC_HEADSET'
+MORE_RX = (('SND_DEVICE_OUT_SPEAKER_AND_HANDSET_STEREO', STEREO_COMBO, 'PRI_MI2S_RX-and-RX_CDC_DMA_RX_0'),
+           ('SND_DEVICE_OUT_HANDSET_STEREO', 'handset', 'RX_CDC_DMA_RX_0'))
+n_rx = 0
 n_mic = 0
 n_acdb = 0
 n_more = 0
@@ -555,6 +650,14 @@ for l in open(clo + '/audio_platform_info_intcodec.xml', encoding='utf-8'):
             res.append('%s<device name="%s" interface="TX_CDC_DMA_TX_3"/> <!-- tucana: not in CLO -->\n'
                        % (m.group(1), d))
         n_mic += 1
+    if m and m.group(2) == MORE_RX_AFTER:
+        for d, b, i in MORE_RX:
+            res.append('%s<device name="%s" backend="%s" interface="%s"/> <!-- tucana: not in CLO -->\n'
+                       % (m.group(1), d, b, i))
+        n_rx += 1
+assert n_rx == 1, n_rx
+for d, _, _ in MORE_RX:
+    assert sum(1 for l in res if '"%s"' % d in l) == 1, d
 assert n_acdb == len(ACDB_FROM_STOCK), n_acdb
 assert n_more == len(ACDB_MORE_FROM_STOCK), n_more
 assert n_mic == 2, n_mic
@@ -564,7 +667,9 @@ note = '''    <!-- OpenUI, tucana: GENERATED from configs/msmsteppe/audio_platfo
          devices use the back end PRI_MI2S_RX (TFA9874) instead of WSA_CDC_DMA_RX_0, and the
          handset devices use backend "handset" on RX_CDC_DMA_RX_0 (earpiece on the wcd937x), both
          as in stock. Capture: input_mic_max_count is 1 (one microphone per stream for now) and
-         four more capture devices are named on TX_CDC_DMA_TX_3.
+         four more capture devices are named on TX_CDC_DMA_TX_3. Two devices that CLO does not
+         have, for the optional stereo with the speaker: SND_DEVICE_OUT_SPEAKER_AND_HANDSET_STEREO
+         and its earpiece leg SND_DEVICE_OUT_HANDSET_STEREO (backend "handset").
          ACDB ids (h4-3c): SND_DEVICE_OUT_SPEAKER and _REVERSE take the 10011 of
          stock. The headphones, USB headset and A2DP devices (10012), the headset microphone
          (10008) and the USB headset microphone (10009) take the ids of stock too, at the end

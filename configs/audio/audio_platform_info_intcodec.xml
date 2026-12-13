@@ -122,7 +122,9 @@
          devices use the back end PRI_MI2S_RX (TFA9874) instead of WSA_CDC_DMA_RX_0, and the
          handset devices use backend "handset" on RX_CDC_DMA_RX_0 (earpiece on the wcd937x), both
          as in stock. Capture: input_mic_max_count is 1 (one microphone per stream for now) and
-         four more capture devices are named on TX_CDC_DMA_TX_3.
+         four more capture devices are named on TX_CDC_DMA_TX_3. Two devices that CLO does not
+         have, for the optional stereo with the speaker: SND_DEVICE_OUT_SPEAKER_AND_HANDSET_STEREO
+         and its earpiece leg SND_DEVICE_OUT_HANDSET_STEREO (backend "handset").
          ACDB ids (h4-3c): SND_DEVICE_OUT_SPEAKER and _REVERSE take the 10011 of
          stock. The headphones, USB headset and A2DP devices (10012), the headset microphone
          (10008) and the USB headset microphone (10009) take the ids of stock too, at the end
@@ -147,6 +149,8 @@
         <device name="SND_DEVICE_OUT_SPEAKER_AND_HEADPHONES_HIFI_FILTER" backend="speaker-and-headphones" interface="PRI_MI2S_RX-and-RX_CDC_DMA_RX_0"/>
         <device name="SND_DEVICE_OUT_SPEAKER_AND_LINE" backend="speaker-and-headphones" interface="PRI_MI2S_RX-and-RX_CDC_DMA_RX_0"/>
         <device name="SND_DEVICE_OUT_SPEAKER_AND_ANC_HEADSET" backend="speaker-and-headphones" interface="PRI_MI2S_RX-and-RX_CDC_DMA_RX_0"/>
+        <device name="SND_DEVICE_OUT_SPEAKER_AND_HANDSET_STEREO" backend="speaker-and-handset-stereo" interface="PRI_MI2S_RX-and-RX_CDC_DMA_RX_0"/> <!-- tucana: not in CLO -->
+        <device name="SND_DEVICE_OUT_HANDSET_STEREO" backend="handset" interface="RX_CDC_DMA_RX_0"/> <!-- tucana: not in CLO -->
         <device name="SND_DEVICE_OUT_VOICE_HEADPHONES" backend="headphones" interface="RX_CDC_DMA_RX_0"/>
         <device name="SND_DEVICE_OUT_VOICE_ANC_HEADSET" backend="headphones" interface="RX_CDC_DMA_RX_0"/>
         <device name="SND_DEVICE_OUT_VOICE_LINE" backend="headphones" interface="RX_CDC_DMA_RX_0"/>
