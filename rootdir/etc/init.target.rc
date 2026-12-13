@@ -226,6 +226,17 @@ on early-boot
 on early-boot
     setprop ro.vendor.openui.audio_acdb_cut_boot ${persist.vendor.openui.audio_acdb_cut:-full}
 
+# OpenUI: the speaker guard of the boots with the ACDB switch at 1, in dB of attenuation for each
+# kind of output: speaker (12 to 60), earpiece and wired headphones (0 to 60). Unset: 60, which
+# cannot be heard. The HAL reads these copies only, once, and takes anything that is not a plain
+# number within the range as 60: like the switch, a setprop only counts after a reboot, so one
+# step down is one setprop and one reboot, and a HAL that starts again keeps the level of its boot.
+# Not used without the ACDB (that is persist.vendor.openui.spk_guard_db).
+on early-boot
+    setprop ro.vendor.openui.guard_acdb_spk_boot ${persist.vendor.openui.guard_acdb_spk_db:-60}
+    setprop ro.vendor.openui.guard_acdb_ear_boot ${persist.vendor.openui.guard_acdb_ear_db:-60}
+    setprop ro.vendor.openui.guard_acdb_hph_boot ${persist.vendor.openui.guard_acdb_hph_db:-60}
+
 # OpenUI (H4, h4-3b): which audio HAL the service loads. hw_get_module() looks at
 # ro.hardware.audio.primary before ro.hardware, ro.product.board and ro.board.platform; unset, it
 # ends in audio.primary.sm6150 (the real HAL); "default" is audio.primary.default, the stub of

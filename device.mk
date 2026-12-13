@@ -182,13 +182,16 @@ PRODUCT_COPY_FILES += \
 #     speaker, the 3.5 mm jack and the microphones, one mixed PCM output and one input; the
 #     reasons are in the file). audio_policy_configuration.xml
 #     and the volume tables are still the generic ones.
-# Level: the speaker has no protection yet, so the HAL attenuates every stream by a fixed 24 dB
-# (speaker guard, hal/audio_hw.c; persist.vendor.openui.spk_guard_db), on top of the cap of the
-# amplifier driver. LEEME.md, h4-3b. There is no boot sound in this product.
+# Level: the speaker has no protection yet, so the HAL scales every stream itself (speaker guard,
+# hal/audio_hw.c) on top of the cap of the amplifier driver (configs/modules.options):
+# persist.vendor.openui.spk_guard_db, 0 to 60 dB of attenuation, 0 when unset, and never less
+# than 24 dB when the cap cannot be read or is above 31. There is no boot sound in this product.
 # Calibration (h4-3c): libacdbloader and the .acdb files of MIUI come with the blobs
 # (proprietary-files.txt) and the HAL only loads them with persist.vendor.openui.audio_acdb=1,
 # which nothing here sets: this image boots without calibration, as h4-3b did. With the property
-# the guard goes up to 36 dB (persist.vendor.openui.spk_guard_acdb_db). LEEME.md, h4-3c.
+# the guard has a figure per kind of output, each 60 dB unless set and read once per boot:
+# persist.vendor.openui.guard_acdb_spk_db (12 to 60), guard_acdb_ear_db and guard_acdb_hph_db
+# (0 to 60); any other output stays at 60 dB (init.target.rc).
 PRODUCT_PACKAGES += \
     audio.primary.sm6150:64 \
     libsndmonitor:64
