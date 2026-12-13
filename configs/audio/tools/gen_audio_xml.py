@@ -23,13 +23,15 @@
 #     - handset: the earpiece of tucana hangs from the wcd937x (EAR), as in stock: device path
 #       taken from stock and one "<usecase> handset" path for each "<usecase> headphones";
 #       by default ear mode is off and the gain of its PA is at the bottom of the scale; the
-#       path sets a fixed gain below the one of stock (no calibration is loaded);
+#       path sets a fixed gain below the one of stock (no calibration is loaded; the file of
+#       the boots with the calibration has the gain of stock, below);
 #     - the ultrasound controls and paths of stock are appended, commented out (see the note
 #       written with them).
 #   mixer_paths_idp_acdb.xml
 #     - the file the HAL loads instead when the boot asks for the ADSP calibration
 #       (persist.vendor.openui.audio_acdb=1): mixer_paths_idp.xml without the capture gain of
-#       the microphone paths, and nothing else. Every output control is the same in both.
+#       the microphone paths, and with the gain of stock for the PA of the earpiece in the
+#       'handset' path. Nothing else differs; every other output control is the same in both.
 #   audio_platform_info_intcodec.xml
 #     - interface WSA_CDC_DMA_RX_0 becomes PRI_MI2S_RX; the handset devices go to
 #       backend "handset" on RX_CDC_DMA_RX_0;
@@ -154,13 +156,25 @@ EAR_MODES = ('OFF', 'ON')
 # the gain would play there. Ear mode is a flag of the driver that stays as last written.
 EAR_GAIN_DEFAULT = 'G_M18_DB'
 EAR_MODE_DEFAULT = 'OFF'
-# Gain of the 'handset' path. Stock has G_6_DB, the top of the scale, with a calibration that
-# is not loaded here. Keep it different from the default: audio_route only writes a control
-# whose value changes, and that difference makes it write the gain at every enable and disable.
-EAR_GAIN_HANDSET = 'G_M6_DB'
-assert len(set(EAR_PA_GAINS)) == 17
+# Gain of the 'handset' path. Stock has G_6_DB, the top of the scale, with its calibration.
+# Without the calibration (mixer_paths_idp.xml) the path plays 6 dB lower, at G_0_DB; the file
+# of the boots that load it (mixer_paths_idp_acdb.xml) has the gain of stock. Never above
+# G_6_DB. Keep both different from the default: audio_route only writes a control whose value
+# changes, and that difference makes it write the gain at every enable and disable.
+EAR_GAIN_HANDSET = 'G_0_DB'
+EAR_GAIN_HANDSET_ACDB = 'G_6_DB'
+assert len(set(EAR_PA_GAINS)) == 17 and EAR_PA_GAINS[0] == 'G_6_DB'
 assert EAR_GAIN_DEFAULT in EAR_PA_GAINS and EAR_MODE_DEFAULT in EAR_MODES
-assert EAR_GAIN_HANDSET in EAR_PA_GAINS and EAR_GAIN_HANDSET != EAR_GAIN_DEFAULT
+for g in (EAR_GAIN_HANDSET, EAR_GAIN_HANDSET_ACDB):
+    assert g in EAR_PA_GAINS and EAR_PA_GAINS.index(g) >= 0 and g != EAR_GAIN_DEFAULT, g
+# Index 0 is the loudest: the gain of the ACDB file is not lower than the one of the plain file.
+assert EAR_PA_GAINS.index(EAR_GAIN_HANDSET_ACDB) <= EAR_PA_GAINS.index(EAR_GAIN_HANDSET)
+assert EAR_GAIN_HANDSET_ACDB != EAR_GAIN_HANDSET
+EAR_NOTE_HANDSET = '        <!-- tucana: earpiece on the EAR output of the wcd937x, controls as in stock except the gain of the PA -->\n'
+EAR_NOTE_HANDSET_ACDB = '        <!-- tucana: earpiece on the EAR output of the wcd937x, controls as in stock -->\n'
+EAR_GAIN_NOTE = '        <!-- tucana: stock has G_6_DB, the highest gain, with its calibration; not loaded here -->\n'
+EAR_GAIN_NOTE_ACDB = '        <!-- tucana: G_6_DB as in stock; these boots load its calibration -->\n'
+EAR_GAIN_LINE = '        <ctl name="EAR PA GAIN" value="%s" />\n'
 path_done = set()
 defaults_done = set()
 NO_WSA = 'no WSA881x'
@@ -213,15 +227,14 @@ for l in src:
         cur_start = len(dst)
         dst.append(l)
         if cur == 'handset':
-            dst.append('        <!-- tucana: earpiece on the EAR output of the wcd937x, controls as in stock except the gain of the PA -->\n')
+            dst.append(EAR_NOTE_HANDSET)
             n_gain = 0
             for b in stock_path_body('mixer_paths_overlay_static.xml', 'handset'):
                 mb = CTL.match(b)
                 if mb.group(2) == 'EAR PA GAIN':
-                    assert mb.group(4) == EAR_PA_GAINS[0], b
-                    dst.append('        <!-- tucana: stock has %s, the highest gain; no calibration loaded -->\n'
-                               % mb.group(4))
-                    b = '        <ctl name="EAR PA GAIN" value="%s" />\n' % EAR_GAIN_HANDSET
+                    assert mb.group(4) == EAR_PA_GAINS[0] == EAR_GAIN_HANDSET_ACDB, b
+                    dst.append(EAR_GAIN_NOTE)
+                    b = EAR_GAIN_LINE % EAR_GAIN_HANDSET
                     n_gain += 1
                 dst.append(b)
             assert n_gain == 1, n_gain
@@ -403,13 +416,18 @@ open(out + '/mixer_paths_idp.xml', 'w', encoding='utf-8', newline='\n').write(te
 
 # ------------------------------------- mixer paths of the boots with the ACDB
 # The file above minus the capture gain of the three microphone paths: two <ctl> lines in each
-# and the note of amic2. Nothing else may differ, so that loading the wrong one of the two can
-# only move the capture level, never an output.
+# and the note of amic2. The only other change is the gain of the earpiece in the 'handset'
+# path, the one of stock, with its two notes. Nothing else may differ, so that loading the
+# wrong one of the two can only move the capture level and the level of the earpiece (at most
+# to the gain of stock), never another output.
 plain = text.splitlines(True)
 mic_gain = {'amic1': (MIC_GAIN % '1').splitlines(True),
             'amic2': (MIC_GAIN % '2').splitlines(True),
             'amic4': (MIC_GAIN % '3').splitlines(True)}
-acdb, dropped, cur = [], [], None
+ear_swap = {EAR_NOTE_HANDSET: EAR_NOTE_HANDSET_ACDB,
+            EAR_GAIN_NOTE: EAR_GAIN_NOTE_ACDB,
+            EAR_GAIN_LINE % EAR_GAIN_HANDSET: EAR_GAIN_LINE % EAR_GAIN_HANDSET_ACDB}
+acdb, dropped, swapped, cur = [], [], [], None
 for l in plain:
     m = PATH_OPEN.match(l)
     if m and cur is None:
@@ -419,15 +437,26 @@ for l in plain:
     if cur in mic_gain and (l in mic_gain[cur] or l == MIC_GAIN_NOTE):
         dropped.append(l)
         continue
+    if cur == 'handset' and l in ear_swap:
+        swapped.append(l)
+        l = ear_swap[l]
     acdb.append(l)
 want = sorted(sum(mic_gain.values(), []) + [MIC_GAIN_NOTE])
 assert len(want) == 7 and sorted(dropped) == want, dropped
 assert sum(1 for l in dropped if CTL.match(l)) == 6
-# As multisets of lines: plain minus ACDB is those seven lines, ACDB minus plain is nothing.
+assert sorted(swapped) == sorted(ear_swap), swapped
+# As multisets of lines: plain minus ACDB is those seven lines and the three of the earpiece,
+# ACDB minus plain is the three of the earpiece of the ACDB file.
 rest = list(plain)
+extra = []
 for l in acdb:
-    rest.remove(l)
-assert sorted(rest) == want, rest
+    if l in rest:
+        rest.remove(l)
+    else:
+        extra.append(l)
+assert sorted(rest) == sorted(want + list(ear_swap)), rest
+assert sorted(extra) == sorted(ear_swap.values()), extra
+assert sum(1 for l in extra if CTL.match(l)) == 1
 # No gain is left in the microphone paths, and the default values are the idle ones.
 cur = None
 for l in acdb:
@@ -446,14 +475,16 @@ for l in acdb:
     mc = CTL.match(l)
     assert not (mc and re.match(r'^(RX_COMP\d|HPH[LR]_COMP) Switch$', mc.group(2))
                 and mc.group(4) != '0'), l
-assert re.findall(r'^[ \t]*<ctl name="EAR PA GAIN" value="([^"]*)"', text_acdb, re.M) == ear_gains
+assert re.findall(r'^[ \t]*<ctl name="EAR PA GAIN" value="([^"]*)"', text_acdb, re.M) == [
+    EAR_GAIN_DEFAULT, EAR_GAIN_HANDSET_ACDB]
 assert re.findall(r'^[ \t]*<ctl name="RX_EAR Mode" value="([^"]*)"', text_acdb, re.M) == ear_modes
 head_acdb = '''<!-- OpenUI, tucana: GENERATED from configs/msmsteppe/mixer_paths_idp.xml of the audio HAL of
      CLO by configs/audio/tools/gen_audio_xml.py; change the generator, not this file. Every
      line that differs from CLO carries a "tucana" note.
      This is the file of the boots that load the ADSP calibration: mixer_paths_idp.xml without
      the capture gain of the microphone paths (amic1, amic2, amic4), which the calibration
-     brings. Nothing else differs between the two files. -->
+     brings, and with the gain of stock for the earpiece in the "handset" path. Nothing else
+     differs between the two files. -->
 '''
 assert text_acdb.count(head) == 1
 text_acdb = text_acdb.replace(head, head_acdb, 1)
