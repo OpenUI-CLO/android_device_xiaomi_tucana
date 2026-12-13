@@ -18,13 +18,18 @@
 #       turns a compander of the headphones on;
 #     - microphones: paths amic1 and amic4 of stock; handset-mic and speaker-mic use the main
 #       analog microphone instead of the digital ones of the IDP; the capture gain that stock
-#       gets from its calibration is set in the microphone paths;
+#       gets from its calibration is set in the microphone paths (not in the file of the boots
+#       with the calibration, below);
 #     - handset: the earpiece of tucana hangs from the wcd937x (EAR), as in stock: device path
 #       taken from stock and one "<usecase> handset" path for each "<usecase> headphones";
 #       by default ear mode is off and the gain of its PA is at the bottom of the scale; the
 #       path sets a fixed gain below the one of stock (no calibration is loaded);
 #     - the ultrasound controls and paths of stock are appended, commented out (see the note
 #       written with them).
+#   mixer_paths_idp_acdb.xml
+#     - the file the HAL loads instead when the boot asks for the ADSP calibration
+#       (persist.vendor.openui.audio_acdb=1): mixer_paths_idp.xml without the capture gain of
+#       the microphone paths, and nothing else. Every output control is the same in both.
 #   audio_platform_info_intcodec.xml
 #     - interface WSA_CDC_DMA_RX_0 becomes PRI_MI2S_RX; the handset devices go to
 #       backend "handset" on RX_CDC_DMA_RX_0;
@@ -72,8 +77,14 @@ DEFAULTS = {
 # step and 'TX_DEC0 Volume' 1 dB a step, and with 8 and 84 (0 dB) speech is recorded some
 # 18 dB too low. So the paths record with the analog gain stock uses for voice recording and
 # make up the rest in the decimator: +6 dB and +12 dB.
+# With the calibration loaded the ADSP adds its own gain on top (measured: 23 to 27 dB more at
+# a moderate level, full scale at a high one), so the file of those boots leaves these lines
+# out and the paths record at the idle values, 8 and 84.
 MIC_ADC = '12'
 MIC_DEC = '96'
+MIC_ADC_IDLE = '8'
+MIC_DEC_IDLE = '84'
+MIC_GAIN_NOTE = '        <!-- tucana: capture gain, no calibration loaded -->\n'
 MIC_GAIN = '''        <ctl name="ADC%%s Volume" value="%s" />
         <ctl name="TX_DEC0 Volume" value="%s" />
 ''' % (MIC_ADC, MIC_DEC)
@@ -120,7 +131,7 @@ PATH_BEFORE = {
     ],
     # amic2 is the path of CLO: same capture gain as the built-in microphones.
     ('amic2', 'TX DEC0 MUX'): [
-        '        <!-- tucana: capture gain, no calibration loaded -->\n',
+        MIC_GAIN_NOTE,
     ] + (MIC_GAIN % '2').splitlines(True),
 }
 # Paths that CLO leaves empty and the HAL applies with the headphones: values of stock.
@@ -389,6 +400,64 @@ ear_modes = re.findall(r'^[ \t]*<ctl name="RX_EAR Mode" value="([^"]*)"', text, 
 assert ear_gains == [EAR_GAIN_DEFAULT, EAR_GAIN_HANDSET], ear_gains
 assert ear_modes == [EAR_MODE_DEFAULT, 'ON'] and 'ON' in EAR_MODES, ear_modes
 open(out + '/mixer_paths_idp.xml', 'w', encoding='utf-8', newline='\n').write(text)
+
+# ------------------------------------- mixer paths of the boots with the ACDB
+# The file above minus the capture gain of the three microphone paths: two <ctl> lines in each
+# and the note of amic2. Nothing else may differ, so that loading the wrong one of the two can
+# only move the capture level, never an output.
+plain = text.splitlines(True)
+mic_gain = {'amic1': (MIC_GAIN % '1').splitlines(True),
+            'amic2': (MIC_GAIN % '2').splitlines(True),
+            'amic4': (MIC_GAIN % '3').splitlines(True)}
+acdb, dropped, cur = [], [], None
+for l in plain:
+    m = PATH_OPEN.match(l)
+    if m and cur is None:
+        cur = m.group(1)
+    elif PATH_CLOSE.match(l):
+        cur = None
+    if cur in mic_gain and (l in mic_gain[cur] or l == MIC_GAIN_NOTE):
+        dropped.append(l)
+        continue
+    acdb.append(l)
+want = sorted(sum(mic_gain.values(), []) + [MIC_GAIN_NOTE])
+assert len(want) == 7 and sorted(dropped) == want, dropped
+assert sum(1 for l in dropped if CTL.match(l)) == 6
+# As multisets of lines: plain minus ACDB is those seven lines, ACDB minus plain is nothing.
+rest = list(plain)
+for l in acdb:
+    rest.remove(l)
+assert sorted(rest) == want, rest
+# No gain is left in the microphone paths, and the default values are the idle ones.
+cur = None
+for l in acdb:
+    m = PATH_OPEN.match(l)
+    if m and cur is None:
+        cur = m.group(1)
+    elif PATH_CLOSE.match(l):
+        cur = None
+    mc = CTL.match(l)
+    if mc and re.match(r'^ADC\d Volume$', mc.group(2)):
+        assert cur not in mic_gain and (cur is not None or mc.group(4) == MIC_ADC_IDLE), l
+    if mc and re.match(r'^TX_DEC\d Volume$', mc.group(2)):
+        assert cur not in mic_gain and (cur is not None or mc.group(4) == MIC_DEC_IDLE), l
+text_acdb = ''.join(acdb)
+for l in acdb:
+    mc = CTL.match(l)
+    assert not (mc and re.match(r'^(RX_COMP\d|HPH[LR]_COMP) Switch$', mc.group(2))
+                and mc.group(4) != '0'), l
+assert re.findall(r'^[ \t]*<ctl name="EAR PA GAIN" value="([^"]*)"', text_acdb, re.M) == ear_gains
+assert re.findall(r'^[ \t]*<ctl name="RX_EAR Mode" value="([^"]*)"', text_acdb, re.M) == ear_modes
+head_acdb = '''<!-- OpenUI, tucana: GENERATED from configs/msmsteppe/mixer_paths_idp.xml of the audio HAL of
+     CLO by configs/audio/tools/gen_audio_xml.py; change the generator, not this file. Every
+     line that differs from CLO carries a "tucana" note.
+     This is the file of the boots that load the ADSP calibration: mixer_paths_idp.xml without
+     the capture gain of the microphone paths (amic1, amic2, amic4), which the calibration
+     brings. Nothing else differs between the two files. -->
+'''
+assert text_acdb.count(head) == 1
+text_acdb = text_acdb.replace(head, head_acdb, 1)
+open(out + '/mixer_paths_idp_acdb.xml', 'w', encoding='utf-8', newline='\n').write(text_acdb)
 
 # ------------------------------------------------------------ platform info
 HANDSETS = ('SND_DEVICE_OUT_HANDSET', 'SND_DEVICE_OUT_VOICE_HANDSET',

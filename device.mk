@@ -176,6 +176,8 @@ PRODUCT_COPY_FILES += \
 #     of the ADSP through /proc/asound.
 #   - mixer_paths_idp.xml and audio_platform_info_intcodec.xml: the names the HAL looks for with
 #     the card "sm6150-idp-snd-card". Generated from the ones of CLO: configs/audio/tools.
+#     mixer_paths_idp_acdb.xml is the one it loads instead in a boot with the calibration: the
+#     same file without the capture gain of the microphone paths.
 #   - primary_audio_policy_configuration.xml: ours instead of the generic one of AOSP (the
 #     speaker, the 3.5 mm jack and the microphones, one mixed PCM output and one input; the
 #     reasons are in the file). audio_policy_configuration.xml
@@ -197,6 +199,7 @@ PRODUCT_PACKAGES_DEBUG += \
     stagefright
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/audio/mixer_paths_idp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/mixer_paths_idp.xml \
+    $(LOCAL_PATH)/configs/audio/mixer_paths_idp_acdb.xml:$(TARGET_COPY_OUT_VENDOR)/etc/mixer_paths_idp_acdb.xml \
     $(LOCAL_PATH)/configs/audio/audio_platform_info_intcodec.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_platform_info_intcodec.xml \
     $(LOCAL_PATH)/configs/audio/primary_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/primary_audio_policy_configuration.xml
 # Key layout of the headset buttons (input device "sm6150-idp-snd-card Button Jack"): only the
