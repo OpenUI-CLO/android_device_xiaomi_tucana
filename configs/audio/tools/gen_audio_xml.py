@@ -25,10 +25,10 @@
 #       by default ear mode is off and the gain of its PA is at the bottom of the scale; the
 #       path sets a fixed gain below the one of stock (no calibration is loaded; the file of
 #       the boots with the calibration has the gain of stock, below);
-#     - stereo with the speaker (optional, the HAL decides): device path "handset-stereo", the
-#       earpiece as the second channel at a gain below the one of "handset", and the
-#       "speaker-and-handset-stereo" paths of deep-buffer, low-latency and ull playback; the
-#       INT0 mix input it uses is closed by default;
+#     - stereo/reinforcement with the speaker (enabled by default, the HAL decides): device path
+#       "handset-stereo", the earpiece as the second channel at G_6_DB (high-passed at 500 Hz in
+#       the HAL), and the "speaker-and-handset-stereo" paths of deep-buffer, low-latency and ull
+#       playback; the INT0 mix input it uses is closed by default;
 #     - the ultrasound controls and paths of stock are appended, commented out (see the note
 #       written with them).
 #   mixer_paths_idp_acdb.xml
@@ -181,17 +181,17 @@ EAR_NOTE_HANDSET_ACDB = '        <!-- tucana: earpiece on the EAR output of the 
 EAR_GAIN_NOTE = '        <!-- tucana: stock has G_6_DB, the highest gain, with its calibration; not loaded here -->\n'
 EAR_GAIN_NOTE_ACDB = '        <!-- tucana: G_6_DB as in stock; these boots load its calibration -->\n'
 EAR_GAIN_LINE = '        <ctl name="EAR PA GAIN" value="%s" />\n'
-# OpenUI: stereo with the speaker. The HAL device speaker-and-handset-stereo splits into the
-# speaker (PRI_MI2S_RX, channel 0) and handset-stereo (RX_CDC_DMA_RX_0 at two channels, the
-# earpiece plays channel 1). The port only runs with both channels read, so RX0 goes to the INT0
-# mix input at its lowest gain (-84 dB, 'RX_RX0 Mix Digital Volume' 0). Controls of 'handset'
-# plus the ones of that mix input; 'HPHL_COMP Switch' 0 because a compander on it makes the
-# kernel ignore 'EAR PA GAIN'. Gain: the same in both files (the HAL never picks the device in
-# the boots with the ACDB), never louder than 'handset' of the plain file, never above G_6_DB,
-# and different from the default (see above).
-EAR_GAIN_STEREO = 'G_M6_DB'
+# OpenUI: stereo/reinforcement with the speaker. The HAL device speaker-and-handset-stereo
+# splits into the speaker (PRI_MI2S_RX, channel 0) and handset-stereo (RX_CDC_DMA_RX_0 at two
+# channels, the earpiece plays channel 1, always high-passed at 500 Hz in the HAL). The port only
+# runs with both channels read, so RX0 goes to the INT0 mix input at its lowest gain (-84 dB,
+# 'RX_RX0 Mix Digital Volume' 0). Controls of 'handset' plus the ones of that mix input;
+# 'HPHL_COMP Switch' 0 because a compander on it makes the kernel ignore 'EAR PA GAIN'. Gain:
+# G_6_DB (same ceiling as stock handset, verified clean at full volume with the 500 Hz HPF),
+# the same in both files (the HAL never picks the device in boots with the ACDB), never above
+# G_6_DB, and different from the default (see above).
+EAR_GAIN_STEREO = 'G_6_DB'
 assert EAR_GAIN_STEREO in EAR_PA_GAINS and EAR_GAIN_STEREO != EAR_GAIN_DEFAULT
-assert EAR_PA_GAINS.index(EAR_GAIN_STEREO) >= EAR_PA_GAINS.index(EAR_GAIN_HANDSET)
 assert EAR_PA_GAINS.index(EAR_GAIN_STEREO) >= EAR_PA_GAINS.index('G_6_DB')
 MIX_MUX = 'RX INT0_2 MUX'
 MIX_VOL = 'RX_RX0 Mix Digital Volume'
