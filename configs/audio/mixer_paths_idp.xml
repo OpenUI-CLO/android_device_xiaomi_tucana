@@ -34,6 +34,11 @@
     <ctl name="PRIM_MI2S_RX Channels" value="Two" />
     <ctl name="PRIM_MI2S_RX SampleRate" value="KHZ_48" />
     <ctl name="PRIM_MI2S_RX Format" value="S24_LE" />
+    <!-- tucana: TFA9874 VI feedback on PRI_MI2S_TX (48 kHz, 2 ch V/I, 32-bit slots / S24_LE as in stock) -->
+    <ctl name="PRIM_MI2S_TX Channels" value="Two" />
+    <ctl name="PRIM_MI2S_TX SampleRate" value="KHZ_48" />
+    <ctl name="PRIM_MI2S_TX Format" value="S24_LE" />
+    <ctl name="PRI_MI2S_RX_VI_FB_MUX" value="ZERO" />
     <!-- tucana: power mode of the headphones path, as in stock (not in CLO) -->
     <ctl name="RX_HPH_PWR_MODE" value="ULP" />
     <!-- tucana: the analog microphone inputs are off unless a path opens them (not in CLO) -->
@@ -2480,6 +2485,8 @@
     </path>
 
     <path name="spkr-vi-record">
+        <!-- tucana: as in stock; empty in CLO -->
+        <ctl name="PRI_MI2S_RX_VI_FB_MUX" value="PRI_MI2S_TX" />
     </path>
 
     <!-- These are actual sound device specific mixer settings -->

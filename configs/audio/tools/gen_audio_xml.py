@@ -145,6 +145,7 @@ PATH_BEFORE = {
 PATH_FILL = {
     'hph-highquality-mode': [('RX_HPH_PWR_MODE', 'LOHIFI'), ('RX HPH Mode', 'CLS_H_LOHIFI')],
     'hph-lowpower-mode': [('RX_HPH_PWR_MODE', 'ULP'), ('RX HPH Mode', 'CLS_H_LOHIFI')],
+    'spkr-vi-record': [('PRI_MI2S_RX_VI_FB_MUX', 'PRI_MI2S_TX')],
 }
 # Earpiece (wcd937x, EAR). Items of 'EAR PA GAIN' in the kernel (wcd937x_ear_pa_gain_text),
 # loudest first; 'G_7P5_DB' is how it spells -7.5 dB. audio_route takes item 0, the loudest,
@@ -409,6 +410,11 @@ defaults = '''
     <ctl name="PRIM_MI2S_RX Channels" value="Two" />
     <ctl name="PRIM_MI2S_RX SampleRate" value="KHZ_48" />
     <ctl name="PRIM_MI2S_RX Format" value="S24_LE" />
+    <!-- tucana: TFA9874 VI feedback on PRI_MI2S_TX (48 kHz, 2 ch V/I, 32-bit slots / S24_LE as in stock) -->
+    <ctl name="PRIM_MI2S_TX Channels" value="Two" />
+    <ctl name="PRIM_MI2S_TX SampleRate" value="KHZ_48" />
+    <ctl name="PRIM_MI2S_TX Format" value="S24_LE" />
+    <ctl name="PRI_MI2S_RX_VI_FB_MUX" value="ZERO" />
     <!-- tucana: power mode of the headphones path, as in stock (not in CLO) -->
     <ctl name="RX_HPH_PWR_MODE" value="ULP" />
     <!-- tucana: the analog microphone inputs are off unless a path opens them (not in CLO) -->
@@ -634,12 +640,18 @@ for l in open(clo + '/audio_platform_info_intcodec.xml', encoding='utf-8'):
         l = '%s<device name="%s" acdb_id="%s"/> <!-- tucana: as in stock; CLO has %s -->\n' % (
             m.group(1), m.group(2), stock_acdb[m.group(2)], m.group(3))
         n_acdb += 1
+    if 'name="USECASE_AUDIO_SPKR_CALIB_RX"' in l:
+        l = l.rstrip().replace('id="35"', 'id="39"') + ' <!-- tucana: Primary MI2S_RX Hostless -->\n'
+    if 'name="USECASE_AUDIO_SPKR_CALIB_TX"' in l:
+        l = l.rstrip().replace('id="39"', 'id="40"') + ' <!-- tucana: Primary MI2S_TX Hostless -->\n'
     m = re.match(r'^(\s*)<device name="([^"]*)"(.*)interface="([^"]*)"\s*/>\s*$', l)
     if m and 'WSA_CDC_DMA_RX_0' in m.group(4):
         if m.group(2) in HANDSETS:
             l = '%s<device name="%s" backend="handset" interface="RX_CDC_DMA_RX_0"/>\n' % (m.group(1), m.group(2))
         else:
             l = l.replace('WSA_CDC_DMA_RX_0', 'PRI_MI2S_RX')
+    elif m and m.group(2) == 'SND_DEVICE_IN_CAPTURE_VI_FEEDBACK' and 'WSA_CDC_DMA_TX_0' in m.group(4):
+        l = l.rstrip().replace('WSA_CDC_DMA_TX_0', 'PRI_MI2S_TX') + ' <!-- tucana: TFA9874 VI feedback -->\n'
     if 'key="input_mic_max_count"' in l:
         assert 'value="4"' in l
         l = l.rstrip().replace('value="4"', 'value="1"') + ' <!-- tucana: CLO has 4 -->\n'

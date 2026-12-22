@@ -223,6 +223,7 @@ PRODUCT_VENDOR_PROPERTIES += \
     vendor.audio.feature.deepbuffer_as_primary.enable=true \
     vendor.audio.feature.snd_mon.enable=true \
     vendor.audio.feature.spkr_prot.enable=false \
+    vendor.audio.spkr_prot.tx.sampling_rate=48000 \
     vendor.audio.feature.external_speaker_tfa.enable=false \
     vendor.audio.feature.external_speaker.enable=false \
     vendor.audio.feature.wsa.enable=false \
