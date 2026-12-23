@@ -38,12 +38,10 @@ cc_binary {
     ],
 }
 
-cc_binary {
-    name: "android.hardware.bluetooth.audio-service.tucana",
-    relative_install_path: "hw",
+cc_library_shared {
+    name: "libopenui_btaudio_reg",
     vendor: true,
-    compile_multilib: "first",
-    init_rc: ["android.hardware.bluetooth.audio-service.tucana.rc"],
+    compile_multilib: "64",
     defaults: [
         "latest_android_hardware_bluetooth_audio_ndk_shared",
     ],

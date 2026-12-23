@@ -16,16 +16,13 @@
 
 #include <BluetoothAudioProviderFactory.h>
 #include <android/binder_manager.h>
-#include <android/binder_process.h>
 #include <log/log.h>
 
 #include <string>
 
 using ::aidl::android::hardware::bluetooth::audio::BluetoothAudioProviderFactory;
 
-int main() {
-    ABinderProcess_setThreadPoolMaxThreadCount(4);
-
+extern "C" __attribute__((visibility("default"))) int openui_register_bt_audio_hal() {
     auto factory = ::ndk::SharedRefBase::make<BluetoothAudioProviderFactory>();
     const std::string instance =
             std::string(BluetoothAudioProviderFactory::descriptor) + "/default";
@@ -33,10 +30,9 @@ int main() {
             AServiceManager_addService(factory->asBinder().get(), instance.c_str());
     if (status != STATUS_OK) {
         ALOGE("Failed to register %s: %d", instance.c_str(), status);
-        return 1;
+        return -1;
     }
 
     ALOGI("Registered %s", instance.c_str());
-    ABinderProcess_joinThreadPool();
     return 0;
 }

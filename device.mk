@@ -363,7 +363,7 @@ PRODUCT_COPY_FILES += \
 # Bluetooth: own-source AIDL V1 HCI HAL (WCN3980 Cherokee) + AOSP AIDL Bluetooth Audio HAL.
 PRODUCT_PACKAGES += \
     android.hardware.bluetooth-service.tucana \
-    android.hardware.bluetooth.audio-service.tucana \
+    libopenui_btaudio_reg:64 \
     android.hardware.bluetooth.audio-impl:64 \
     audio.bluetooth.default:64
 PRODUCT_COPY_FILES += \
