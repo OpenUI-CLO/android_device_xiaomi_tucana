@@ -12,6 +12,8 @@
 /(vendor|system/vendor)/bin/hw/android\.hardware\.sensors-service\.tucana   u:object_r:hal_sensors_default_exec:s0
 /(vendor|system/vendor)/bin/hw/android\.hardware\.health-service\.tucana    u:object_r:hal_health_default_exec:s0
 /(vendor|system/vendor)/bin/hw/android\.hardware\.ir-service\.tucana        u:object_r:hal_ir_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.bluetooth-service\.tucana u:object_r:hal_bluetooth_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.bluetooth\.audio-service\.tucana u:object_r:hal_audio_default_exec:s0
 /(vendor|system/vendor)/bin/hw/vendor\.openui\.displayfeature-service\.tucana u:object_r:vendor_hal_openui_displayfeature_default_exec:s0
 
 /dev/ir_spi                                                                 u:object_r:vendor_ir_device:s0

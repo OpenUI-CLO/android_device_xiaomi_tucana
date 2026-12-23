@@ -163,7 +163,6 @@ PRODUCT_PACKAGES += \
     android.hardware.audio.effect@7.0-impl:64 \
     audio.primary.default:64 \
     audio.r_submix.default:64 \
-    audio_policy_configuration.xml \
     r_submix_audio_policy_configuration.xml \
     audio_policy_volumes.xml \
     default_volume_tables.xml \
@@ -211,6 +210,8 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/audio/mixer_paths_idp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/mixer_paths_idp.xml \
     $(LOCAL_PATH)/configs/audio/mixer_paths_idp_acdb.xml:$(TARGET_COPY_OUT_VENDOR)/etc/mixer_paths_idp_acdb.xml \
     $(LOCAL_PATH)/configs/audio/audio_platform_info_intcodec.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_platform_info_intcodec.xml \
+    $(LOCAL_PATH)/configs/audio/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/bluetooth_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_audio_policy_configuration.xml \
     $(LOCAL_PATH)/configs/audio/primary_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/primary_audio_policy_configuration.xml
 # Key layout of the headset buttons (input device "sm6150-idp-snd-card Button Jack"): only the
 # hook key, see the file.
@@ -358,6 +359,32 @@ PRODUCT_COPY_FILES += \
     vendor/nxp/opensource/halimpl/SN100x/halimpl/libnfc-nci.conf:$(TARGET_COPY_OUT_VENDOR)/etc/libnfc-nci.conf \
     vendor/nxp/opensource/halimpl/SN100x/halimpl/libnfc-nci.conf:$(TARGET_COPY_OUT_VENDOR)/etc/libnfc-nci-NXP.conf \
     $(LOCAL_PATH)/configs/nfc/libnfc-nxp.conf:$(TARGET_COPY_OUT_VENDOR)/etc/libnfc-nxp.conf
+
+# Bluetooth: own-source AIDL V1 HCI HAL (WCN3980 Cherokee) + AOSP AIDL Bluetooth Audio HAL.
+PRODUCT_PACKAGES += \
+    android.hardware.bluetooth-service.tucana \
+    android.hardware.bluetooth.audio-service.tucana \
+    android.hardware.bluetooth.audio-impl:64 \
+    audio.bluetooth.default:64
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.bluetooth.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth.xml \
+    frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml
+PRODUCT_PRODUCT_PROPERTIES += \
+    persist.bluetooth.a2dp_offload.disabled=true \
+    bluetooth.profile.asha.central.enabled=true \
+    bluetooth.profile.a2dp.source.enabled=true \
+    bluetooth.profile.avrcp.target.enabled=true \
+    bluetooth.profile.gatt.enabled=true \
+    bluetooth.profile.hfp.ag.enabled=true \
+    bluetooth.profile.hid.host.enabled=true \
+    bluetooth.profile.hid.device.enabled=true \
+    bluetooth.profile.map.server.enabled=true \
+    bluetooth.profile.opp.enabled=true \
+    bluetooth.profile.pan.nap.enabled=true \
+    bluetooth.profile.pan.panu.enabled=true \
+    bluetooth.profile.pbap.server.enabled=true
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.bluetooth.a2dp_offload.supported=false
 
 # OpenUI (h4-4m): 32-bit pruning of vendor (poda32/, poda32.txt). The OMX service goes with
 # TARGET_SUPPORTS_OMX_SERVICE (openui_tucana.mk); the rest are overrides of openui_poda32. Adreno

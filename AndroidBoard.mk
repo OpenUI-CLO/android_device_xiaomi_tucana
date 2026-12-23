@@ -14,7 +14,8 @@
 # prerequisites of vendor.img (INTERNAL_VENDORIMAGE_FILES).
 TUCANA_VENDOR_MOUNT_POINTS := \
     $(TARGET_OUT_VENDOR)/firmware_mnt \
-    $(TARGET_OUT_VENDOR)/dsp
+    $(TARGET_OUT_VENDOR)/dsp \
+    $(TARGET_OUT_VENDOR)/bt_firmware
 
 $(TUCANA_VENDOR_MOUNT_POINTS):
 	@echo "Creating mount point $@"

@@ -1,0 +1,5 @@
+service vendor.bluetooth-audio-tucana /vendor/bin/hw/android.hardware.bluetooth.audio-service.tucana
+    class hal
+    user audioserver
+    group audio
+    task_profiles ProcessCapacityHigh HighPerformance
