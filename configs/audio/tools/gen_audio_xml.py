@@ -372,7 +372,10 @@ for l in src:
         else:
             dst.append(new)
         continue
-    if re.match(r'^WSA_CDC_DMA_RX_0(_Voice Mixer| Port Mixer|_DL_HL)', name):
+    if re.match(r'^WSA_CDC_DMA_RX_0(_Voice Mixer|_DL_HL)', name):
+        dst.append(l.replace('WSA_CDC_DMA_RX_0', 'PRI_MI2S_RX'))
+        continue
+    if re.match(r'^WSA_CDC_DMA_RX_0 Port Mixer', name):
         new = l.replace('WSA_CDC_DMA_RX_0', 'PRI_MI2S_RX')
         dst.append(off(new, GUARD))
         continue
