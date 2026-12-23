@@ -215,6 +215,7 @@ DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/configs/vintf/manifest.xml
 # Matriz de framework de QTI (HAL vendor.qti que puede ofrecer el vendor) y matriz de device de QTI
 # (lo que el vendor pide al system), como sm6150.mk. La de vendor-common repite los mismos HAL.
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += vendor/qcom/opensource/core-utils/vendor_framework_compatibility_matrix.xml
+DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += $(DEVICE_PATH)/configs/vintf/framework_compatibility_matrix.xml
 DEVICE_MATRIX_FILE := device/qcom/common/compatibility_matrix.xml
 
 # Pantalla (DV19, V7, V8): hardware/qcom/display es el arbol sm8150 de LineageOS, en Android.bp. Sus
