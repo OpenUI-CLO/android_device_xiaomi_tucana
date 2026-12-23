@@ -19,3 +19,7 @@ persist.vendor.openui.c2_off                 u:object_r:vendor_video_prop:s0 exa
 
 # OpenUI DisplayFeature persisted preferences (DC dimming, panel color mode).
 persist.vendor.openui.display.               u:object_r:vendor_openui_displayfeature_prop:s0
+
+# Fingerprint vendor properties read/set by Goodix and FPC optical modules.
+persist.vendor.sys.fp.                       u:object_r:vendor_openui_fp_prop:s0
+persist.vendor.fpc.                          u:object_r:vendor_openui_fp_prop:s0

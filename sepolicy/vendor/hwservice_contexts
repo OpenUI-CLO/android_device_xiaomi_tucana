@@ -1,0 +1,1 @@
+vendor.goodix.hardware.biometrics.fingerprint::IGoodixFingerprintDaemon u:object_r:vendor_goodix_fp_hwservice:s0

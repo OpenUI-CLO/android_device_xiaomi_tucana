@@ -222,3 +222,11 @@ vendor/lib64/libC2D2.so
 # NFC SN100U signed controller firmware (ELF64 data container, zero NEEDED; stored under
 # vendor/lib/ in stock MIUI, installed to /vendor/lib64/ for the 64-bit open-source NFC HAL).
 vendor/lib/libsn100u_fw.so:vendor/lib64/libsn100u_fw.so
+
+# Optical under-display fingerprint TA client modules (64-bit only): Goodix and FPC QSEECom
+# hardware modules talking to the signed gftuc/fpctuc TrustZone TAs, loaded by our own-source
+# AIDL V4 fingerprint HAL.
+vendor/lib64/hw/fingerprint.goodix_fod.so
+vendor/lib64/libgf_hal.so
+vendor/lib64/vendor.goodix.hardware.biometrics.fingerprint@2.1.so
+vendor/lib64/hw/fingerprint.fpc_fod.so

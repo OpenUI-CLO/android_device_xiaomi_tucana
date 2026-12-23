@@ -90,3 +90,6 @@ genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/card0-DSI-1
 
 # Touch palm sensor node used by hal_sensors_default.
 genfscon sysfs /devices/virtual/touch/touch_dev/palm_sensor u:object_r:vendor_sysfs_touch_palm:s0
+
+# FPC optical fingerprint platform sysfs nodes.
+genfscon sysfs /devices/platform/soc/soc:fingerprint_fpc u:object_r:vendor_sysfs_fpc_fp:s0

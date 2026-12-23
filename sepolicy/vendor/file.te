@@ -24,3 +24,10 @@ type vendor_sysfs_touch_palm, fs_type, sysfs_type;
 
 # Elliptic ultrasound proximity character device (/dev/elliptic0).
 type vendor_elliptic_device, dev_type;
+
+# Optical fingerprint sensor devices, calibration persist storage, and vendor data.
+type vendor_goodix_fp_device, dev_type;
+type vendor_touch_device, dev_type;
+type vendor_sysfs_fpc_fp, fs_type, sysfs_type;
+type vendor_persist_fp_file, file_type, vendor_persist_type;
+type vendor_fp_data_file, file_type, data_file_type;

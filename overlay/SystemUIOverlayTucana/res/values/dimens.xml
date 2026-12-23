@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Physical pixel pitch (um/px) of the 6.47" 1080x2340 AMOLED panel. -->
+    <item name="pixel_pitch" format="float" type="dimen">63.77</item>
+    <!-- Optical UDFPS sensor vertical center in natural portrait pixels. -->
+    <dimen name="physical_fingerprint_sensor_center_screen_location_y">1810px</dimen>
+</resources>

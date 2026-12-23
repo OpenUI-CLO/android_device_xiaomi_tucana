@@ -386,6 +386,15 @@ PRODUCT_PRODUCT_PROPERTIES += \
 PRODUCT_VENDOR_PROPERTIES += \
     ro.bluetooth.a2dp_offload.supported=false
 
+# Optical UDFPS fingerprint: own-source AIDL V4 HAL + privileged FOD illumination overlay.
+PRODUCT_PACKAGES += \
+    android.hardware.biometrics.fingerprint-service.tucana \
+    OpenUIFod \
+    privapp_whitelist_org.openui.fod \
+    SystemUIOverlayTucana
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.fingerprint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.fingerprint.xml
+
 # OpenUI (h4-4m): 32-bit pruning of vendor (poda32/, poda32.txt). The OMX service goes with
 # TARGET_SUPPORTS_OMX_SERVICE (openui_tucana.mk); the rest are overrides of openui_poda32. Adreno
 # and the mappers of 32 bits stay, for 32-bit apps.

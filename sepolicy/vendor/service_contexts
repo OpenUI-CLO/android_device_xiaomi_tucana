@@ -4,3 +4,4 @@
 # so hal_attribute_service gives it find.
 vendor.qti.hardware.servicetrackeraidl.IServicetracker/default    u:object_r:vendor_hal_srvctracker_service:s0
 vendor.openui.displayfeature.IDisplayFeature/default              u:object_r:vendor_hal_openui_displayfeature_service:s0
+vendor.openui.fod.IFodIllumination/default                        u:object_r:vendor_hal_openui_fod_service:s0

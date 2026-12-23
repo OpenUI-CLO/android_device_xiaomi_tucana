@@ -29,3 +29,12 @@ expandattribute vendor_hal_openui_displayfeature_client true;
 attribute vendor_hal_openui_displayfeature_server;
 expandattribute vendor_hal_openui_displayfeature_server false;
 vendor_internal_prop(vendor_openui_displayfeature_prop)
+
+# OpenUI FOD illumination AIDL HAL attributes and fingerprint properties.
+attribute vendor_hal_openui_fod;
+expandattribute vendor_hal_openui_fod true;
+attribute vendor_hal_openui_fod_client;
+expandattribute vendor_hal_openui_fod_client true;
+attribute vendor_hal_openui_fod_server;
+expandattribute vendor_hal_openui_fod_server false;
+vendor_internal_prop(vendor_openui_fp_prop)
