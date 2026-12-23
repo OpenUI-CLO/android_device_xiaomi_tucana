@@ -717,9 +717,11 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
                 while (r.next(&f)) {
                     if (f.num == 1 && f.wire == 0) state = static_cast<int32_t>(f.uval);
                 }
-                // Qualcomm SEE device_orient state: 0=UNKNOWN, 1=0deg, 2=90deg, 3=180deg, 4=270deg
-                if (state >= 1 && state <= 4) {
-                    androidOrient = static_cast<float>(state - 1);
+                // Qualcomm SEE sns_device_orient_event_type:
+                // -1=UNKNOWN (flat), 0=0deg, 1=90deg CCW, 2=180deg, 3=270deg CCW.
+                // Matches Android TYPE_DEVICE_ORIENTATION (0..3) directly.
+                if (state >= 0 && state <= 3) {
+                    androidOrient = static_cast<float>(state);
                 }
             } else if ((ev.msgId == kMsgStdSensorEvent ||
                         ev.msgId == kMsgStdSensorRecurrentEvent) &&
