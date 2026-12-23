@@ -1,0 +1,4 @@
+service vendor.ir-tucana /vendor/bin/hw/android.hardware.ir-service.tucana
+    class hal
+    user system
+    group system

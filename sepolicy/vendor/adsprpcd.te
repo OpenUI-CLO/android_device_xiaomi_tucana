@@ -14,3 +14,6 @@ allow vendor_adsprpcd vendor_sysfs_graphics:dir search;
 # the next two rounds. r_file_perms is read only, and what CLO gives for this type (hbtp.te,
 # qcc_trd.te).
 allow vendor_adsprpcd vendor_sysfs_graphics:file r_file_perms;
+
+# The sensors PD also reads /sys/.../card0-DSI-1/panel_info to match panel sensor configs.
+allow vendor_adsprpcd vendor_sysfs_display_feature:file r_file_perms;

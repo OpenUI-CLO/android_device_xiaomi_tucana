@@ -87,6 +87,16 @@ PRODUCT_PACKAGES += \
     android.hardware.health-service.tucana \
     charger_res_images_vendor
 
+# Own-source ConsumerIR AIDL V1 HAL (hal/ir) over /dev/ir_spi (1.92 MHz SPI bitstream).
+PRODUCT_PACKAGES += \
+    android.hardware.ir-service.tucana
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.consumerir.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.consumerir.xml
+
+# Own-source DisplayFeature AIDL V1 HAL (hal/displayfeature) over DRM disp_param/doze_backlight.
+PRODUCT_PACKAGES += \
+    vendor.openui.displayfeature-service.tucana
+
 # Power (H3, DV23, hal/power): HAL propio, IPower V6 sin ADPF y sin libperfmgr. Sustituye al de
 # ejemplo de AOSP de H1. Sin IPower declarado, HintManagerService deja SupportInfo en null y
 # system_server cae en cada arranque (H1): el nuestro devuelve siempre un SupportInfo completo, con

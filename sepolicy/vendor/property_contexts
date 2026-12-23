@@ -16,3 +16,6 @@ vendor.qc2.                                  u:object_r:vendor_video_prop:s0
 # Way back of the Codec2 service (h5a, hal/codec2/service.cpp): 1 serves an empty store, without loading the vendor
 # store, and video goes to the software codecs. Set with adb root (su); read by mediacodec, as vendor.qc2.
 persist.vendor.openui.c2_off                 u:object_r:vendor_video_prop:s0 exact bool
+
+# OpenUI DisplayFeature persisted preferences (DC dimming, panel color mode).
+persist.vendor.openui.display.               u:object_r:vendor_openui_displayfeature_prop:s0

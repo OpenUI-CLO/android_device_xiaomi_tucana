@@ -80,3 +80,10 @@ genfscon sysfs /module/snd_soc_tfa98xx/parameters/ampgain_cap u:object_r:vendor_
 # UFS storage health and disk stats for hal_health_default.
 genfscon sysfs /devices/platform/soc/1d84000.ufshc/health_descriptor u:object_r:vendor_sysfs_storage_health:s0
 genfscon sysfs /devices/platform/soc/1d84000.ufshc/host0/target0:0:0/0:0:0:0/block/sda/stat u:object_r:vendor_sysfs_storage_health:s0
+
+# Panel feature sysfs nodes (HBM, DC dimming, color modes, doze backlight).
+genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/card0-DSI-1/disp_param u:object_r:vendor_sysfs_display_feature:s0
+genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/card0-DSI-1/doze_backlight u:object_r:vendor_sysfs_display_feature:s0
+genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/card0-DSI-1/doze_brightness u:object_r:vendor_sysfs_display_feature:s0
+genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/card0-DSI-1/panel_info u:object_r:vendor_sysfs_display_feature:s0
+genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/card0-DSI-1/thermal_hbm_disabled u:object_r:vendor_sysfs_display_feature:s0

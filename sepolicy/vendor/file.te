@@ -12,3 +12,9 @@ type vendor_sysfs_tfa_ampgain_cap, fs_type, sysfs_type;
 
 # UFS health_descriptor and sda/stat, read by hal_health_default.
 type vendor_sysfs_storage_health, fs_type, sysfs_type;
+
+# /dev/ir_spi character device used by hal_ir_default.
+type vendor_ir_device, dev_type;
+
+# DRM connector panel feature sysfs nodes (disp_param, doze_backlight, panel_info, etc.).
+type vendor_sysfs_display_feature, fs_type, sysfs_type;
