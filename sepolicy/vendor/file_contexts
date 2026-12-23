@@ -15,6 +15,7 @@
 /(vendor|system/vendor)/bin/hw/vendor\.openui\.displayfeature-service\.tucana u:object_r:vendor_hal_openui_displayfeature_default_exec:s0
 
 /dev/ir_spi                                                                 u:object_r:vendor_ir_device:s0
+/dev/elliptic0                                                              u:object_r:vendor_elliptic_device:s0
 
 # Codec2 propio (h5a, hal/codec2), en el dominio de AOSP de los servicios Codec2: mediacodec
 # (system/sepolicy/vendor/mediacodec.te: servidor de hal_codec2, vndbinder, video_device, ion_device

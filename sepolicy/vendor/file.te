@@ -21,3 +21,6 @@ type vendor_sysfs_display_feature, fs_type, sysfs_type;
 
 # Touch palm sensor sysfs node (/sys/devices/virtual/touch/touch_dev/palm_sensor).
 type vendor_sysfs_touch_palm, fs_type, sysfs_type;
+
+# Elliptic ultrasound proximity character device (/dev/elliptic0).
+type vendor_elliptic_device, dev_type;

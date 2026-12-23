@@ -24,6 +24,8 @@
 #include <poll.h>
 #include <signal.h>
 #include <sys/eventfd.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 #include <utils/SystemClock.h>
 
@@ -46,6 +48,60 @@ constexpr float kDegToRad = 0.017453292519943295f;
 constexpr int kDiscoveryWaitTimeoutSec = 25;
 constexpr const char* kPalmSysfsPath = "/sys/devices/virtual/touch/touch_dev/palm_sensor";
 constexpr int32_t kSensorTypePalm = 33171025;
+constexpr const char* kEllipticDevPath = "/dev/elliptic0";
+constexpr const char* kUltrasoundSockName = "openui_ultrasound";
+constexpr float kProxNearLimitCm = 3.0f;
+constexpr float kProxFarLimitCm = 4.0f;
+constexpr float kProxNearValueCm = 0.0f;
+constexpr float kProxFarValueCm = 5.0f;
+
+int connectUltrasoundCtl() {
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return -1;
+
+    struct sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    const size_t nameLen = std::strlen(kUltrasoundSockName);
+    addr.sun_path[0] = '\0';
+    std::memcpy(&addr.sun_path[1], kUltrasoundSockName, nameLen);
+    const socklen_t addrLen =
+            static_cast<socklen_t>(offsetof(struct sockaddr_un, sun_path) + 1 + nameLen);
+
+    if (connect(fd, reinterpret_cast<struct sockaddr*>(&addr), addrLen) < 0) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+bool sendUltrasoundCmd(int fd, char cmd, int timeoutMs) {
+    if (send(fd, &cmd, 1, MSG_NOSIGNAL) != 1) return false;
+    struct pollfd pfd{.fd = fd, .events = POLLIN};
+    if (poll(&pfd, 1, timeoutMs) <= 0 || !(pfd.revents & POLLIN)) return false;
+    char ack = 0;
+    return read(fd, &ack, 1) == 1 && ack == 'K';
+}
+
+bool decodeEllipticProximity(const uint8_t* buf, size_t n, float* outMm) {
+    if (n < 12) return false;
+    size_t wordOff = 0;
+    for (int s = 0; s < 4; ++s) {
+        uint8_t tag = buf[4 + s];
+        uint8_t len = buf[8 + s];
+        if (tag == 0 || len == 0) break;
+        size_t byteOff = 12 + wordOff * 4;
+        if (tag == 0x41 && len >= 3 && byteOff + 12 <= n) {
+            float mm = 0.0f;
+            std::memcpy(&mm, buf + byteOff + 8, sizeof(mm));
+            if (std::isfinite(mm)) {
+                *outMm = mm;
+                return true;
+            }
+        }
+        wordOff += len;
+    }
+    return false;
+}
 
 void palmWakeSignalHandler(int /*sig*/) {}
 
@@ -186,13 +242,25 @@ TucanaSensors::TucanaSensors() {
     sigaction(SIGUSR1, &sa, nullptr);
 
     mWakeFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    mProxWakeFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     mWorkerThread = std::thread(&TucanaSensors::workerLoop, this);
     mPalmThread = std::thread(&TucanaSensors::palmLoop, this);
+    mProxThread = std::thread(&TucanaSensors::proxLoop, this);
 }
 
 TucanaSensors::~TucanaSensors() {
+    mStopProx = true;
+    setProxEnabled(false);
+    if (mProxThread.joinable()) {
+        mProxThread.join();
+    }
+    if (mProxWakeFd >= 0) {
+        close(mProxWakeFd);
+        mProxWakeFd = -1;
+    }
     mStopPalm = true;
     setPalmEnabled(false);
+    setProxEnabled(false);
     mPalmCv.notify_all();
     if (mPalmThread.joinable()) {
         pthread_kill(mPalmThread.native_handle(), SIGUSR1);
@@ -551,6 +619,37 @@ void TucanaSensors::buildSensorCatalogLocked() {
     } else {
         ALOGW("Touch palm sensor node %s unavailable: %s", kPalmSysfsPath, strerror(errno));
     }
+
+    // 21: Ultrasound Proximity (/dev/elliptic0 + audio HAL RX1/TX4 engine)
+    if (access(kEllipticDevPath, R_OK) == 0) {
+        SensorEntry e{};
+        e.kind = SensorKind::PROXIMITY;
+        e.stream = STREAM_COUNT;
+        e.isWakeUp = true;
+        e.isOneShot = false;
+
+        auto& info = e.info;
+        info.sensorHandle = nextHandle++;
+        info.name = "OpenUI Ultrasound Proximity";
+        info.vendor = "OpenUI";
+        info.version = 1;
+        info.type = SensorType::PROXIMITY;
+        info.typeAsString = "android.sensor.proximity";
+        info.maxRange = kProxFarValueCm;
+        info.resolution = kProxFarValueCm;
+        info.power = 0.5f;
+        info.minDelayUs = 0;
+        info.maxDelayUs = 0;
+        info.fifoReservedEventCount = 0;
+        info.fifoMaxEventCount = 0;
+        info.flags = SensorInfo::SENSOR_FLAG_BITS_ON_CHANGE_MODE |
+                     SensorInfo::SENSOR_FLAG_BITS_WAKE_UP;
+
+        mProxHandle = info.sensorHandle;
+        mSensors[info.sensorHandle] = std::move(e);
+    } else {
+        ALOGW("Ultrasound proximity node %s unavailable: %s", kEllipticDevPath, strerror(errno));
+    }
 }
 
 void TucanaSensors::closeAllStreamsLocked() {
@@ -577,7 +676,8 @@ void TucanaSensors::reconcileStreamsLocked() {
 
     for (const auto& [h, e] : mSensors) {
         if (!e.enabled) continue;
-        if (e.kind == SensorKind::PALM || e.stream >= STREAM_COUNT) continue;
+        if (e.kind == SensorKind::PALM || e.kind == SensorKind::PROXIMITY ||
+            e.stream >= STREAM_COUNT) continue;
         int sid = e.stream;
         want[sid] = true;
         if (e.isWakeUp) wantWakeup[sid] = true;
@@ -1238,6 +1338,137 @@ void TucanaSensors::palmLoop() {
     }
 }
 
+void TucanaSensors::signalProx() {
+    if (mProxWakeFd >= 0) {
+        uint64_t one = 1;
+        ssize_t r = write(mProxWakeFd, &one, sizeof(one));
+        (void)r;
+    }
+}
+
+void TucanaSensors::setProxEnabled(bool enabled) {
+    mProxEnabled.store(enabled);
+    mProxCv.notify_all();
+    signalProx();
+}
+
+void TucanaSensors::proxLoop() {
+    while (!mStopProx.load()) {
+        {
+            std::unique_lock<std::mutex> lock(mProxCvLock);
+            mProxCv.wait(lock, [this]() { return mStopProx.load() || mProxEnabled.load(); });
+        }
+        if (mStopProx.load()) break;
+
+        int ellipticFd = open(kEllipticDevPath, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if (ellipticFd < 0) {
+            ALOGE("open(%s) failed: %s", kEllipticDevPath, strerror(errno));
+            usleep(250000);
+            continue;
+        }
+
+        int ctrlFd = connectUltrasoundCtl();
+        if (ctrlFd < 0) {
+            ALOGW("connect(@%s) failed: %s", kUltrasoundSockName, strerror(errno));
+            close(ellipticFd);
+            usleep(250000);
+            continue;
+        }
+        if (!sendUltrasoundCmd(ctrlFd, '1', 2000)) {
+            ALOGW("Ultrasound start command failed");
+            close(ctrlFd);
+            close(ellipticFd);
+            usleep(250000);
+            continue;
+        }
+
+        bool hasReported = false;
+        float lastDist = kProxFarValueCm;
+        auto postProx = [this](float dist) {
+            Event ev{};
+            bool shouldPost = false;
+            {
+                std::lock_guard<std::mutex> lock(mStateLock);
+                auto it = mSensors.find(mProxHandle);
+                if (it != mSensors.end() && it->second.enabled) {
+                    ev.sensorHandle = mProxHandle;
+                    ev.sensorType = SensorType::PROXIMITY;
+                    ev.timestamp = SscTransport::boottimeNs();
+                    if (ev.timestamp <= it->second.lastTimestampNs) {
+                        ev.timestamp = it->second.lastTimestampNs + 1;
+                    }
+                    it->second.lastTimestampNs = ev.timestamp;
+                    ev.payload.set<Event::EventPayload::scalar>(dist);
+                    shouldPost = true;
+                }
+            }
+            if (shouldPost) {
+                postEvents({ev}, true);
+            }
+        };
+
+        while (!mStopProx.load() && mProxEnabled.load()) {
+            struct pollfd pfds[3] = {
+                    {.fd = mProxWakeFd, .events = POLLIN},
+                    {.fd = ellipticFd, .events = POLLIN},
+                    {.fd = ctrlFd, .events = POLLIN},
+            };
+            int timeoutMs = hasReported ? -1 : 800;
+            int rc = poll(pfds, 3, timeoutMs);
+            if (rc < 0) {
+                if (errno == EINTR) continue;
+                break;
+            }
+            if (rc == 0 && !hasReported) {
+                hasReported = true;
+                lastDist = kProxFarValueCm;
+                postProx(lastDist);
+                continue;
+            }
+            if (pfds[0].revents & POLLIN) {
+                uint64_t val = 0;
+                (void)read(mProxWakeFd, &val, sizeof(val));
+            }
+            if (pfds[1].revents & POLLIN) {
+                uint8_t frame[512];
+                // /dev/elliptic0 ignores O_NONBLOCK; read exactly one frame per POLLIN.
+                ssize_t n = read(ellipticFd, frame, sizeof(frame));
+                if (n > 0) {
+                    float mm = 0.0f;
+                    if (decodeEllipticProximity(frame, static_cast<size_t>(n), &mm)) {
+                        float cm = mm / 10.0f;
+                        float dist = lastDist;
+                        if (cm < kProxNearLimitCm) {
+                            dist = kProxNearValueCm;
+                        } else if (cm > kProxFarLimitCm) {
+                            dist = kProxFarValueCm;
+                        } else if (!hasReported) {
+                            dist = (cm < 3.5f) ? kProxNearValueCm : kProxFarValueCm;
+                        }
+                        if (!hasReported || dist != lastDist) {
+                            hasReported = true;
+                            lastDist = dist;
+                            ALOGI("Ultrasound proximity: %.1f cm (raw %.1f mm)", dist, mm);
+                            postProx(dist);
+                        }
+                    }
+                }
+            }
+            if (pfds[2].revents & (POLLHUP | POLLERR | POLLIN)) {
+                char dummy = 0;
+                if (read(ctrlFd, &dummy, 1) <= 0) {
+                    ALOGW("Ultrasound audio control channel closed; reconnecting");
+                    break;
+                }
+            }
+        }
+
+        (void)sendUltrasoundCmd(ctrlFd, '0', 500);
+        close(ctrlFd);
+        close(ellipticFd);
+    }
+}
+
 ScopedAStatus TucanaSensors::getSensorsList(std::vector<SensorInfo>* _aidl_return) {
     std::unique_lock<std::mutex> lock(mStateLock);
     if (!mDiscoveryDone) {
@@ -1261,6 +1492,7 @@ ScopedAStatus TucanaSensors::initialize(
     ALOGI("Initializing OpenUI Sensors HAL");
 
     setPalmEnabled(false);
+    setProxEnabled(false);
     {
         std::lock_guard<std::mutex> lock(mStateLock);
         for (auto& [h, e] : mSensors) {
@@ -1304,6 +1536,8 @@ ScopedAStatus TucanaSensors::initialize(
 ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) {
     bool isPalm = false;
     bool palmChanged = false;
+    bool isProx = false;
+    bool proxChanged = false;
     {
         std::lock_guard<std::mutex> lock(mStateLock);
         auto it = mSensors.find(in_sensorHandle);
@@ -1316,6 +1550,12 @@ ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) 
                 it->second.enabled = in_enabled;
                 palmChanged = true;
             }
+        } else if (it->second.kind == SensorKind::PROXIMITY) {
+            isProx = true;
+            if (it->second.enabled != in_enabled) {
+                it->second.enabled = in_enabled;
+                proxChanged = true;
+            }
         } else if (it->second.enabled != in_enabled) {
             it->second.enabled = in_enabled;
             mStreams[it->second.stream].dirty = true;
@@ -1324,6 +1564,10 @@ ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) 
     if (isPalm) {
         if (palmChanged) {
             setPalmEnabled(in_enabled);
+        }
+    } else if (isProx) {
+        if (proxChanged) {
+            setProxEnabled(in_enabled);
         }
     } else {
         signalWorker();
@@ -1336,7 +1580,7 @@ ScopedAStatus TucanaSensors::batch(int32_t in_sensorHandle, int64_t in_samplingP
     if (in_samplingPeriodNs <= 0 || in_maxReportLatencyNs < 0) {
         return ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
     }
-    bool isPalm = false;
+    bool isLocal = false;
     {
         std::lock_guard<std::mutex> lock(mStateLock);
         auto it = mSensors.find(in_sensorHandle);
@@ -1345,13 +1589,13 @@ ScopedAStatus TucanaSensors::batch(int32_t in_sensorHandle, int64_t in_samplingP
         }
         it->second.samplingPeriodNs = in_samplingPeriodNs;
         it->second.maxReportLatencyNs = in_maxReportLatencyNs;
-        if (it->second.kind == SensorKind::PALM) {
-            isPalm = true;
+        if (it->second.kind == SensorKind::PALM || it->second.kind == SensorKind::PROXIMITY) {
+            isLocal = true;
         } else if (it->second.enabled) {
             mStreams[it->second.stream].dirty = true;
         }
     }
-    if (!isPalm) {
+    if (!isLocal) {
         signalWorker();
     }
     return ScopedAStatus::ok();

@@ -106,6 +106,7 @@ class TucanaSensors : public BnSensors {
         TILT,
         PICKUP,
         PALM,
+        PROXIMITY,
     };
 
     struct StreamState {
@@ -157,6 +158,9 @@ class TucanaSensors : public BnSensors {
     void updateWakeLock(int32_t eventsWritten, int32_t eventsHandled);
     void palmLoop();
     void setPalmEnabled(bool enabled);
+    void proxLoop();
+    void setProxEnabled(bool enabled);
+    void signalProx();
 
     static constexpr const char* kWakeLockName = "OpenUISensorsHAL_WAKEUP";
 
@@ -169,6 +173,7 @@ class TucanaSensors : public BnSensors {
     StreamState mStreams[STREAM_COUNT];
     std::map<int32_t, SensorEntry> mSensors;
     int32_t mPalmHandle = -1;
+    int32_t mProxHandle = -1;
 
     CalData mGyroCal{};
     CalData mMagCal{};
@@ -185,6 +190,13 @@ class TucanaSensors : public BnSensors {
     std::mutex mPalmCvLock;
     std::condition_variable mPalmCv;
     std::thread mPalmThread;
+
+    int mProxWakeFd = -1;
+    std::atomic_bool mProxEnabled{false};
+    std::atomic_bool mStopProx{false};
+    std::mutex mProxCvLock;
+    std::condition_variable mProxCv;
+    std::thread mProxThread;
 
     std::mutex mWriteLock;
     std::unique_ptr<AidlMessageQueue<Event, SynchronizedReadWrite>> mEventQueue;

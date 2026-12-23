@@ -1,2 +1,4 @@
-# OpenUI, tucana: touch palm sensor sysfs access for hal_sensors_default.
+# OpenUI, tucana: touch palm sensor and ultrasound proximity access for hal_sensors_default.
 allow hal_sensors_default vendor_sysfs_touch_palm:file rw_file_perms;
+allow hal_sensors_default vendor_elliptic_device:chr_file r_file_perms;
+allow hal_sensors_default hal_audio_default:unix_stream_socket connectto;

@@ -148,6 +148,8 @@ on property:persist.vendor.openui.boot_cdsp=1
 # and then the module options of the kernel command line, which come later and so win.
 on property:vendor.openui.audio_modules=1
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s --all=/vendor/lib/modules/modules.load
+    chown system system /dev/elliptic0
+    chmod 0660 /dev/elliptic0
     setprop vendor.openui.audio_modules_loaded 1
 
 # OpenUI (H4, h4-2b): the gate. Every normal boot turns the audio on through the three switches
