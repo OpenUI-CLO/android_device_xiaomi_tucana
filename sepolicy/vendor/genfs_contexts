@@ -76,3 +76,7 @@ genfscon proc /last_kmsg u:object_r:vendor_proc_last_kmsg:s0
 # Only that file; the rest of the parameters of snd_soc_tfa98xx stays plain sysfs. The module loads
 # after the policy, as with /module/wlan/parameters/fwpath of AOSP.
 genfscon sysfs /module/snd_soc_tfa98xx/parameters/ampgain_cap u:object_r:vendor_sysfs_tfa_ampgain_cap:s0
+
+# UFS storage health and disk stats for hal_health_default.
+genfscon sysfs /devices/platform/soc/1d84000.ufshc/health_descriptor u:object_r:vendor_sysfs_storage_health:s0
+genfscon sysfs /devices/platform/soc/1d84000.ufshc/host0/target0:0:0/0:0:0:0/block/sda/stat u:object_r:vendor_sysfs_storage_health:s0

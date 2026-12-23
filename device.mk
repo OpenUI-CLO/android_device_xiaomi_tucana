@@ -81,14 +81,10 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.usb.accessory.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.accessory.xml \
     frameworks/native/data/etc/android.hardware.usb.host.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.host.xml
 
-# Salud (DV21): el HAL AIDL de ejemplo de AOSP (libhealth_aidl_impl) hasta el propio. Sin IHealth,
-# BatteryService no arranca y system_server cae en cada arranque. Trae su rc, el modo charger y su
-# fragmento VINTF; su etiqueta esta en la politica de plataforma.
-# El modo charger (vendor.charger, --charger) es un binario de vendor: sin animation.txt en vendor,
-# healthd_mode_charger usa la animacion por defecto de /vendor/etc/res/images/default/charger/
-# (battery_scale.png y battery_fail.png), que instala charger_res_images_vendor (H3).
+# Own-source Health AIDL V4 HAL (hal/health): waits for battery/capacity, fixes Qualcomm
+# current_now sign convention (positive=charging), exposes UFS health/disk stats and charger mode.
 PRODUCT_PACKAGES += \
-    android.hardware.health-service.example \
+    android.hardware.health-service.tucana \
     charger_res_images_vendor
 
 # Power (H3, DV23, hal/power): HAL propio, IPower V6 sin ADPF y sin libperfmgr. Sustituye al de
@@ -337,6 +333,20 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.sensor.light.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.light.xml \
     frameworks/native/data/etc/android.hardware.sensor.stepcounter.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.stepcounter.xml \
     frameworks/native/data/etc/android.hardware.sensor.stepdetector.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.stepdetector.xml
+
+# NFC (H8): open-source NXP SN100x NCI HAL and HIDL 1.2 service (vendor/nxp/opensource).
+PRODUCT_PACKAGES += \
+    vendor.nxp.hardware.nfc@2.0-service \
+    nfc_nci.nqx.default.hw
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.nfc.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.nfc.xml \
+    frameworks/native/data/etc/android.hardware.nfc.hce.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.nfc.hce.xml \
+    frameworks/native/data/etc/android.hardware.nfc.hcef.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.nfc.hcef.xml \
+    frameworks/native/data/etc/com.android.nfc_extras.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/com.android.nfc_extras.xml \
+    frameworks/native/data/etc/com.nxp.mifare.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/com.nxp.mifare.xml \
+    vendor/nxp/opensource/halimpl/SN100x/halimpl/libnfc-nci.conf:$(TARGET_COPY_OUT_VENDOR)/etc/libnfc-nci.conf \
+    vendor/nxp/opensource/halimpl/SN100x/halimpl/libnfc-nci.conf:$(TARGET_COPY_OUT_VENDOR)/etc/libnfc-nci-NXP.conf \
+    $(LOCAL_PATH)/configs/nfc/libnfc-nxp.conf:$(TARGET_COPY_OUT_VENDOR)/etc/libnfc-nxp.conf
 
 # OpenUI (h4-4m): 32-bit pruning of vendor (poda32/, poda32.txt). The OMX service goes with
 # TARGET_SUPPORTS_OMX_SERVICE (openui_tucana.mk); the rest are overrides of openui_poda32. Adreno

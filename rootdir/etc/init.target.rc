@@ -362,6 +362,7 @@ on post-fs
 on post-fs-data
     # Registros de ipacm, como el ipacm-diag.rc de la MIUI.
     mkdir /data/vendor/ipa 0770 radio radio
+    mkdir /data/vendor/nfc 0770 nfc nfc
 
 on charger
     start vendor.hvdcp_opti

@@ -218,3 +218,7 @@ vendor/etc/sensors/config/vl53l1_tof_0.json
 #   Solo pide libgsl (arriba) y bibliotecas de A16; no abre nada con dlopen.
 vendor/lib64/libqcodec2.so
 vendor/lib64/libC2D2.so
+
+# NFC SN100U signed controller firmware (ELF64 data container, zero NEEDED; stored under
+# vendor/lib/ in stock MIUI, installed to /vendor/lib64/ for the 64-bit open-source NFC HAL).
+vendor/lib/libsn100u_fw.so:vendor/lib64/libsn100u_fw.so

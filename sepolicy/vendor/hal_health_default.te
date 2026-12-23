@@ -1,0 +1,2 @@
+# OpenUI, tucana: read-only access to UFS health descriptors and sda disk stats.
+r_dir_file(hal_health_default, vendor_sysfs_storage_health)

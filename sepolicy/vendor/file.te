@@ -9,3 +9,6 @@ type vendor_proc_last_kmsg, fs_type, proc_type;
 # h4-4v1: /sys/module/snd_soc_tfa98xx/parameters/ampgain_cap, the kernel cap on the AMPGAIN of the
 # TFA9874 (0444). The audio HAL only reads it, to decide how far its speaker guard may go down.
 type vendor_sysfs_tfa_ampgain_cap, fs_type, sysfs_type;
+
+# UFS health_descriptor and sda/stat, read by hal_health_default.
+type vendor_sysfs_storage_health, fs_type, sysfs_type;

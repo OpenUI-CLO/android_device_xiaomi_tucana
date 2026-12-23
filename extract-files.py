@@ -75,16 +75,20 @@ def main():
         linea = linea.split('#', 1)[0].strip()
         if not linea:
             continue
-        ruta, *opciones = linea.split(';')
+        ruta_raw, *opciones = linea.split(';')
+        if ':' in ruta_raw:
+            src_ruta, ruta = ruta_raw.split(':', 1)
+        else:
+            src_ruta, ruta = ruta_raw, ruta_raw
         enlaces = []
         for o in opciones:
             if not o.startswith('SYMLINK='):
                 sys.exit('%s:%d: opcion desconocida %r' % (LISTA, n, o))
             enlaces += o[len('SYMLINK='):].split(',')
-        if not ruta.startswith('vendor/') or '..' in ruta or any(not e.startswith('vendor/') or '..' in e for e in enlaces):
+        if not src_ruta.startswith('vendor/') or not ruta.startswith('vendor/') or '..' in src_ruta or '..' in ruta or any(not e.startswith('vendor/') or '..' in e for e in enlaces):
             sys.exit('%s:%d: solo rutas dentro de vendor/' % (LISTA, n))
-        entradas.append((ruta, enlaces))
-    if len({r for r, _ in entradas}) != len(entradas):
+        entradas.append((src_ruta, ruta, enlaces))
+    if len({r for _, r, _ in entradas}) != len(entradas):
         sys.exit('rutas repetidas en ' + LISTA)
 
     # Solo se borra lo que este script genera.
@@ -92,10 +96,10 @@ def main():
     if os.path.isdir(prop):
         shutil.rmtree(prop)
     libs, bins, rfsa, copias, sumas = {}, {}, [], [], []
-    for ruta, enlaces in entradas:
-        origen = os.path.join(rom, ruta)
+    for src_ruta, ruta, enlaces in entradas:
+        origen = os.path.join(rom, src_ruta)
         if os.path.islink(origen) or not os.path.isfile(origen):
-            sys.exit('no es un fichero regular en la ROM: ' + ruta)
+            sys.exit('no es un fichero regular en la ROM: ' + src_ruta)
         copia = os.path.join(prop, ruta)
         os.makedirs(os.path.dirname(copia), exist_ok=True)
         shutil.copyfile(origen, copia)
@@ -126,9 +130,12 @@ def main():
             continue
         libdir, subdir, nombre = m.groups()
         soname, needed = dinamica(copia)
-        if soname != nombre + '.so':
+        check_elf = True
+        if soname is None and not needed:
+            check_elf = False
+        elif soname != nombre + '.so':
             sys.exit('%s: SONAME %r no coincide con el nombre del fichero' % (ruta, soname))
-        lib = libs.setdefault(nombre, {'subdir': subdir, 'arq': {}, 'enlaces': []})
+        lib = libs.setdefault(nombre, {'subdir': subdir, 'arq': {}, 'enlaces': [], 'check_elf': check_elf})
         if lib['subdir'] != subdir:
             sys.exit('%s: subdirectorio distinto entre arquitecturas' % nombre)
         lib['arq'][libdir] = (ruta, [d[:-3] for d in needed])
@@ -139,7 +146,10 @@ def main():
     for nombre in sorted(libs):
         lib = libs[nombre]
         bp += ['cc_prebuilt_library_shared {', '    name: "%s",' % nombre, '    owner: "xiaomi",', '    vendor: true,',
-               '    strip: {', '        none: true,', '    },', '    target: {']
+               '    strip: {', '        none: true,', '    },']
+        if not lib['check_elf']:
+            bp.append('    check_elf_files: false,')
+        bp.append('    target: {')
         for libdir in sorted(lib['arq']):
             ruta, deps = lib['arq'][libdir]
             bp += ['        %s: {' % ARQ[libdir], '            srcs: ["proprietary/%s"],' % ruta,
