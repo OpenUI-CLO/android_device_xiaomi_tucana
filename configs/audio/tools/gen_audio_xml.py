@@ -431,6 +431,14 @@ defaults = '''
          (handset-stereo); written here so that every reset goes back to them (not in CLO) -->
     <ctl name="%s" value="ZERO" />
     <ctl name="%s" value="%s" />
+    <!-- tucana: route only channel 0 to both slots of PRI_MI2S_RX so TFADSP does not mix
+         the high-passed earpiece channel into the bottom speaker during stereo playback -->
+    <ctl name="MultiMedia1 Channel1" value="PRI_MI2S_RX" />
+    <ctl name="MultiMedia1 Channels" value="2" />
+    <ctl name="MultiMedia1 Channel Rule" value="0" />
+    <ctl name="MultiMedia1 Output Channel1" id="0" value="16384" />
+    <ctl name="MultiMedia1 Output Channel2" id="0" value="16384" />
+    <ctl name="MultiMedia1 Channel Mixer" value="Enable" />
 ''' % (EAR_MODE_DEFAULT, EAR_GAIN_DEFAULT, MIX_MUX, MIX_VOL, MIX_VOL_MIN)
 key = '<mixer>\n'
 assert text.count(key) == 1
