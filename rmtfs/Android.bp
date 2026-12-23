@@ -1,0 +1,36 @@
+// OpenUI: remote filesystem service (QMI service 14, modem EFS partitions over UIO shared memory),
+// from source. Copy of device/linaro/dragonboard/shared/utils/rmtfs (ks-aosp.lnx.16.0.r1-rel).
+// Adapted for msm-4.14: UIO shared memory via /sys/class/uio, Android /dev/block/by-name
+// partitions, and PIL modem boot via /dev/subsys_modem.
+
+package {
+    default_applicable_licenses: [
+        "device_xiaomi_tucana_rmtfs_license",
+    ],
+}
+
+license {
+    name: "device_xiaomi_tucana_rmtfs_license",
+    visibility: [":__subpackages__"],
+    license_kinds: [
+        "SPDX-license-identifier-BSD",
+    ],
+    license_text: [
+        "LICENSE",
+    ],
+}
+
+cc_binary {
+    name: "rmtfs",
+    vendor: true,
+    init_rc: ["rmtfs.rc"],
+    srcs: [
+        "qmi_rmtfs.c",
+        "rmtfs.c",
+        "rproc.c",
+        "sharedmem.c",
+        "storage.c",
+        "util.c",
+    ],
+    static_libs: ["libqrtr_tucana"],
+}

@@ -58,6 +58,7 @@ TARGET_KERNEL_MODULES := \
     wcd_core_dlkm.ko \
     wcd_spi_dlkm.ko \
     wglink_dlkm.ko \
+    wlan.ko \
     wsa881x_dlkm.ko \
     wsa_macro_dlkm.ko
 include device/xiaomi/tucana-kernel/kernel-board.mk
@@ -235,6 +236,21 @@ TARGET_HW_DISK_ENCRYPTION_PERF := false
 # Interruptor propio del fork hardware/qcom/media. Desde h5a se queda: el video por hardware va por
 # Codec2 (hal/codec2, device.mk), no por OMX.
 TARGET_DISABLE_OMX_VIDEO := true
+
+# Open-source Wi-Fi stack (WCN3980 / qcacld-3.0 over /dev/wlan, AIDL Wifi/Supplicant/Hostapd).
+BOARD_WLAN_DEVICE := qcwcn
+BOARD_HOSTAPD_DRIVER := NL80211
+BOARD_HOSTAPD_PRIVATE_LIB := lib_driver_cmd_$(BOARD_WLAN_DEVICE)
+BOARD_WPA_SUPPLICANT_DRIVER := NL80211
+BOARD_WPA_SUPPLICANT_PRIVATE_LIB := lib_driver_cmd_$(BOARD_WLAN_DEVICE)
+WIFI_DRIVER_DEFAULT := qca_cld3
+WIFI_DRIVER_STATE_CTRL_PARAM := "/dev/wlan"
+WIFI_DRIVER_STATE_OFF := "OFF"
+WIFI_DRIVER_STATE_ON := "ON"
+WIFI_HIDL_FEATURE_AWARE := true
+WIFI_HIDL_FEATURE_DUAL_INTERFACE := true
+WIFI_HIDL_UNIFIED_SUPPLICANT_SERVICE_RC_ENTRY := true
+WPA_SUPPLICANT_VERSION := VER_0_8_X
 
 # SELinux (V11). system_ext y product: la de QTI del QSSI. vendor: los directorios de sepolicy_vndr
 # (fork de LA.UM) desde aqui, sin su SEPolicy.mk, que repite la politica de plataforma del QSSI.

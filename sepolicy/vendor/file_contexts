@@ -16,6 +16,10 @@
 /(vendor|system/vendor)/bin/hw/android\.hardware\.biometrics\.fingerprint-service\.tucana u:object_r:hal_fingerprint_default_exec:s0
 /(vendor|system/vendor)/bin/hw/vendor\.openui\.displayfeature-service\.tucana u:object_r:vendor_hal_openui_displayfeature_default_exec:s0
 
+/(vendor|system/vendor)/bin/rmtfs                                           u:object_r:vendor_rmt_storage_exec:s0
+/(vendor|system/vendor)/bin/tqftpserv                                       u:object_r:vendor_rfs_access_exec:s0
+/(vendor|system/vendor)/bin/wlfw-daemon                                     u:object_r:vendor_wcnss_service_exec:s0
+
 /dev/ir_spi                                                                 u:object_r:vendor_ir_device:s0
 /dev/elliptic0                                                              u:object_r:vendor_elliptic_device:s0
 /dev/goodix_fp                                                              u:object_r:vendor_goodix_fp_device:s0

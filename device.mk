@@ -312,7 +312,9 @@ PRODUCT_VENDOR_PROPERTIES += \
 PRODUCT_PACKAGES += \
     qrtr-ns \
     qrtr-lookup \
-    pd-mapper
+    pd-mapper \
+    rmtfs \
+    tqftpserv
 
 # OpenUI (H4, h4-2a3): sns_reg_config, the file that tells the sensors PD of the ADSP where its
 # registry is. The PD asks for /vendor/etc/sensors/sns_reg_config through "adsprpcd sensorspd"; in
@@ -385,6 +387,28 @@ PRODUCT_PRODUCT_PROPERTIES += \
     bluetooth.profile.pbap.server.enabled=true
 PRODUCT_VENDOR_PROPERTIES += \
     ro.bluetooth.a2dp_offload.supported=false
+
+# Wi-Fi (WCN3980 / qcacld-3.0): open-source AOSP AIDL Wifi HAL, wpa_supplicant, hostapd, and RRO.
+PRODUCT_PACKAGES += \
+    android.hardware.wifi-service \
+    wpa_supplicant \
+    wpa_cli \
+    hostapd \
+    libwifi-hal-ctrl \
+    libcld80211 \
+    wlfw-daemon \
+    WCNSS_qcom_cfg.ini_symlink \
+    WifiOverlayTucana
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/wifi/WCNSS_qcom_cfg.ini:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/WCNSS_qcom_cfg.ini \
+    $(LOCAL_PATH)/configs/wifi/wpa_supplicant.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant.conf \
+    $(LOCAL_PATH)/configs/wifi/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant_overlay.conf \
+    $(LOCAL_PATH)/configs/wifi/p2p_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/p2p_supplicant_overlay.conf \
+    frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
+    frameworks/native/data/etc/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.direct.xml \
+    frameworks/native/data/etc/android.hardware.wifi.aware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.aware.xml \
+    frameworks/native/data/etc/android.hardware.wifi.passpoint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.passpoint.xml \
+    frameworks/native/data/etc/android.hardware.wifi.rtt.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.rtt.xml
 
 # Optical UDFPS fingerprint: own-source AIDL V4 HAL + privileged FOD illumination overlay.
 PRODUCT_PACKAGES += \

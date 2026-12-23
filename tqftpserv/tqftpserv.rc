@@ -1,0 +1,8 @@
+# OpenUI: TFTP over QRTR service (service 4096) serving modem/WLAN firmware and persist RFS files.
+# Runs as vendor_rfs with supplementary groups system (for /vendor/firmware_mnt/image) and
+# vendor_rfs_shared (for /mnt/vendor/persist/hlos_rfs/shared).
+service vendor.tqftpserv /vendor/bin/tqftpserv
+    class core
+    user vendor_rfs
+    group system vendor_rfs vendor_rfs_shared
+    capabilities NET_BIND_SERVICE

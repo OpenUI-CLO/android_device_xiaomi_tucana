@@ -1,0 +1,6 @@
+// OpenUI: static vendor RRO for com.android.wifi.resources on tucana (WCN3980).
+
+runtime_resource_overlay {
+    name: "WifiOverlayTucana",
+    vendor: true,
+}

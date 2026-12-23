@@ -1,0 +1,7 @@
+# OpenUI: remote filesystem daemon serving modem EFS partitions (modemst1, modemst2, fsg, fsc)
+# over UIO shared memory and booting the modem PIL subsystem once QRTR dependencies are up.
+service vendor.rmtfs /vendor/bin/rmtfs -P -o /dev/block/by-name -s
+    class core
+    user root
+    group system wakelock
+    capabilities NET_BIND_SERVICE

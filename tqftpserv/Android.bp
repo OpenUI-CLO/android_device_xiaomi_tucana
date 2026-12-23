@@ -1,0 +1,32 @@
+// OpenUI: TFTP over QRTR server (service 4096, modem/WLAN firmware & RFS file access), from
+// source. Copy of device/linaro/dragonboard/shared/utils/tqftpserv (ks-aosp.lnx.16.0.r1-rel).
+// Adapted for msm-4.14: direct QTI path mapping (/vendor/firmware_mnt, /vendor/firmware,
+// /mnt/vendor/persist/rfs, /mnt/vendor/persist/hlos_rfs) and full WRQ/OACK option support.
+
+package {
+    default_applicable_licenses: [
+        "device_xiaomi_tucana_tqftpserv_license",
+    ],
+}
+
+license {
+    name: "device_xiaomi_tucana_tqftpserv_license",
+    visibility: [":__subpackages__"],
+    license_kinds: [
+        "SPDX-license-identifier-BSD",
+    ],
+    license_text: [
+        "LICENSE",
+    ],
+}
+
+cc_binary {
+    name: "tqftpserv",
+    vendor: true,
+    init_rc: ["tqftpserv.rc"],
+    srcs: [
+        "tqftpserv.c",
+        "translate.c",
+    ],
+    static_libs: ["libqrtr_tucana"],
+}

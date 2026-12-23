@@ -1,0 +1,5 @@
+# OpenUI: allow rmtfs (vendor_rmt_storage) to boot the modem PIL subsystem via /dev/subsys_modem
+# and follow UIO sysfs symlinks under /sys/class/uio.
+allow vendor_rmt_storage vendor_ssr_device:chr_file r_file_perms;
+allow vendor_rmt_storage sysfs_uio:lnk_file read;
+dontaudit vendor_rmt_storage vendor_debugfs_ipc:dir search;

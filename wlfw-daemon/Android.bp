@@ -1,0 +1,17 @@
+// OpenUI: own-source WLAN firmware helper daemon over QRTR/QMI (WLFW service 69 + DMS service 2).
+// Downloads the board data file (bdwlan.*), forwards the factory WLAN MAC from modem DMS, and
+// serves RF calibration files so wlan_pd transitions to FW_READY without proprietary cnss-daemon.
+
+cc_binary {
+    name: "wlfw-daemon",
+    vendor: true,
+    init_rc: ["wlfw-daemon.rc"],
+    srcs: ["wlfw-daemon.c"],
+    static_libs: ["libqrtr_tucana"],
+    shared_libs: ["liblog"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
