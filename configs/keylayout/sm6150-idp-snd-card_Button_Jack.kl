@@ -1,6 +1,5 @@
-# Buttons of a wired headset (MBHC of the wcd937x). Only the hook key is mapped: the button
-# detection of this kernel still reports volume and voice command keys that nobody pressed,
-# and they would raise the volume of what is playing in the ears. The other keys of the
-# device (114, 115, 582) come back when the detection is fixed.
+# Buttons of a wired headset (WCD937x MBHC with 2.75 V micbias thresholds).
 
 key 226   HEADSETHOOK
+key 115   VOLUME_UP
+key 114   VOLUME_DOWN
