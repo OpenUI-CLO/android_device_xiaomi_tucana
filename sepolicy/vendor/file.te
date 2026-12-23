@@ -18,3 +18,6 @@ type vendor_ir_device, dev_type;
 
 # DRM connector panel feature sysfs nodes (disp_param, doze_backlight, panel_info, etc.).
 type vendor_sysfs_display_feature, fs_type, sysfs_type;
+
+# Touch palm sensor sysfs node (/sys/devices/virtual/touch/touch_dev/palm_sensor).
+type vendor_sysfs_touch_palm, fs_type, sysfs_type;

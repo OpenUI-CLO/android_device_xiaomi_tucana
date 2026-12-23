@@ -105,6 +105,7 @@ class TucanaSensors : public BnSensors {
         SIG_MOTION,
         TILT,
         PICKUP,
+        PALM,
     };
 
     struct StreamState {
@@ -154,6 +155,8 @@ class TucanaSensors : public BnSensors {
     void deleteEventFlagLocked();
     void wakeLockLoop();
     void updateWakeLock(int32_t eventsWritten, int32_t eventsHandled);
+    void palmLoop();
+    void setPalmEnabled(bool enabled);
 
     static constexpr const char* kWakeLockName = "OpenUISensorsHAL_WAKEUP";
 
@@ -165,6 +168,7 @@ class TucanaSensors : public BnSensors {
 
     StreamState mStreams[STREAM_COUNT];
     std::map<int32_t, SensorEntry> mSensors;
+    int32_t mPalmHandle = -1;
 
     CalData mGyroCal{};
     CalData mMagCal{};
@@ -175,6 +179,12 @@ class TucanaSensors : public BnSensors {
     int mWakeFd = -1;
     std::atomic_bool mStopWorker{false};
     std::thread mWorkerThread;
+
+    std::atomic_bool mPalmEnabled{false};
+    std::atomic_bool mStopPalm{false};
+    std::mutex mPalmCvLock;
+    std::condition_variable mPalmCv;
+    std::thread mPalmThread;
 
     std::mutex mWriteLock;
     std::unique_ptr<AidlMessageQueue<Event, SynchronizedReadWrite>> mEventQueue;

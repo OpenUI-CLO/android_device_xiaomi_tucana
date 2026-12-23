@@ -18,9 +18,11 @@
 #include "PbWire.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <hardware_legacy/power.h>
 #include <log/log.h>
 #include <poll.h>
+#include <signal.h>
 #include <sys/eventfd.h>
 #include <unistd.h>
 #include <utils/SystemClock.h>
@@ -42,6 +44,19 @@ namespace {
 constexpr float kGravityEarth = 9.80665f;
 constexpr float kDegToRad = 0.017453292519943295f;
 constexpr int kDiscoveryWaitTimeoutSec = 25;
+constexpr const char* kPalmSysfsPath = "/sys/devices/virtual/touch/touch_dev/palm_sensor";
+constexpr int32_t kSensorTypePalm = 33171025;
+
+void palmWakeSignalHandler(int /*sig*/) {}
+
+bool writeSysfsChar(const char* path, char c) {
+    int fd = open(path, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) return false;
+    char buf[2] = {c, '\n'};
+    ssize_t n = write(fd, buf, sizeof(buf));
+    close(fd);
+    return n == static_cast<ssize_t>(sizeof(buf));
+}
 
 SensorStatus toSensorStatus(uint32_t s) {
     switch (s) {
@@ -164,11 +179,25 @@ TucanaSensors::TucanaSensors() {
         s.calStream = d.calStream;
     }
 
+    struct sigaction sa{};
+    sa.sa_handler = palmWakeSignalHandler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;  // Intentionally omit SA_RESTART so SIGUSR1 unblocks read().
+    sigaction(SIGUSR1, &sa, nullptr);
+
     mWakeFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     mWorkerThread = std::thread(&TucanaSensors::workerLoop, this);
+    mPalmThread = std::thread(&TucanaSensors::palmLoop, this);
 }
 
 TucanaSensors::~TucanaSensors() {
+    mStopPalm = true;
+    setPalmEnabled(false);
+    mPalmCv.notify_all();
+    if (mPalmThread.joinable()) {
+        pthread_kill(mPalmThread.native_handle(), SIGUSR1);
+        mPalmThread.join();
+    }
     mStopWorker = true;
     signalWorker();
     if (mWorkerThread.joinable()) {
@@ -491,6 +520,37 @@ void TucanaSensors::buildSensorCatalogLocked() {
                   SensorInfo::SENSOR_FLAG_BITS_WAKE_UP |
                           SensorInfo::SENSOR_FLAG_BITS_ONE_SHOT_MODE);
     }
+
+    // 20: Touch Palm Sensor (/sys/devices/virtual/touch/touch_dev/palm_sensor)
+    if (access(kPalmSysfsPath, R_OK | W_OK) == 0) {
+        SensorEntry e{};
+        e.kind = SensorKind::PALM;
+        e.stream = STREAM_COUNT;
+        e.isWakeUp = true;
+        e.isOneShot = false;
+
+        auto& info = e.info;
+        info.sensorHandle = nextHandle++;
+        info.name = "Xiaomi Palm Sensor";
+        info.vendor = "Xiaomi";
+        info.version = 1;
+        info.type = static_cast<SensorType>(kSensorTypePalm);
+        info.typeAsString = "com.xiaomi.sensor.palm";
+        info.maxRange = 1.0f;
+        info.resolution = 1.0f;
+        info.power = 0.01f;
+        info.minDelayUs = 0;
+        info.maxDelayUs = 0;
+        info.fifoReservedEventCount = 0;
+        info.fifoMaxEventCount = 0;
+        info.flags = SensorInfo::SENSOR_FLAG_BITS_ON_CHANGE_MODE |
+                     SensorInfo::SENSOR_FLAG_BITS_WAKE_UP;
+
+        mPalmHandle = info.sensorHandle;
+        mSensors[info.sensorHandle] = std::move(e);
+    } else {
+        ALOGW("Touch palm sensor node %s unavailable: %s", kPalmSysfsPath, strerror(errno));
+    }
 }
 
 void TucanaSensors::closeAllStreamsLocked() {
@@ -517,6 +577,7 @@ void TucanaSensors::reconcileStreamsLocked() {
 
     for (const auto& [h, e] : mSensors) {
         if (!e.enabled) continue;
+        if (e.kind == SensorKind::PALM || e.stream >= STREAM_COUNT) continue;
         int sid = e.stream;
         want[sid] = true;
         if (e.isWakeUp) wantWakeup[sid] = true;
@@ -1083,6 +1144,100 @@ void TucanaSensors::updateWakeLock(int32_t eventsWritten, int32_t eventsHandled)
     }
 }
 
+void TucanaSensors::setPalmEnabled(bool enabled) {
+    mPalmEnabled.store(enabled);
+    if (!writeSysfsChar(kPalmSysfsPath, enabled ? '1' : '0')) {
+        ALOGW("Failed to write %c to %s: %s", enabled ? '1' : '0', kPalmSysfsPath,
+              strerror(errno));
+    }
+    if (enabled) {
+        // Emit initial uncovered state per on-change sensor contract.
+        Event ev{};
+        bool haveHandle = false;
+        {
+            std::lock_guard<std::mutex> lock(mStateLock);
+            auto it = mSensors.find(mPalmHandle);
+            if (it != mSensors.end() && it->second.enabled) {
+                ev.sensorHandle = mPalmHandle;
+                ev.sensorType = it->second.info.type;
+                ev.timestamp = SscTransport::boottimeNs();
+                if (ev.timestamp <= it->second.lastTimestampNs) {
+                    ev.timestamp = it->second.lastTimestampNs + 1;
+                }
+                it->second.lastTimestampNs = ev.timestamp;
+                Event::EventPayload::Data d{};
+                d.values[0] = 0.0f;
+                ev.payload.set<Event::EventPayload::data>(d);
+                haveHandle = true;
+            }
+        }
+        if (haveHandle) {
+            postEvents({ev}, true);
+        }
+        mPalmCv.notify_all();
+    } else {
+        mPalmCv.notify_all();
+        if (mPalmThread.joinable()) {
+            pthread_kill(mPalmThread.native_handle(), SIGUSR1);
+        }
+    }
+}
+
+void TucanaSensors::palmLoop() {
+    while (!mStopPalm.load()) {
+        {
+            std::unique_lock<std::mutex> lock(mPalmCvLock);
+            mPalmCv.wait(lock, [this]() { return mStopPalm.load() || mPalmEnabled.load(); });
+        }
+        if (mStopPalm.load()) break;
+
+        while (!mStopPalm.load() && mPalmEnabled.load()) {
+            int fd = open(kPalmSysfsPath, O_RDONLY | O_CLOEXEC);
+            if (fd < 0) {
+                ALOGE("open(%s) failed: %s", kPalmSysfsPath, strerror(errno));
+                usleep(250000);
+                continue;
+            }
+            char buf[16] = {};
+            ssize_t n = read(fd, buf, sizeof(buf) - 1);
+            int savedErrno = errno;
+            close(fd);
+
+            if (n < 0) {
+                if (savedErrno == EINTR) continue;
+                ALOGE("read(%s) failed: %s", kPalmSysfsPath, strerror(savedErrno));
+                usleep(250000);
+                continue;
+            }
+            if (n == 0 || !mPalmEnabled.load()) continue;
+
+            float val = (buf[0] == '1') ? 1.0f : 0.0f;
+            Event ev{};
+            bool shouldPost = false;
+            {
+                std::lock_guard<std::mutex> lock(mStateLock);
+                auto it = mSensors.find(mPalmHandle);
+                if (it != mSensors.end() && it->second.enabled) {
+                    ev.sensorHandle = mPalmHandle;
+                    ev.sensorType = it->second.info.type;
+                    ev.timestamp = SscTransport::boottimeNs();
+                    if (ev.timestamp <= it->second.lastTimestampNs) {
+                        ev.timestamp = it->second.lastTimestampNs + 1;
+                    }
+                    it->second.lastTimestampNs = ev.timestamp;
+                    Event::EventPayload::Data d{};
+                    d.values[0] = val;
+                    ev.payload.set<Event::EventPayload::data>(d);
+                    shouldPost = true;
+                }
+            }
+            if (shouldPost) {
+                postEvents({ev}, true);
+            }
+        }
+    }
+}
+
 ScopedAStatus TucanaSensors::getSensorsList(std::vector<SensorInfo>* _aidl_return) {
     std::unique_lock<std::mutex> lock(mStateLock);
     if (!mDiscoveryDone) {
@@ -1105,6 +1260,7 @@ ScopedAStatus TucanaSensors::initialize(
         const std::shared_ptr<ISensorsCallback>& in_sensorsCallback) {
     ALOGI("Initializing OpenUI Sensors HAL");
 
+    setPalmEnabled(false);
     {
         std::lock_guard<std::mutex> lock(mStateLock);
         for (auto& [h, e] : mSensors) {
@@ -1146,18 +1302,32 @@ ScopedAStatus TucanaSensors::initialize(
 }
 
 ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) {
+    bool isPalm = false;
+    bool palmChanged = false;
     {
         std::lock_guard<std::mutex> lock(mStateLock);
         auto it = mSensors.find(in_sensorHandle);
         if (it == mSensors.end()) {
             return ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
         }
-        if (it->second.enabled != in_enabled) {
+        if (it->second.kind == SensorKind::PALM) {
+            isPalm = true;
+            if (it->second.enabled != in_enabled) {
+                it->second.enabled = in_enabled;
+                palmChanged = true;
+            }
+        } else if (it->second.enabled != in_enabled) {
             it->second.enabled = in_enabled;
             mStreams[it->second.stream].dirty = true;
         }
     }
-    signalWorker();
+    if (isPalm) {
+        if (palmChanged) {
+            setPalmEnabled(in_enabled);
+        }
+    } else {
+        signalWorker();
+    }
     return ScopedAStatus::ok();
 }
 
@@ -1166,6 +1336,7 @@ ScopedAStatus TucanaSensors::batch(int32_t in_sensorHandle, int64_t in_samplingP
     if (in_samplingPeriodNs <= 0 || in_maxReportLatencyNs < 0) {
         return ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
     }
+    bool isPalm = false;
     {
         std::lock_guard<std::mutex> lock(mStateLock);
         auto it = mSensors.find(in_sensorHandle);
@@ -1174,11 +1345,15 @@ ScopedAStatus TucanaSensors::batch(int32_t in_sensorHandle, int64_t in_samplingP
         }
         it->second.samplingPeriodNs = in_samplingPeriodNs;
         it->second.maxReportLatencyNs = in_maxReportLatencyNs;
-        if (it->second.enabled) {
+        if (it->second.kind == SensorKind::PALM) {
+            isPalm = true;
+        } else if (it->second.enabled) {
             mStreams[it->second.stream].dirty = true;
         }
     }
-    signalWorker();
+    if (!isPalm) {
+        signalWorker();
+    }
     return ScopedAStatus::ok();
 }
 
@@ -1196,17 +1371,21 @@ ScopedAStatus TucanaSensors::flush(int32_t in_sensorHandle) {
                     static_cast<int32_t>(BnSensors::ERROR_BAD_VALUE));
         }
         wakeup = it->second.isWakeUp;
-        auto& st = mStreams[it->second.stream];
-        if (st.running && st.fd >= 0 && !st.onChange && mEndpointUp) {
-            it->second.pendingFlushes++;
-            if (!SscTransport::sendClientRequest(st.fd, mEndpoint, st.suid,
-                                                 ::openui::sensors::kMsgStdFlushReq, nullptr, 0,
-                                                 st.wakeup)) {
-                it->second.pendingFlushes--;
+        if (it->second.kind == SensorKind::PALM || it->second.stream >= STREAM_COUNT) {
+            sendImmediate = true;
+        } else {
+            auto& st = mStreams[it->second.stream];
+            if (st.running && st.fd >= 0 && !st.onChange && mEndpointUp) {
+                it->second.pendingFlushes++;
+                if (!SscTransport::sendClientRequest(st.fd, mEndpoint, st.suid,
+                                                     ::openui::sensors::kMsgStdFlushReq, nullptr, 0,
+                                                     st.wakeup)) {
+                    it->second.pendingFlushes--;
+                    sendImmediate = true;
+                }
+            } else {
                 sendImmediate = true;
             }
-        } else {
-            sendImmediate = true;
         }
     }
     if (sendImmediate) {
