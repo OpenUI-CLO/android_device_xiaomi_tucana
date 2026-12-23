@@ -22,6 +22,7 @@ AB_OTA_UPDATER := false
 TARGET_KERNEL_SOURCE := kernel/xiaomi/tucana
 TARGET_KERNEL_CONFIG := vendor/sdmsteppe-perf_defconfig vendor/tucana.config
 TARGET_KERNEL_DTB := qcom/sdmmagpie.dtb
+TARGET_KERNEL_DTBO := qcom/tucana-sdmmagpie-overlay.dtbo
 # OpenUI (H4, h4-2a; kernel step 27a, D7): the 30 signed modules of techpack/audio go to
 # /vendor/lib/modules. boot.img and vendor.img must come from the same build: the signing key is
 # the one of that kernel build. Wi-Fi as a module comes with step 28 (D8).
@@ -168,8 +169,8 @@ BOARD_FLASH_BLOCK_SIZE := 262144
 BOARD_BOOTIMAGE_PARTITION_SIZE := 134217728
 BOARD_RECOVERYIMAGE_PARTITION_SIZE := 134217728
 BOARD_DTBOIMG_PARTITION_SIZE := 33554432
-# dtbo de stock (repo privado) hasta que cambie nuestra overlay. La recovery lleva la misma (recovery_dtbo).
-BOARD_PREBUILT_DTBOIMAGE := vendor/xiaomi/tucana/prebuilt/dtbo.img
+# Built from TARGET_KERNEL_DTBO in device/xiaomi/tucana-kernel/build/tasks/kernel.mk.
+BOARD_PREBUILT_DTBOIMAGE := $(OUT_DIR)/target/product/tucana/obj/KERNEL_DTBO/dtbo-raw.img
 BOARD_INCLUDE_RECOVERY_DTBO := true
 BOARD_CACHEIMAGE_PARTITION_SIZE := 402653184
 BOARD_SYSTEMIMAGE_PARTITION_SIZE := 4831838208
