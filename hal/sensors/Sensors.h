@@ -1,0 +1,193 @@
+// Copyright (C) 2026 The OpenUI Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#pragma once
+
+#include "SscTransport.h"
+
+#include <aidl/android/hardware/common/fmq/SynchronizedReadWrite.h>
+#include <aidl/android/hardware/sensors/BnSensors.h>
+#include <fmq/AidlMessageQueue.h>
+
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace aidl::android::hardware::sensors {
+
+using ::aidl::android::hardware::common::fmq::MQDescriptor;
+using ::aidl::android::hardware::common::fmq::SynchronizedReadWrite;
+using ::android::AidlMessageQueue;
+using ::android::hardware::EventFlag;
+using ::openui::sensors::SscAttributes;
+using ::openui::sensors::SscEndpoint;
+using ::openui::sensors::SscEvent;
+using ::openui::sensors::Suid;
+
+class TucanaSensors : public BnSensors {
+  public:
+    TucanaSensors();
+    ~TucanaSensors() override;
+
+    ::ndk::ScopedAStatus activate(int32_t in_sensorHandle, bool in_enabled) override;
+    ::ndk::ScopedAStatus batch(int32_t in_sensorHandle, int64_t in_samplingPeriodNs,
+                               int64_t in_maxReportLatencyNs) override;
+    ::ndk::ScopedAStatus configDirectReport(int32_t in_sensorHandle, int32_t in_channelHandle,
+                                            ISensors::RateLevel in_rate,
+                                            int32_t* _aidl_return) override;
+    ::ndk::ScopedAStatus flush(int32_t in_sensorHandle) override;
+    ::ndk::ScopedAStatus getSensorsList(std::vector<SensorInfo>* _aidl_return) override;
+    ::ndk::ScopedAStatus initialize(
+            const MQDescriptor<Event, SynchronizedReadWrite>& in_eventQueueDescriptor,
+            const MQDescriptor<int32_t, SynchronizedReadWrite>& in_wakeLockDescriptor,
+            const std::shared_ptr<ISensorsCallback>& in_sensorsCallback) override;
+    ::ndk::ScopedAStatus injectSensorData(const Event& in_event) override;
+    ::ndk::ScopedAStatus registerDirectChannel(const ISensors::SharedMemInfo& in_mem,
+                                               int32_t* _aidl_return) override;
+    ::ndk::ScopedAStatus setOperationMode(ISensors::OperationMode in_mode) override;
+    ::ndk::ScopedAStatus unregisterDirectChannel(int32_t in_channelHandle) override;
+
+  private:
+    enum StreamId : int {
+        STREAM_ACCEL = 0,
+        STREAM_GYRO,
+        STREAM_GYRO_CAL,
+        STREAM_MAG,
+        STREAM_MAG_CAL,
+        STREAM_LIGHT,
+        STREAM_GRAVITY,
+        STREAM_ROTV,
+        STREAM_GAME_RV,
+        STREAM_GEOMAG_RV,
+        STREAM_ORI,
+        STREAM_DEVICE_ORIENT,
+        STREAM_PEDOMETER,
+        STREAM_SIG_MOTION,
+        STREAM_TILT,
+        STREAM_PICKUP,
+        STREAM_COUNT,
+    };
+
+    enum class SensorKind {
+        ACCEL,
+        ACCEL_UNCAL,
+        GYRO,
+        GYRO_UNCAL,
+        MAG,
+        MAG_UNCAL,
+        LIGHT,
+        GRAVITY,
+        LINEAR_ACCEL,
+        ROTV,
+        GAME_RV,
+        GEOMAG_RV,
+        ORI,
+        DEVICE_ORIENT,
+        STEP_COUNTER,
+        STEP_DETECTOR,
+        SIG_MOTION,
+        TILT,
+        PICKUP,
+    };
+
+    struct StreamState {
+        std::string dataType;
+        Suid suid{};
+        SscAttributes attrs{};
+        bool present = false;
+        bool onChange = false;
+        bool oneShot = false;
+        bool wakeup = false;
+        bool calStream = false;
+
+        int fd = -1;
+        bool running = false;
+        float activeRateHz = 0.0f;
+        uint32_t activeBatchUs = 0;
+        bool dirty = false;
+    };
+
+    struct SensorEntry {
+        SensorInfo info{};
+        SensorKind kind = SensorKind::ACCEL;
+        StreamId stream = STREAM_ACCEL;
+        bool enabled = false;
+        bool isWakeUp = false;
+        bool isOneShot = false;
+        int64_t samplingPeriodNs = 200000000LL;
+        int64_t maxReportLatencyNs = 0;
+        int64_t lastTimestampNs = 0;
+        int32_t pendingFlushes = 0;
+    };
+
+    struct CalData {
+        float bias[3] = {0.0f, 0.0f, 0.0f};
+        uint8_t status = 0;
+        bool valid = false;
+    };
+
+    void workerLoop();
+    void signalWorker();
+    void discoverSensors(const SscEndpoint& ep);
+    void buildSensorCatalogLocked();
+    void reconcileStreamsLocked();
+    void closeAllStreamsLocked();
+    void handleStreamEvent(StreamId sid, const SscEvent& ev);
+    void postEvents(const std::vector<Event>& events, bool wakeup);
+    void deleteEventFlagLocked();
+    void wakeLockLoop();
+    void updateWakeLock(int32_t eventsWritten, int32_t eventsHandled);
+
+    static constexpr const char* kWakeLockName = "OpenUISensorsHAL_WAKEUP";
+
+    std::mutex mStateLock;
+    std::condition_variable mDiscoveryCv;
+    bool mDiscoveryDone = false;
+    bool mEndpointUp = false;
+    SscEndpoint mEndpoint{};
+
+    StreamState mStreams[STREAM_COUNT];
+    std::map<int32_t, SensorEntry> mSensors;
+
+    CalData mGyroCal{};
+    CalData mMagCal{};
+    int64_t mStepCounterBase = 0;
+    uint32_t mLastStepCount = 0;
+    bool mHasLastStepCount = false;
+
+    int mWakeFd = -1;
+    std::atomic_bool mStopWorker{false};
+    std::thread mWorkerThread;
+
+    std::mutex mWriteLock;
+    std::unique_ptr<AidlMessageQueue<Event, SynchronizedReadWrite>> mEventQueue;
+    std::unique_ptr<AidlMessageQueue<int32_t, SynchronizedReadWrite>> mWakeLockQueue;
+    EventFlag* mEventQueueFlag = nullptr;
+    std::shared_ptr<ISensorsCallback> mCallback;
+
+    std::mutex mWakeLockLock;
+    int32_t mOutstandingWakeUpEvents = 0;
+    int64_t mAutoReleaseWakeLockTimeMs = 0;
+    bool mHasWakeLock = false;
+    std::atomic_bool mReadWakeLockRun{false};
+    std::thread mWakeLockThread;
+};
+
+}  // namespace aidl::android::hardware::sensors

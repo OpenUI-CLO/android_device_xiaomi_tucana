@@ -1,0 +1,6 @@
+service vendor.sensors-hal-tucana /vendor/bin/hw/android.hardware.sensors-service.tucana
+    class hal
+    user system
+    group system wakelock
+    capabilities BLOCK_SUSPEND
+    rlimit rtprio 10 10
