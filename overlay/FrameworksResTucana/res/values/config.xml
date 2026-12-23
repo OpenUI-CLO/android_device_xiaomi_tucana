@@ -3,8 +3,39 @@
     <!-- Gota de tucana: path de la MIUI R, en pixeles (sin @dp), 146x72. -->
     <string name="config_mainBuiltInDisplayCutout" translatable="false">M73,72 C34.5904014,71.9994844 10.2575195,71.9993984 0.00135404332,71.9997422 C-10.2556836,72.0000859 -34.5894683,72.0001719 -73,72 L-73,0 L73,0 L73,72 Z</string>
 
-    <!-- Sin sensor de luz en H1. -->
-    <bool name="config_automatic_brightness_available">false</bool>
+    <!-- Auto-brightness backed by tcs3701 ambient light sensor (hal/sensors). -->
+    <bool name="config_automatic_brightness_available">true</bool>
+    <integer-array name="config_autoBrightnessLevels">
+        <item>1</item>
+        <item>5</item>
+        <item>10</item>
+        <item>25</item>
+        <item>50</item>
+        <item>100</item>
+        <item>200</item>
+        <item>500</item>
+        <item>1000</item>
+        <item>2000</item>
+        <item>5000</item>
+        <item>10000</item>
+        <item>20000</item>
+    </integer-array>
+    <integer-array name="config_autoBrightnessLcdBacklightValues">
+        <item>8</item>
+        <item>16</item>
+        <item>26</item>
+        <item>40</item>
+        <item>58</item>
+        <item>78</item>
+        <item>100</item>
+        <item>125</item>
+        <item>152</item>
+        <item>180</item>
+        <item>208</item>
+        <item>232</item>
+        <item>248</item>
+        <item>255</item>
+    </integer-array>
 
     <!-- The 3.5 mm jack is reported through input switch events (no h2w uevent). -->
     <bool name="config_useDevInputEventForAudioJack">true</bool>
