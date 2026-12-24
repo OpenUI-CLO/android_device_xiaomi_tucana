@@ -489,7 +489,11 @@ static void wlfw_handle_cal_download(int sock, uint32_t node, uint32_t port, uin
         qmi_put_u8(&req, 0x01, 0);
         qmi_put_u32(&req, 0x10, cal_id);
         qmi_put_u8(&req, 0x14, 1);
-        qmi_txn_sync(sock, node, port, &req, resp, sizeof(resp), 5000);
+        ssize_t n = qmi_txn_sync(sock, node, port, &req, resp, sizeof(resp), 5000);
+        if (n < 0 || qmi_check_result(resp, (size_t)n, NULL) < 0)
+            ALOGW("CAL download id=%u: no %s, and the empty reply failed", cal_id, path);
+        else
+            ALOGI("CAL download id=%u: no %s, sent an empty reply", cal_id, path);
         return;
     }
 
@@ -510,14 +514,18 @@ static void wlfw_handle_cal_download(int sock, uint32_t node, uint32_t port, uin
 
         ssize_t n = qmi_txn_sync(sock, node, port, &req, resp, sizeof(resp), 5000);
         if (n < 0 || qmi_check_result(resp, (size_t)n, NULL) < 0) {
-            ALOGE("CAL download id=%u seg=%u failed", cal_id, seg_id);
+            ALOGE("CAL download id=%u seg=%u failed: %s", cal_id, seg_id,
+                  n < 0 ? strerror((int)-n) : "error in the response");
             break;
         }
         offset += chunk;
         seg_id++;
     }
     free(fdata);
-    ALOGI("CAL download id=%u complete (%zu bytes)", cal_id, fsize);
+    if (offset >= fsize)
+        ALOGI("CAL download id=%u complete (%zu bytes)", cal_id, fsize);
+    else
+        ALOGE("CAL download id=%u stopped at %zu of %zu bytes", cal_id, offset, fsize);
 }
 
 static void wlfw_handle_cal_update(int sock, uint32_t node, uint32_t port,
@@ -573,12 +581,20 @@ static void wlfw_handle_cal_update(int sock, uint32_t node, uint32_t port,
         }
     }
 
-    fsync(fd);
-    close(fd);
-    if (ok && written > 0) {
-        rename(tmp_path, final_path);
+    if (fsync(fd) != 0)
+        ok = false;
+    if (close(fd) != 0)
+        ok = false;
+    if (ok && written > 0 && rename(tmp_path, final_path) == 0) {
+        int dfd = open(CAL_DIR, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        if (dfd >= 0) {
+            (void)fsync(dfd);
+            close(dfd);
+        }
         ALOGI("Saved calibration id=%u (%zu/%u bytes)", cal_id, written, total_size);
     } else {
+        ALOGW("Calibration id=%u not saved (%zu/%u bytes): %s", cal_id, written, total_size,
+              ok && written > 0 ? strerror(errno) : "update failed");
         unlink(tmp_path);
     }
 }
