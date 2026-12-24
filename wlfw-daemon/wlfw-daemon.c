@@ -15,6 +15,7 @@
 #include <libqrtr.h>
 #include <limits.h>
 #include <log/log.h>
+#include <poll.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -148,6 +149,8 @@ static int qmi_check_result(const uint8_t *msg, size_t len, uint16_t *out_err) {
 }
 
 /* Packets qmi_txn_sync() read on the daemon socket that were not its response. */
+#define WLFW_RETRY_MIN_MS 1000u
+#define WLFW_RETRY_MAX_MS 60000u
 #define WLFW_PENDING_MAX 16
 struct wlfw_pending {
     struct sockaddr_qrtr sq;
@@ -650,6 +653,7 @@ static int run_daemon(void) {
 
     bool has_wlfw = false;
     bool bootstrapped = false;
+    unsigned int retry_ms = WLFW_RETRY_MIN_MS;
     uint32_t wlfw_node = 0, wlfw_port = 0;
 
     bool has_dms = false;
@@ -663,7 +667,9 @@ static int run_daemon(void) {
         socklen_t sl = sizeof(sq);
         ssize_t n;
         if (!pending_pop(&sq, buf, sizeof(buf), &n)) {
-            int pr = qrtr_poll(sock, 1000);
+            /* A timer only while a bootstrap retry is pending; otherwise sleep until a packet. */
+            struct pollfd pfd = {.fd = sock, .events = POLLIN | POLLERR};
+            int pr = poll(&pfd, 1, (has_wlfw && !bootstrapped) ? (int)retry_ms : -1);
             if (pr < 0) {
                 if (errno == EINTR)
                     continue;
@@ -674,6 +680,12 @@ static int run_daemon(void) {
                 if (has_wlfw && !bootstrapped) {
                     bootstrapped = wlfw_bootstrap(sock, wlfw_node, wlfw_port,
                                                   has_dms, dms_node, dms_port);
+                    if (bootstrapped) {
+                        retry_ms = WLFW_RETRY_MIN_MS;
+                    } else {
+                        retry_ms = retry_ms >= WLFW_RETRY_MAX_MS / 2 ? WLFW_RETRY_MAX_MS : retry_ms * 2;
+                        ALOGW("WLFW bootstrap failed; next retry in %u s", retry_ms / 1000);
+                    }
                 }
                 continue;
             }
@@ -705,6 +717,7 @@ static int run_daemon(void) {
                 has_wlfw = true;
                 bootstrapped = false;
                 ALOGI("Found QMI WLFW at %u:%u", wlfw_node, wlfw_port);
+                retry_ms = WLFW_RETRY_MIN_MS;
                 /* Give icnss a brief moment to complete MSA_READY before CAP/BDF. */
                 usleep(200000);
                 bootstrapped = wlfw_bootstrap(sock, wlfw_node, wlfw_port,
@@ -729,6 +742,7 @@ static int run_daemon(void) {
                 ALOGI("WLAN firmware ready!");
             } else if (h->msg_id == QMI_WLFW_MSA_READY_IND) {
                 ALOGI("Received MSA_READY_IND");
+                retry_ms = WLFW_RETRY_MIN_MS;
                 if (has_wlfw && !bootstrapped) {
                     bootstrapped = wlfw_bootstrap(sock, wlfw_node, wlfw_port,
                                                   has_dms, dms_node, dms_port);
