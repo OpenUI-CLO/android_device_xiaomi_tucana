@@ -77,14 +77,10 @@ cc_binary {
         "-Werror",
     ],
     shared_libs: [
-        "android.hardware.bluetooth.audio-impl",
-        "libbase",
         "libbinder_ndk",
-        "liblog",
-        "libutils",
+        "libopenui_btaudio_reg",
     ],
     srcs: [
-        "bt_audio_service.cpp",
         "bt_audio_stub_main.cpp",
     ],
 }
