@@ -61,3 +61,30 @@ cc_library_shared {
         "bt_audio_service.cpp",
     ],
 }
+
+cc_binary {
+    name: "android.hardware.bluetooth.audio-service.tucana",
+    relative_install_path: "hw",
+    vendor: true,
+    compile_multilib: "64",
+    init_rc: ["android.hardware.bluetooth.audio-service.tucana.rc"],
+    defaults: [
+        "latest_android_hardware_bluetooth_audio_ndk_shared",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    shared_libs: [
+        "android.hardware.bluetooth.audio-impl",
+        "libbase",
+        "libbinder_ndk",
+        "liblog",
+        "libutils",
+    ],
+    srcs: [
+        "bt_audio_service.cpp",
+        "bt_audio_stub_main.cpp",
+    ],
+}

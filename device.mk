@@ -365,6 +365,7 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     android.hardware.bluetooth-service.tucana \
     libopenui_btaudio_reg:64 \
+    android.hardware.bluetooth.audio-service.tucana \
     android.hardware.bluetooth.audio-impl:64 \
     audio.bluetooth.default:64
 PRODUCT_COPY_FILES += \
