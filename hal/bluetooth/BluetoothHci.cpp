@@ -532,6 +532,9 @@ void TucanaBluetoothHci::rxLoop() {
 
     std::vector<uint8_t> pkt;
     pkt.reserve(1056);
+    constexpr size_t kH4JunkLimit = 64;
+    size_t junk = 0;
+    uint8_t firstJunk = 0;
 
     while (!mStopRx.load()) {
         uint8_t type = 0;
@@ -545,8 +548,16 @@ void TucanaBluetoothHci::rxLoop() {
         } else if (type == kH4Sco) {
             hdrLen = 3;
         } else {
-            ALOGW("Ignoring unexpected H4 packet type 0x%02x", type);
+            if (junk++ == 0) firstJunk = type;
+            if (junk >= kH4JunkLimit) {
+                ALOGE("Lost H4 sync: %zu stray bytes (first 0x%02x)", junk, firstJunk);
+                break;
+            }
             continue;
+        }
+        if (junk > 0) {
+            ALOGW("Skipped %zu stray byte(s) before an H4 packet (first 0x%02x)", junk, firstJunk);
+            junk = 0;
         }
 
         uint8_t hdr[4] = {};
@@ -578,6 +589,11 @@ void TucanaBluetoothHci::rxLoop() {
         } else if (type == kH4Iso) {
             (void)cb->isoDataReceived(pkt);
         }
+    }
+    if (!mStopRx.load() && mCallback) {
+        // Not asked to stop: the UART or the controller failed under the stack. Die so that init
+        // restarts the HAL and the Bluetooth stack sees the binder death, instead of a silent hang.
+        LOG_ALWAYS_FATAL("Bluetooth H4 RX loop stopped on its own; restarting the HAL");
     }
     ALOGI("Bluetooth H4 RX loop exited");
 }
