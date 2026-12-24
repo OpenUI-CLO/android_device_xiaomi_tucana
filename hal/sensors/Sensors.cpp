@@ -1198,6 +1198,13 @@ void TucanaSensors::postEvents(const std::vector<Event>& events, bool wakeup) {
         if (wakeup) {
             updateWakeLock(static_cast<int32_t>(events.size()), 0);
         }
+    } else {
+        static uint32_t sDropped = 0;  // under mWriteLock
+        if (sDropped++ % 100 == 0) {
+            ALOGW("Event queue full: dropped %zu %s event(s) of sensor %d (%u drops so far)",
+                  events.size(), wakeup ? "wake-up" : "non-wake-up", events[0].sensorHandle,
+                  sDropped);
+        }
     }
 }
 
