@@ -290,6 +290,8 @@ Session::Session(int32_t sensorId, int32_t userId, std::shared_ptr<ISessionCallb
 }
 
 Session::~Session() {
+    // close() already turned FOD off, and a newer session may own it by now.
+    if (mClosed) return;
     mFod->onFingerUp();
     mFod->setTouchFod(false);
 }
