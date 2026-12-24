@@ -200,7 +200,10 @@ void loadOrCreateBdAddr(uint8_t bdaLsb[6]) {
     bdaLsb[0] = rnd[3];
 
     FILE* wf = std::fopen(kPersistBdAddrPath, "w");
-    if (wf) {
+    if (!wf) {
+        ALOGE("Failed to store BD_ADDR in %s: %s; it is random for this session",
+              kPersistBdAddrPath, strerror(errno));
+    } else {
         std::fprintf(wf, "%02x:%02x:%02x:%02x:%02x:%02x\n", bdaLsb[5], bdaLsb[4], bdaLsb[3],
                      bdaLsb[2], bdaLsb[1], bdaLsb[0]);
         std::fclose(wf);

@@ -1,6 +1,6 @@
 service vendor.bluetooth-tucana /vendor/bin/hw/android.hardware.bluetooth-service.tucana
     class hal
-    capabilities BLOCK_SUSPEND NET_ADMIN SYS_NICE
+    capabilities SYS_NICE
     user bluetooth
-    group bluetooth net_bt system
+    group bluetooth net_bt
     task_profiles HighPerformance
