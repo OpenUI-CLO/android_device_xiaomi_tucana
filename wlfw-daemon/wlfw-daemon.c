@@ -23,6 +23,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <time.h>
 
 #define QRTR_SVC_DMS                    2
 #define QRTR_SVC_WLFW                   69
@@ -146,7 +147,53 @@ static int qmi_check_result(const uint8_t *msg, size_t len, uint16_t *out_err) {
     return res == 0 ? 0 : -EIO;
 }
 
-/* Synchronous QMI request/response on a dedicated ephemeral QRTR socket. */
+/* Packets qmi_txn_sync() read on the daemon socket that were not its response. */
+#define WLFW_PENDING_MAX 16
+struct wlfw_pending {
+    struct sockaddr_qrtr sq;
+    size_t len;
+    uint8_t data[8192];
+};
+static struct wlfw_pending g_pending[WLFW_PENDING_MAX];
+static unsigned int g_pending_head, g_pending_count;
+static int g_daemon_sock = -1;
+
+static void pending_push(const struct sockaddr_qrtr *sq, const uint8_t *buf, size_t len) {
+    if (g_pending_count == WLFW_PENDING_MAX) {
+        ALOGW("pending queue full: dropping the oldest packet");
+        g_pending_head = (g_pending_head + 1) % WLFW_PENDING_MAX;
+        g_pending_count--;
+    }
+    struct wlfw_pending *p = &g_pending[(g_pending_head + g_pending_count) % WLFW_PENDING_MAX];
+    p->sq = *sq;
+    p->len = len > sizeof(p->data) ? sizeof(p->data) : len;
+    memcpy(p->data, buf, p->len);
+    g_pending_count++;
+}
+
+static bool pending_pop(struct sockaddr_qrtr *sq, uint8_t *buf, size_t cap, ssize_t *len) {
+    if (g_pending_count == 0)
+        return false;
+    struct wlfw_pending *p = &g_pending[g_pending_head];
+    size_t n = p->len > cap ? cap : p->len;
+    *sq = p->sq;
+    memcpy(buf, p->data, n);
+    *len = (ssize_t)n;
+    g_pending_head = (g_pending_head + 1) % WLFW_PENDING_MAX;
+    g_pending_count--;
+    return true;
+}
+
+static int64_t mono_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+/*
+ * Synchronous QMI request/response. On the daemon socket, every other packet read while
+ * waiting (server notices, indications) is queued for run_daemon() instead of dropped.
+ */
 static ssize_t qmi_txn_sync(int sock, uint32_t node, uint32_t port,
                             struct qmi_buf *req, uint8_t *resp, size_t resp_cap,
                             unsigned int timeout_ms) {
@@ -157,31 +204,39 @@ static ssize_t qmi_txn_sync(int sock, uint32_t node, uint32_t port,
     if (qrtr_sendto(sock, node, port, req->data, (unsigned int)req->len) < 0)
         return -errno;
 
-    for (unsigned int elapsed = 0; elapsed < timeout_ms; ) {
-        int pr = qrtr_poll(sock, 500);
-        if (pr < 0)
+    static uint8_t pkt[8192];
+    const int64_t deadline = mono_ms() + timeout_ms;
+    for (;;) {
+        int64_t left = deadline - mono_ms();
+        if (left <= 0)
+            return -ETIMEDOUT;
+        int pr = qrtr_poll(sock, left > 500 ? 500 : (unsigned int)left);
+        if (pr < 0) {
+            if (errno == EINTR)
+                continue;
             return -errno;
-        if (pr == 0) {
-            elapsed += 500;
-            continue;
         }
+        if (pr == 0)
+            continue;
         struct sockaddr_qrtr sq;
         socklen_t sl = sizeof(sq);
-        ssize_t n = recvfrom(sock, resp, resp_cap, 0, (struct sockaddr *)&sq, &sl);
+        ssize_t n = recvfrom(sock, pkt, sizeof(pkt), 0, (struct sockaddr *)&sq, &sl);
         if (n < 0) {
             if (errno == EINTR)
                 continue;
             return -errno;
         }
-        if (sq.sq_port == QRTR_PORT_CTRL)
-            continue;
-        if ((size_t)n < sizeof(struct qmi_hdr))
-            continue;
-        const struct qmi_hdr *h = (const struct qmi_hdr *)resp;
-        if (h->flags == QMI_RESPONSE && h->txn_id == want_txn && h->msg_id == want_msg)
-            return n;
+        if (sq.sq_port != QRTR_PORT_CTRL && (size_t)n >= sizeof(struct qmi_hdr)) {
+            const struct qmi_hdr *h = (const struct qmi_hdr *)pkt;
+            if (h->flags == QMI_RESPONSE && h->txn_id == want_txn && h->msg_id == want_msg) {
+                size_t m = (size_t)n > resp_cap ? resp_cap : (size_t)n;
+                memcpy(resp, pkt, m);
+                return (ssize_t)m;
+            }
+        }
+        if (sock == g_daemon_sock)
+            pending_push(&sq, pkt, (size_t)n);
     }
-    return -ETIMEDOUT;
 }
 
 static bool lookup_qrtr_service(uint32_t service, uint32_t *out_node, uint32_t *out_port,
@@ -583,6 +638,8 @@ static int run_daemon(void) {
         ALOGE("qrtr_open failed: %s", strerror(errno));
         return -1;
     }
+    g_daemon_sock = sock;
+    g_pending_count = 0;
 
     if (qrtr_new_lookup(sock, QRTR_SVC_WLFW, 0, 0) < 0 ||
         qrtr_new_lookup(sock, QRTR_SVC_DMS, 0, 0) < 0) {
@@ -604,29 +661,32 @@ static int run_daemon(void) {
     for (;;) {
         struct sockaddr_qrtr sq;
         socklen_t sl = sizeof(sq);
-        int pr = qrtr_poll(sock, 1000);
-        if (pr < 0) {
-            if (errno == EINTR)
-                continue;
-            ret = -errno;
-            break;
-        }
-        if (pr == 0) {
-            if (has_wlfw && !bootstrapped) {
-                bootstrapped = wlfw_bootstrap(sock, wlfw_node, wlfw_port,
-                                              has_dms, dms_node, dms_port);
+        ssize_t n;
+        if (!pending_pop(&sq, buf, sizeof(buf), &n)) {
+            int pr = qrtr_poll(sock, 1000);
+            if (pr < 0) {
+                if (errno == EINTR)
+                    continue;
+                ret = -errno;
+                break;
             }
-            continue;
-        }
-
-        ssize_t n = recvfrom(sock, buf, sizeof(buf), 0, (struct sockaddr *)&sq, &sl);
-        if (n < 0) {
-            ret = -errno;
-            if (ret == -EINTR)
+            if (pr == 0) {
+                if (has_wlfw && !bootstrapped) {
+                    bootstrapped = wlfw_bootstrap(sock, wlfw_node, wlfw_port,
+                                                  has_dms, dms_node, dms_port);
+                }
                 continue;
-            if (ret != -ENETRESET)
-                ALOGE("recvfrom failed: %s", strerror(-ret));
-            break;
+            }
+
+            n = recvfrom(sock, buf, sizeof(buf), 0, (struct sockaddr *)&sq, &sl);
+            if (n < 0) {
+                ret = -errno;
+                if (ret == -EINTR)
+                    continue;
+                if (ret != -ENETRESET)
+                    ALOGE("recvfrom failed: %s", strerror(-ret));
+                break;
+            }
         }
 
         struct qrtr_packet pkt;
@@ -696,6 +756,7 @@ static int run_daemon(void) {
     }
 
     qrtr_close(sock);
+    g_daemon_sock = -1;
     return ret;
 }
 
