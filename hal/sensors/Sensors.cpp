@@ -33,6 +33,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <string>
 
 namespace aidl::android::hardware::sensors {
 
@@ -1361,6 +1362,22 @@ void TucanaSensors::setProxEnabled(bool enabled) {
 }
 
 void TucanaSensors::proxLoop() {
+    constexpr int kProxRetryMinMs = 250;
+    constexpr int kProxRetryMaxMs = 2000;
+    int backoffMs = kProxRetryMinMs;
+    int failStreak = 0;
+    // Back off while the audio HAL or the ADSP is not ready; wake at once if proximity is disabled.
+    auto retryLater = [&](const std::string& what, int err) {
+        if (failStreak++ % 10 == 0) {
+            ALOGW("Ultrasound proximity: %s failed: %s (attempt %d, next in %d ms)", what.c_str(),
+                  err ? strerror(err) : "no ack", failStreak, backoffMs);
+        }
+        std::unique_lock<std::mutex> lock(mProxCvLock);
+        mProxCv.wait_for(lock, std::chrono::milliseconds(backoffMs),
+                         [this]() { return mStopProx.load() || !mProxEnabled.load(); });
+        backoffMs = backoffMs * 2 > kProxRetryMaxMs ? kProxRetryMaxMs : backoffMs * 2;
+    };
+
     while (!mStopProx.load()) {
         {
             std::unique_lock<std::mutex> lock(mProxCvLock);
@@ -1370,25 +1387,28 @@ void TucanaSensors::proxLoop() {
 
         int ellipticFd = open(kEllipticDevPath, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if (ellipticFd < 0) {
-            ALOGE("open(%s) failed: %s", kEllipticDevPath, strerror(errno));
-            usleep(250000);
+            retryLater("open " + std::string(kEllipticDevPath), errno);
             continue;
         }
 
         int ctrlFd = connectUltrasoundCtl();
         if (ctrlFd < 0) {
-            ALOGW("connect(@%s) failed: %s", kUltrasoundSockName, strerror(errno));
+            int err = errno;
             close(ellipticFd);
-            usleep(250000);
+            retryLater("connect @" + std::string(kUltrasoundSockName), err);
             continue;
         }
         if (!sendUltrasoundCmd(ctrlFd, '1', 2000)) {
-            ALOGW("Ultrasound start command failed");
             close(ctrlFd);
             close(ellipticFd);
-            usleep(250000);
+            retryLater("start command", 0);
             continue;
         }
+        if (failStreak > 0) {
+            ALOGI("Ultrasound proximity started after %d failed attempt(s)", failStreak);
+        }
+        failStreak = 0;
+        backoffMs = kProxRetryMinMs;
 
         bool hasReported = false;
         float lastDist = kProxFarValueCm;
@@ -1425,6 +1445,7 @@ void TucanaSensors::proxLoop() {
             int rc = poll(pfds, 3, timeoutMs);
             if (rc < 0) {
                 if (errno == EINTR) continue;
+                ALOGE("Ultrasound proximity: poll failed: %s", strerror(errno));
                 break;
             }
             if (rc == 0 && !hasReported) {
