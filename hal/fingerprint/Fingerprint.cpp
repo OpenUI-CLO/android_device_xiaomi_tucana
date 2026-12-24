@@ -77,6 +77,8 @@ FodController::FodController()
     if (!::android::base::WriteStringToFile(kDispParamHbmFodOff, kDispParamPath)) {
         ALOGW("Failed to reset FOD HBM in %s: %s", kDispParamPath, strerror(errno));
     }
+    // Same for the FOD mode of the touch controller, which the driver keeps.
+    setTouchFod(false);
     mWorker = std::thread(&FodController::workerLoop, this);
 }
 
@@ -765,11 +767,9 @@ bool Fingerprint::openLegacyModule(const char* path, const char* tag) {
 
 bool Fingerprint::init() {
     // Wait up to 10s for qseecomd listeners so TA loading succeeds at cold boot.
-    for (int i = 0; i < 100; ++i) {
-        if (::android::base::GetProperty("vendor.sys.listeners.registered", "") == "true") {
-            break;
-        }
-        usleep(100000);
+    if (!::android::base::WaitForProperty("vendor.sys.listeners.registered", "true",
+                                          std::chrono::seconds(10))) {
+        ALOGW("qseecomd listeners not registered after 10 s; opening the TA module anyway");
     }
 
     if (openLegacyModule(kGoodixModulePath, "goodix_fod")) {
