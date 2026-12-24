@@ -193,11 +193,10 @@ PRODUCT_COPY_FILES += \
 # persist.vendor.openui.spk_guard_db, 0 to 60 dB of attenuation, 0 when unset, and never less
 # than 24 dB when the cap cannot be read or is above 31. There is no boot sound in this product.
 # Calibration (h4-3c): libacdbloader and the .acdb files of MIUI come with the blobs
-# (proprietary-files.txt) and the HAL only loads them with persist.vendor.openui.audio_acdb=1,
-# which nothing here sets: this image boots without calibration, as h4-3b did. With the property
-# the guard has a figure per kind of output, each 60 dB unless set and read once per boot:
-# persist.vendor.openui.guard_acdb_spk_db (12 to 60), guard_acdb_ear_db and guard_acdb_hph_db
-# (0 to 60); any other output stays at 60 dB (init.target.rc).
+# (proprietary-files.txt). The HAL loads them unless persist.vendor.openui.audio_acdb=0
+# (init.target.rc, default on). With the ACDB the guard has a figure per kind of output, read
+# once per boot: persist.vendor.openui.guard_acdb_spk_db, guard_acdb_ear_db and
+# guard_acdb_hph_db (0 to 60, default 0); any other output stays at 60 dB (init.target.rc).
 PRODUCT_PACKAGES += \
     audio.primary.sm6150:64 \
     libsndmonitor:64
@@ -282,8 +281,8 @@ PRODUCT_PACKAGES += \
     ims_ext_common.xml
 
 # Overlay de framework-res (H1): gota (cutout) y radios de esquina de tucana, medidos en la MIUI R
-# (DevicesAndroidOverlay.apk, mismo panel), y brillo automatico apagado hasta que haya sensor de luz
-# (el overlay de qcom/common lo pone a true). RRO estatico en /vendor/overlay.
+# (DevicesAndroidOverlay.apk, mismo panel), y la curva del brillo automatico para el sensor de luz
+# tcs3701. RRO estatico en /vendor/overlay.
 PRODUCT_PACKAGES += \
     FrameworksResTucana
 
