@@ -102,7 +102,9 @@ ssize_t readHciEventSync(int fd, uint8_t* out, size_t maxLen, int timeoutMs) {
         struct pollfd pfd{.fd = fd, .events = POLLIN};
         int rc = poll(&pfd, 1, timeoutMs);
         if (rc <= 0) return -ETIMEDOUT;
-        ssize_t n = read(fd, out + got, need - got);
+        // One byte at a time until the event starts, so a stray byte drops only itself.
+        const size_t want = got == 0 ? 1 : need - got;
+        ssize_t n = read(fd, out + got, want);
         if (n < 0) {
             if (errno == EINTR || errno == EAGAIN) continue;
             return -errno;
