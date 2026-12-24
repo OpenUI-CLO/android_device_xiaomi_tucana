@@ -1245,7 +1245,11 @@ void TucanaSensors::updateWakeLock(int32_t eventsWritten, int32_t eventsHandled)
 }
 
 void TucanaSensors::setPalmEnabled(bool enabled) {
-    mPalmEnabled.store(enabled);
+    {
+        // Under the lock palmLoop() waits with, see setProxEnabled().
+        std::lock_guard<std::mutex> lock(mPalmCvLock);
+        mPalmEnabled.store(enabled);
+    }
     if (!writeSysfsChar(kPalmSysfsPath, enabled ? '1' : '0')) {
         ALOGW("Failed to write %c to %s: %s", enabled ? '1' : '0', kPalmSysfsPath,
               strerror(errno));
@@ -1347,7 +1351,11 @@ void TucanaSensors::signalProx() {
 }
 
 void TucanaSensors::setProxEnabled(bool enabled) {
-    mProxEnabled.store(enabled);
+    {
+        // Under the lock proxLoop() waits with, so the wakeup cannot fall between its check and wait.
+        std::lock_guard<std::mutex> lock(mProxCvLock);
+        mProxEnabled.store(enabled);
+    }
     mProxCv.notify_all();
     signalProx();
 }
