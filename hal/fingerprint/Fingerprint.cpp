@@ -30,6 +30,7 @@
 
 #include <chrono>
 #include <cstring>
+#include <android/binder_ibinder.h>
 
 namespace aidl::android::hardware::biometrics::fingerprint {
 
@@ -48,6 +49,7 @@ constexpr int32_t kParamNitOff = 0;
 constexpr const char* kDispParamPath = "/sys/class/drm/card0-DSI-1/disp_param";
 constexpr const char* kDispParamHbmFodOn = "0x20000";
 constexpr const char* kDispParamHbmFodOff = "0xE0000";
+constexpr uid_t kSystemUid = 1000;  // OpenUIFod runs as android.uid.system
 
 constexpr const char* kTouchDevPath = "/dev/xiaomi-touch";
 constexpr unsigned int kTouchIocSetMode = 0x5400;
@@ -111,6 +113,11 @@ void FodController::onCallbackDied(void* cookie) {
 
 ndk::ScopedAStatus FodController::registerCallback(
         const std::shared_ptr<openui_fod::IFodIlluminationCallback>& cb) {
+    const uid_t uid = AIBinder_getCallingUid();
+    if (uid != kSystemUid) {
+        ALOGW("registerCallback refused for uid %u", static_cast<unsigned>(uid));
+        return ndk::ScopedAStatus::fromExceptionCode(EX_SECURITY);
+    }
     std::lock_guard<std::mutex> lock(mLock);
     if (mCallback) {
         AIBinder_unlinkToDeath(mCallback->asBinder().get(), mDeathRecipient.get(), this);
@@ -124,6 +131,11 @@ ndk::ScopedAStatus FodController::registerCallback(
 }
 
 ndk::ScopedAStatus FodController::onIlluminationShown(bool shown) {
+    const uid_t uid = AIBinder_getCallingUid();
+    if (uid != kSystemUid) {
+        ALOGW("onIlluminationShown refused for uid %u", static_cast<unsigned>(uid));
+        return ndk::ScopedAStatus::fromExceptionCode(EX_SECURITY);
+    }
     std::lock_guard<std::mutex> lock(mLock);
     mOverlayShown = shown;
     mCv.notify_all();

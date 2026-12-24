@@ -9,8 +9,6 @@ binder_call(vendor_hal_openui_fod_client, vendor_hal_openui_fod_server)
 binder_call(vendor_hal_openui_fod_server, vendor_hal_openui_fod_client)
 
 hal_client_domain(system_app, vendor_hal_openui_fod)
-hal_client_domain(platform_app, vendor_hal_openui_fod)
-hal_client_domain(shell, vendor_hal_openui_fod)
 
 allow hal_fingerprint_default vendor_goodix_fp_device:chr_file rw_file_perms;
 allow hal_fingerprint_default vendor_touch_device:chr_file rw_file_perms;
