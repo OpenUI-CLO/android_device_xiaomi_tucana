@@ -237,7 +237,11 @@ static ssize_t qmi_txn_sync(int sock, uint32_t node, uint32_t port,
                 return (ssize_t)m;
             }
         }
-        if (sock == g_daemon_sock)
+        /* Keep what run_daemon() acts on: server notices and indications, not late responses. */
+        if (sock == g_daemon_sock &&
+            (sq.sq_port == QRTR_PORT_CTRL ||
+             ((size_t)n >= sizeof(struct qmi_hdr) &&
+              ((const struct qmi_hdr *)pkt)->flags == QMI_INDICATION)))
             pending_push(&sq, pkt, (size_t)n);
     }
 }
