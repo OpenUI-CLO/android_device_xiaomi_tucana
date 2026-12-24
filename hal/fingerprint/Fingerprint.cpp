@@ -71,6 +71,10 @@ FodController::FodController()
     if (mTouchFd < 0) {
         ALOGW("Failed to open %s: %s", kTouchDevPath, strerror(errno));
     }
+    // A previous instance may have died with FOD HBM on, and mHbmActive starts false.
+    if (!::android::base::WriteStringToFile(kDispParamHbmFodOff, kDispParamPath)) {
+        ALOGW("Failed to reset FOD HBM in %s: %s", kDispParamPath, strerror(errno));
+    }
     mWorker = std::thread(&FodController::workerLoop, this);
 }
 
@@ -202,6 +206,13 @@ void FodController::workerLoop() {
         }
         if (mStopWorker || mGeneration != gen || !mFingerDown) continue;
 
+        // Without the dim scrim on screen, FOD HBM would light the whole panel at peak level.
+        if (!mOverlayShown) {
+            ALOGW("FOD overlay not shown; HBM left off for now");
+            mCv.wait(lock, [&] { return mStopWorker || mGeneration != gen || mOverlayShown; });
+            continue;
+        }
+
         // Enable panel FOD HBM once the circle + dim scrim are on screen.
         setHbmLocked(true);
 
@@ -217,6 +228,10 @@ void FodController::workerLoop() {
             lock.unlock();
             callExtCmd(dev, kCmdNit, kParamNitOn);
             lock.lock();
+            // A lift while unlocked may have sent NIT_OFF before this NIT_ON.
+            if (mGeneration != gen && !mNitActive && mDevice == dev) {
+                callExtCmd(dev, kCmdNit, kParamNitOff);
+            }
         }
         if (mStopWorker || mGeneration != gen || !mFingerDown) continue;
 
