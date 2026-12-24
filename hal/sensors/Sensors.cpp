@@ -34,6 +34,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include "EllipticProximity.h"
 
 namespace aidl::android::hardware::sensors {
 
@@ -51,10 +52,12 @@ constexpr const char* kPalmSysfsPath = "/sys/devices/virtual/touch/touch_dev/pal
 constexpr int32_t kSensorTypePalm = 33171025;
 constexpr const char* kEllipticDevPath = "/dev/elliptic0";
 constexpr const char* kUltrasoundSockName = "openui_ultrasound";
-constexpr float kProxNearLimitCm = 3.0f;
-constexpr float kProxFarLimitCm = 4.0f;
-constexpr float kProxNearValueCm = 0.0f;
-constexpr float kProxFarValueCm = 5.0f;
+using ::openui::sensors::classifyProximity;
+using ::openui::sensors::decodeEllipticProximity;
+using ::openui::sensors::kProxFarLimitCm;
+using ::openui::sensors::kProxFarValueCm;
+using ::openui::sensors::kProxNearLimitCm;
+using ::openui::sensors::kProxNearValueCm;
 
 int connectUltrasoundCtl() {
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -81,27 +84,6 @@ bool sendUltrasoundCmd(int fd, char cmd, int timeoutMs) {
     if (poll(&pfd, 1, timeoutMs) <= 0 || !(pfd.revents & POLLIN)) return false;
     char ack = 0;
     return read(fd, &ack, 1) == 1 && ack == 'K';
-}
-
-bool decodeEllipticProximity(const uint8_t* buf, size_t n, float* outMm) {
-    if (n < 12) return false;
-    size_t wordOff = 0;
-    for (int s = 0; s < 4; ++s) {
-        uint8_t tag = buf[4 + s];
-        uint8_t len = buf[8 + s];
-        if (tag == 0 || len == 0) break;
-        size_t byteOff = 12 + wordOff * 4;
-        if (tag == 0x41 && len >= 3 && byteOff + 12 <= n) {
-            float mm = 0.0f;
-            std::memcpy(&mm, buf + byteOff + 8, sizeof(mm));
-            if (std::isfinite(mm)) {
-                *outMm = mm;
-                return true;
-            }
-        }
-        wordOff += len;
-    }
-    return false;
 }
 
 void palmWakeSignalHandler(int /*sig*/) {}
@@ -1473,14 +1455,7 @@ void TucanaSensors::proxLoop() {
                     float mm = 0.0f;
                     if (decodeEllipticProximity(frame, static_cast<size_t>(n), &mm)) {
                         float cm = mm / 10.0f;
-                        float dist = lastDist;
-                        if (cm < kProxNearLimitCm) {
-                            dist = kProxNearValueCm;
-                        } else if (cm > kProxFarLimitCm) {
-                            dist = kProxFarValueCm;
-                        } else if (!hasReported) {
-                            dist = (cm < 3.5f) ? kProxNearValueCm : kProxFarValueCm;
-                        }
+                        float dist = classifyProximity(cm, hasReported, lastDist);
                         if (!hasReported || dist != lastDist) {
                             hasReported = true;
                             lastDist = dist;
