@@ -2,3 +2,7 @@
 allow hal_sensors_default vendor_sysfs_touch_palm:file rw_file_perms;
 allow hal_sensors_default vendor_elliptic_device:chr_file r_file_perms;
 allow hal_sensors_default hal_audio_default:unix_stream_socket connectto;
+
+# initialize() receives ISensorsCallback from system_server; binding it asks the
+# remote side for its interface descriptor.
+binder_call(hal_sensors_default, system_server)

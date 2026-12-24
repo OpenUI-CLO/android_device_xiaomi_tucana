@@ -1,0 +1,3 @@
+# The NFC app probes /data/vendor/nfc, which belongs to the NFC HAL; the app does not
+# need it and core domains may not use vendor data (data_between_core_and_vendor).
+dontaudit nfc vendor_nfc_vendor_data_file:dir search;
