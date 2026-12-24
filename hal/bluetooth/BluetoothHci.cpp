@@ -15,6 +15,7 @@
 #define LOG_TAG "OpenUIBluetooth"
 
 #include "BluetoothHci.h"
+#include "BtNvm.h"
 
 #include <aidl/android/hardware/bluetooth/Status.h>
 #include <errno.h>
@@ -38,6 +39,9 @@ namespace aidl::android::hardware::bluetooth {
 using ::ndk::ScopedAStatus;
 
 namespace {
+
+using ::openui::bluetooth::extractBtNvm;
+using ::openui::bluetooth::patchBtNvm;
 
 constexpr const char* kBtPowerDev = "/dev/btpower";
 constexpr const char* kBtUartDev = "/dev/ttyHS0";
@@ -145,37 +149,6 @@ bool loadFileBytes(const std::string& path, std::vector<uint8_t>* out) {
     return nr == out->size();
 }
 
-// Extract BT-only NVM sub-TLV (type 2) from either a multi-TLV container (type 4) or plain type 2.
-bool extractBtNvm(const std::vector<uint8_t>& raw, std::vector<uint8_t>* out) {
-    if (raw.size() < 4) return false;
-    uint32_t tl = static_cast<uint32_t>(raw[0]) | (static_cast<uint32_t>(raw[1]) << 8) |
-                  (static_cast<uint32_t>(raw[2]) << 16) | (static_cast<uint32_t>(raw[3]) << 24);
-    uint8_t type = static_cast<uint8_t>(tl & 0xff);
-    if (type == 2) {
-        *out = raw;
-        return true;
-    }
-    if (type == 4) {
-        size_t off = 4;
-        while (off + 4 <= raw.size()) {
-            uint32_t stl = static_cast<uint32_t>(raw[off]) |
-                           (static_cast<uint32_t>(raw[off + 1]) << 8) |
-                           (static_cast<uint32_t>(raw[off + 2]) << 16) |
-                           (static_cast<uint32_t>(raw[off + 3]) << 24);
-            uint8_t st = static_cast<uint8_t>(stl & 0xff);
-            size_t sl = (stl >> 8) & 0x00ffffff;
-            if (off + 4 + sl > raw.size()) break;
-            if (st == 2) {
-                out->assign(raw.begin() + static_cast<ptrdiff_t>(off),
-                            raw.begin() + static_cast<ptrdiff_t>(off + 4 + sl));
-                return true;
-            }
-            off += 4 + sl;
-        }
-    }
-    return false;
-}
-
 // A usable stored address: not all zeros, not all ones, unicast. b[5] is the most significant byte.
 bool usableBdAddr(const unsigned int b[6]) {
     bool zeros = true;
@@ -254,33 +227,6 @@ void loadOrCreateBdAddr(uint8_t bdaLsb[6]) {
               bdaLsb[3], bdaLsb[2], bdaLsb[1], bdaLsb[0]);
     } else if (haveRandom) {
         ALOGE("BD_ADDR not stored; it is random for this session");
-    }
-}
-
-void patchBtNvm(std::vector<uint8_t>* nvm, uint8_t baudCode, const uint8_t bdaLsb[6]) {
-    if (nvm->size() < 4) return;
-    uint8_t* buf = nvm->data();
-    uint32_t tl = static_cast<uint32_t>(buf[0]) | (static_cast<uint32_t>(buf[1]) << 8) |
-                  (static_cast<uint32_t>(buf[2]) << 16) | (static_cast<uint32_t>(buf[3]) << 24);
-    size_t bodyLen = (tl >> 8) & 0x00ffffff;
-    size_t idx = 0;
-    uint8_t* data = buf + 4;
-    while (idx + 12 <= bodyLen && 4 + idx + 12 <= nvm->size()) {
-        uint16_t tagId = static_cast<uint16_t>(data[idx]) |
-                         (static_cast<uint16_t>(data[idx + 1]) << 8);
-        uint16_t tagLen = static_cast<uint16_t>(data[idx + 2]) |
-                          (static_cast<uint16_t>(data[idx + 3]) << 8);
-        uint8_t* val = data + idx + 12;
-        if (4 + idx + 12 + tagLen > nvm->size()) break;
-        if (tagId == 2 && tagLen >= 6) {
-            std::memcpy(val, bdaLsb, 6);
-        } else if (tagId == 17 && tagLen >= 3) {
-            val[0] &= ~0x80;  // Standard H4 without SIBS
-            val[2] = baudCode;
-        } else if (tagId == 27 && tagLen >= 1) {
-            val[0] &= ~0x01;  // Disable controller deep sleep while H4 active
-        }
-        idx += 12 + tagLen;
     }
 }
 
