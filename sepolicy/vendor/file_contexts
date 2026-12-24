@@ -19,7 +19,7 @@
 
 /(vendor|system/vendor)/bin/rmtfs                                           u:object_r:vendor_rmt_storage_exec:s0
 /(vendor|system/vendor)/bin/tqftpserv                                       u:object_r:vendor_rfs_access_exec:s0
-/(vendor|system/vendor)/bin/wlfw-daemon                                     u:object_r:vendor_wcnss_service_exec:s0
+/(vendor|system/vendor)/bin/wlfw-daemon                                     u:object_r:vendor_wlfw_daemon_exec:s0
 
 /dev/ir_spi                                                                 u:object_r:vendor_ir_device:s0
 /dev/elliptic0                                                              u:object_r:vendor_elliptic_device:s0
