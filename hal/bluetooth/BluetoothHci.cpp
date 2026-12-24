@@ -23,8 +23,10 @@
 #include <poll.h>
 #include <sys/eventfd.h>
 #include <sys/ioctl.h>
+#include <sys/random.h>
 #include <sys/uio.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <cstdio>
@@ -41,6 +43,7 @@ constexpr const char* kBtPowerDev = "/dev/btpower";
 constexpr const char* kBtUartDev = "/dev/ttyHS0";
 constexpr const char* kBtFwDir = "/vendor/bt_firmware/image";
 constexpr const char* kPersistBdAddrPath = "/mnt/vendor/persist/bluetooth/bdaddr";
+constexpr const char* kPersistBtDir = "/mnt/vendor/persist/bluetooth";
 
 constexpr unsigned long kBtCmdPwrCtrl = 0xbfad;
 constexpr unsigned long kBtCmdChipsetVers = 0xbfae;
@@ -171,6 +174,44 @@ bool extractBtNvm(const std::vector<uint8_t>& raw, std::vector<uint8_t>* out) {
     return false;
 }
 
+// A usable stored address: not all zeros, not all ones, unicast. b[5] is the most significant byte.
+bool usableBdAddr(const unsigned int b[6]) {
+    bool zeros = true;
+    bool ones = true;
+    for (int i = 0; i < 6; ++i) {
+        zeros = zeros && b[i] == 0;
+        ones = ones && b[i] == 0xff;
+    }
+    return !zeros && !ones && (b[5] & 0x01) == 0;
+}
+
+// Write a temporary file and rename it over kPersistBdAddrPath, so that a power cut leaves the old
+// file or the new one, never an empty one.
+bool storeBdAddr(const uint8_t bdaLsb[6]) {
+    const std::string tmp = std::string(kPersistBdAddrPath) + ".tmp";
+    int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (fd < 0) {
+        ALOGE("Failed to create %s: %s", tmp.c_str(), strerror(errno));
+        return false;
+    }
+    char line[24];
+    int len = std::snprintf(line, sizeof(line), "%02x:%02x:%02x:%02x:%02x:%02x\n", bdaLsb[5],
+                            bdaLsb[4], bdaLsb[3], bdaLsb[2], bdaLsb[1], bdaLsb[0]);
+    bool ok = write(fd, line, len) == len && fsync(fd) == 0;
+    ok = close(fd) == 0 && ok;
+    if (!ok || rename(tmp.c_str(), kPersistBdAddrPath) != 0) {
+        ALOGE("Failed to store %s: %s", kPersistBdAddrPath, strerror(errno));
+        unlink(tmp.c_str());
+        return false;
+    }
+    int dfd = open(kPersistBtDir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (dfd >= 0) {
+        (void)fsync(dfd);
+        close(dfd);
+    }
+    return true;
+}
+
 // Load or generate a persistent locally-administered BD_ADDR (stored in LSB-first HCI order).
 void loadOrCreateBdAddr(uint8_t bdaLsb[6]) {
     FILE* f = std::fopen(kPersistBdAddrPath, "r");
@@ -179,17 +220,24 @@ void loadOrCreateBdAddr(uint8_t bdaLsb[6]) {
         int n = std::fscanf(f, "%02x:%02x:%02x:%02x:%02x:%02x", &b[5], &b[4], &b[3], &b[2], &b[1],
                             &b[0]);
         std::fclose(f);
-        if (n == 6) {
+        if (n == 6 && usableBdAddr(b)) {
             for (int i = 0; i < 6; ++i) bdaLsb[i] = static_cast<uint8_t>(b[i]);
             return;
         }
+        ALOGW("%s holds no usable address; provisioning a new one", kPersistBdAddrPath);
+    } else if (errno != ENOENT) {
+        ALOGW("Failed to open %s: %s", kPersistBdAddrPath, strerror(errno));
     }
 
-    uint8_t rnd[4] = {0x11, 0x22, 0x33, 0x44};
-    int rfd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
-    if (rfd >= 0) {
-        (void)read(rfd, rnd, sizeof(rnd));
-        close(rfd);
+    uint8_t rnd[4] = {};
+    const bool haveRandom = getrandom(rnd, sizeof(rnd), 0) == static_cast<ssize_t>(sizeof(rnd));
+    if (!haveRandom) {
+        // Never store a predictable address: use one for this session only.
+        ALOGE("getrandom failed: %s; the BD_ADDR is for this session only", strerror(errno));
+        struct timespec ts {};
+        clock_gettime(CLOCK_BOOTTIME, &ts);
+        uint32_t v = static_cast<uint32_t>(ts.tv_nsec) ^ static_cast<uint32_t>(getpid());
+        std::memcpy(rnd, &v, sizeof(rnd));
     }
     // Locally administered unicast address: 02:50:xx:xx:xx:xx (MSB -> LSB).
     bdaLsb[5] = 0x02;
@@ -199,16 +247,11 @@ void loadOrCreateBdAddr(uint8_t bdaLsb[6]) {
     bdaLsb[1] = rnd[2];
     bdaLsb[0] = rnd[3];
 
-    FILE* wf = std::fopen(kPersistBdAddrPath, "w");
-    if (!wf) {
-        ALOGE("Failed to store BD_ADDR in %s: %s; it is random for this session",
-              kPersistBdAddrPath, strerror(errno));
-    } else {
-        std::fprintf(wf, "%02x:%02x:%02x:%02x:%02x:%02x\n", bdaLsb[5], bdaLsb[4], bdaLsb[3],
-                     bdaLsb[2], bdaLsb[1], bdaLsb[0]);
-        std::fclose(wf);
+    if (haveRandom && storeBdAddr(bdaLsb)) {
         ALOGI("Provisioned persistent BD_ADDR %02x:%02x:%02x:%02x:%02x:%02x", bdaLsb[5], bdaLsb[4],
               bdaLsb[3], bdaLsb[2], bdaLsb[1], bdaLsb[0]);
+    } else if (haveRandom) {
+        ALOGE("BD_ADDR not stored; it is random for this session");
     }
 }
 
