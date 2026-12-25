@@ -227,6 +227,6 @@ vendor/lib/libsn100u_fw.so:vendor/lib64/libsn100u_fw.so
 # hardware modules talking to the signed gftuc/fpctuc TrustZone TAs, loaded by our own-source
 # AIDL V4 fingerprint HAL. vendor.goodix.hardware.biometrics.fingerprint@2.1 is built from
 # hardware/openui/interfaces/goodix.
-vendor/lib64/hw/fingerprint.goodix_fod.so
+# fingerprint.goodix_fod is built from device/xiaomi/tucana/hal/fingerprint/goodix_fod.
 vendor/lib64/libgf_hal.so
 vendor/lib64/hw/fingerprint.fpc_fod.so

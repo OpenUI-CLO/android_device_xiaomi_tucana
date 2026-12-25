@@ -413,6 +413,7 @@ PRODUCT_COPY_FILES += \
 # Optical UDFPS fingerprint: own-source AIDL V4 HAL + privileged FOD illumination overlay.
 PRODUCT_PACKAGES += \
     android.hardware.biometrics.fingerprint-service.tucana \
+    fingerprint.goodix_fod \
     OpenUIFod \
     privapp_whitelist_org.openui.fod \
     SystemUIOverlayTucana
