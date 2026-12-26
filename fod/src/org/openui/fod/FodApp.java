@@ -29,6 +29,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.RemoteException;
 import android.os.ServiceManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Choreographer;
@@ -69,6 +70,35 @@ public class FodApp extends Application {
     private boolean mOverlayAttached = false;
     private boolean mVisible = false;
     private long mRequestGen = 0;
+    private int mLastDisplayState = Display.STATE_ON;
+    private long mLastWakeFromOffMs = 0;
+    private long mLastWakeFromSuspendMs = 0;
+
+    private final DisplayManager.DisplayListener mDisplayListener =
+            new DisplayManager.DisplayListener() {
+                @Override
+                public void onDisplayAdded(int displayId) {}
+
+                @Override
+                public void onDisplayRemoved(int displayId) {}
+
+                @Override
+                public void onDisplayChanged(int displayId) {
+                    if (displayId != Display.DEFAULT_DISPLAY) return;
+                    int st = getDisplayState();
+                    if (st != mLastDisplayState) {
+                        long now = SystemClock.uptimeMillis();
+                        if (mLastDisplayState == Display.STATE_OFF && st != Display.STATE_OFF) {
+                            mLastWakeFromOffMs = now;
+                            mLastWakeFromSuspendMs = now;
+                        } else if (mLastDisplayState == Display.STATE_DOZE_SUSPEND
+                                && (st == Display.STATE_ON || st == Display.STATE_DOZE)) {
+                            mLastWakeFromSuspendMs = now;
+                        }
+                        mLastDisplayState = st;
+                    }
+                }
+            };
 
     private final IFodIlluminationCallback.Stub mCallback =
             new IFodIlluminationCallback.Stub() {
@@ -93,6 +123,10 @@ public class FodApp extends Application {
         super.onCreate();
         mWindowManager = getSystemService(WindowManager.class);
         mDisplayManager = getSystemService(DisplayManager.class);
+        if (mDisplayManager != null) {
+            mLastDisplayState = getDisplayState();
+            mDisplayManager.registerDisplayListener(mDisplayListener, mMainHandler);
+        }
         mOverlayView = new FodOverlayView(this);
         attachOverlay();
         Thread connectThread = new Thread(this::connectLoop, "OpenUIFodConnect");
@@ -219,6 +253,57 @@ public class FodApp extends Application {
         return DIM_LUT[last][1];
     }
 
+    private int getDisplayState() {
+        if (mDisplayManager != null) {
+            Display display = mDisplayManager.getDisplay(Display.DEFAULT_DISPLAY);
+            if (display != null) {
+                return display.getState();
+            }
+        }
+        return Display.STATE_ON;
+    }
+
+    private boolean isAodEnabled() {
+        try {
+            return Settings.Secure.getInt(
+                    getContentResolver(), Settings.Secure.DOZE_ALWAYS_ON, 0) != 0;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void scheduleFrameCommitNotify(long gen, int waitAttemptsLeft) {
+        if (!mVisible || mRequestGen != gen) {
+            return;
+        }
+        int state = getDisplayState();
+        if ((state == Display.STATE_OFF || state == Display.STATE_DOZE_SUSPEND)
+                && waitAttemptsLeft > 0) {
+            mMainHandler.postDelayed(
+                    () -> scheduleFrameCommitNotify(gen, waitAttemptsLeft - 1), 15);
+            return;
+        }
+        // After waking from OFF or DOZE_SUSPEND, give the DSI panel 220 ms to
+        // complete power-on and initial backlight setup before applying FOD HBM.
+        long sinceWake = SystemClock.uptimeMillis() - mLastWakeFromSuspendMs;
+        if (mLastWakeFromSuspendMs > 0 && sinceWake < 220 && waitAttemptsLeft > 0) {
+            mMainHandler.postDelayed(
+                    () -> scheduleFrameCommitNotify(gen, waitAttemptsLeft - 1),
+                    Math.max(15, 220 - sinceWake));
+            return;
+        }
+        mOverlayView.invalidate();
+        mOverlayView.getViewTreeObserver().registerFrameCommitCallback(() -> {
+            if (mVisible && mRequestGen == gen) {
+                Choreographer.getInstance().postFrameCallback(t -> {
+                    if (mVisible && mRequestGen == gen) {
+                        mBgExecutor.execute(() -> notifyShown(true));
+                    }
+                });
+            }
+        });
+    }
+
     private void handleIlluminationRequest(boolean enable, int x, int y, int radius) {
         if (!mOverlayAttached) {
             attachOverlay();
@@ -226,21 +311,19 @@ public class FodApp extends Application {
         final long gen = ++mRequestGen;
         if (enable) {
             mVisible = true;
-            mOverlayView.update(x, y, radius, computeDimAlpha(), true);
+            int state = getDisplayState();
+            boolean wakingFromOff = (state == Display.STATE_OFF)
+                    || (mLastWakeFromOffMs > 0
+                            && (SystemClock.uptimeMillis() - mLastWakeFromOffMs) < 600);
+            // When unlocking with screen off (AoD disabled), cover the brief pulse
+            // clock with a solid black scrim so only the white FOD circle is visible.
+            int dimAlpha = (!isAodEnabled() && (state != Display.STATE_ON || wakingFromOff))
+                    ? 255
+                    : computeDimAlpha();
+            mOverlayView.update(x, y, radius, dimAlpha, true);
             mOverlayView.setVisibility(View.VISIBLE);
             mOverlayView.invalidate();
-            // Wait until RenderThread commits the dim scrim + white circle buffer to
-            // SurfaceFlinger, then fire on the presentation vsync so HBM never precedes
-            // the dim scrim regardless of touch vsync phase.
-            mOverlayView.getViewTreeObserver().registerFrameCommitCallback(() -> {
-                if (mVisible && mRequestGen == gen) {
-                    Choreographer.getInstance().postFrameCallback(t -> {
-                        if (mVisible && mRequestGen == gen) {
-                            mBgExecutor.execute(() -> notifyShown(true));
-                        }
-                    });
-                }
-            });
+            scheduleFrameCommitNotify(gen, 20);
         } else {
             mVisible = false;
             mOverlayView.setShowCircle(false);

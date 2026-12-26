@@ -101,6 +101,7 @@ class GoodixEngine {
 
     bool mFingerDown = false;
     bool mFingerDownPending = false;
+    bool mUiTriggeredDown = false;
     bool mUiReady = false;
     uint8_t mUiState = 0;
     std::atomic<bool> mCancelled{false};

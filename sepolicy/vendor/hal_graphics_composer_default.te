@@ -1,0 +1,2 @@
+# OpenUI, tucana: allow HWC to drive hardware Doze brightness (doze_backlight).
+allow hal_graphics_composer_default vendor_sysfs_display_feature:file rw_file_perms;

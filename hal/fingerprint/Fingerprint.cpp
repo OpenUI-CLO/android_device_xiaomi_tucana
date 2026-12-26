@@ -212,9 +212,10 @@ void FodController::workerLoop() {
 
         const uint64_t gen = mGeneration;
 
-        // Wait up to 100 ms for OpenUIFod to commit and scan out the dim scrim + white circle.
+        // Wait up to 400 ms for OpenUIFod to commit and scan out the dim scrim + white circle
+        // (includes panel wake-up settle time when unlocking from screen-off or DOZE_SUSPEND).
         if (mCallback) {
-            mCv.wait_for(lock, std::chrono::milliseconds(100), [&] {
+            mCv.wait_for(lock, std::chrono::milliseconds(400), [&] {
                 return mStopWorker || mGeneration != gen || mOverlayShown;
             });
         }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Hardware LP1/LP2 Doze display states supported by the AMOLED panel. -->
+    <bool name="doze_display_state_supported">true</bool>
+    <bool name="doze_suspend_display_state_supported">true</bool>
+
+    <!-- Auto AoD brightness driven by hal/sensors (tcs3701 lux -> buckets 1..4). -->
+    <string name="doze_brightness_sensor_type" translatable="false">org.openui.sensor.doze_brightness</string>
+    <!-- Buckets 1..2 map to panel DOZE_LBM (<400/2047); buckets 3..4 map to DOZE_HBM (>=400/2047). -->
+    <integer-array name="config_doze_brightness_sensor_to_brightness">
+        <item>-1</item>
+        <item>10</item>
+        <item>28</item>
+        <item>80</item>
+        <item>160</item>
+    </integer-array>
+    <integer-array name="config_doze_brightness_sensor_to_scrim_opacity">
+        <item>-1</item>
+        <item>80</item>
+        <item>0</item>
+        <item>90</item>
+        <item>0</item>
+    </integer-array>
+</resources>

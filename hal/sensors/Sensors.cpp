@@ -17,13 +17,16 @@
 #include "Sensors.h"
 #include "PbWire.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <hardware_legacy/power.h>
+#include <linux/input.h>
 #include <log/log.h>
 #include <poll.h>
 #include <signal.h>
 #include <sys/eventfd.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -226,12 +229,23 @@ TucanaSensors::TucanaSensors() {
 
     mWakeFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     mProxWakeFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    mUdfpsWakeFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     mWorkerThread = std::thread(&TucanaSensors::workerLoop, this);
     mPalmThread = std::thread(&TucanaSensors::palmLoop, this);
     mProxThread = std::thread(&TucanaSensors::proxLoop, this);
+    mUdfpsThread = std::thread(&TucanaSensors::udfpsLoop, this);
 }
 
 TucanaSensors::~TucanaSensors() {
+    mStopUdfps = true;
+    setUdfpsEnabled(false);
+    if (mUdfpsThread.joinable()) {
+        mUdfpsThread.join();
+    }
+    if (mUdfpsWakeFd >= 0) {
+        close(mUdfpsWakeFd);
+        mUdfpsWakeFd = -1;
+    }
     mStopProx = true;
     setProxEnabled(false);
     if (mProxThread.joinable()) {
@@ -633,6 +647,64 @@ void TucanaSensors::buildSensorCatalogLocked() {
     } else {
         ALOGW("Ultrasound proximity node %s unavailable: %s", kEllipticDevPath, strerror(errno));
     }
+
+    // 22: AoD auto-brightness bucket sensor backed by STREAM_LIGHT (tcs3701).
+    if (mStreams[STREAM_LIGHT].present) {
+        SensorEntry e{};
+        e.kind = SensorKind::DOZE_BRIGHTNESS;
+        e.stream = STREAM_LIGHT;
+        e.isWakeUp = false;
+        e.isOneShot = false;
+
+        auto& info = e.info;
+        info.sensorHandle = nextHandle++;
+        info.name = "OpenUI Doze Brightness";
+        info.vendor = "OpenUI";
+        info.version = 1;
+        info.type = static_cast<SensorType>(
+                static_cast<int32_t>(SensorType::DEVICE_PRIVATE_BASE) + 1);
+        info.typeAsString = "org.openui.sensor.doze_brightness";
+        info.maxRange = 4.0f;
+        info.resolution = 1.0f;
+        info.power = 0.2f;
+        info.minDelayUs = 0;
+        info.maxDelayUs = 0;
+        info.fifoReservedEventCount = 0;
+        info.fifoMaxEventCount = 0;
+        info.flags = SensorInfo::SENSOR_FLAG_BITS_ON_CHANGE_MODE;
+
+        mSensors[info.sensorHandle] = std::move(e);
+    }
+
+    // 23: Screen-off / AoD UDFPS trigger sensor backed by touch BTN_INFO (0x152).
+    {
+        SensorEntry e{};
+        e.kind = SensorKind::UDFPS_LONG_PRESS;
+        e.stream = STREAM_COUNT;
+        e.isWakeUp = true;
+        e.isOneShot = true;
+
+        auto& info = e.info;
+        info.sensorHandle = nextHandle++;
+        info.name = "OpenUI UDFPS Long Press";
+        info.vendor = "OpenUI";
+        info.version = 1;
+        info.type = static_cast<SensorType>(
+                static_cast<int32_t>(SensorType::DEVICE_PRIVATE_BASE) + 2);
+        info.typeAsString = "org.openui.sensor.udfps_long_press";
+        info.maxRange = 1.0f;
+        info.resolution = 1.0f;
+        info.power = 0.1f;
+        info.minDelayUs = -1;
+        info.maxDelayUs = 0;
+        info.fifoReservedEventCount = 0;
+        info.fifoMaxEventCount = 0;
+        info.flags = SensorInfo::SENSOR_FLAG_BITS_ONE_SHOT_MODE |
+                     SensorInfo::SENSOR_FLAG_BITS_WAKE_UP;
+
+        mUdfpsHandle = info.sensorHandle;
+        mSensors[info.sensorHandle] = std::move(e);
+    }
 }
 
 void TucanaSensors::closeAllStreamsLocked() {
@@ -993,6 +1065,22 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
                             if (nv < 1) continue;
                             ae.payload.set<Event::EventPayload::scalar>(std::max(0.0f, vals[0]));
                             emitFor(e, ae);
+                            break;
+                        }
+                        case SensorKind::DOZE_BRIGHTNESS: {
+                            if (nv < 1) continue;
+                            const float lux = std::max(0.0f, vals[0]);
+                            const int bucket = (lux < 15.0f)    ? 1
+                                               : (lux < 100.0f) ? 2
+                                               : (lux < 1000.0f) ? 3
+                                                                 : 4;
+                            if (bucket != mLastDozeBucket) {
+                                mLastDozeBucket = bucket;
+                                Event::EventPayload::Data data{};
+                                data.values[0] = static_cast<float>(bucket);
+                                ae.payload.set<Event::EventPayload::data>(data);
+                                emitFor(e, ae);
+                            }
                             break;
                         }
                         case SensorKind::GRAVITY: {
@@ -1480,6 +1568,119 @@ void TucanaSensors::proxLoop() {
     }
 }
 
+void TucanaSensors::signalUdfps() {
+    if (mUdfpsWakeFd >= 0) {
+        uint64_t one = 1;
+        (void)write(mUdfpsWakeFd, &one, sizeof(one));
+    }
+}
+
+void TucanaSensors::setUdfpsEnabled(bool enabled) {
+    {
+        std::lock_guard<std::mutex> lock(mUdfpsCvLock);
+        mUdfpsEnabled = enabled;
+    }
+    mUdfpsCv.notify_all();
+    signalUdfps();
+}
+
+void TucanaSensors::udfpsLoop() {
+    static constexpr uint16_t kKeyFod = 0x152;  // BTN_INFO
+    static constexpr float kFodX = 540.0f;
+    static constexpr float kFodY = 1810.0f;
+    static constexpr float kFodRadius = 95.0f;
+
+    auto openTouchInput = []() -> int {
+        DIR* dir = opendir("/dev/input");
+        if (!dir) return -1;
+        int found = -1;
+        while (dirent* e = readdir(dir)) {
+            if (std::strncmp(e->d_name, "event", 5) != 0) continue;
+            std::string path = std::string("/dev/input/") + e->d_name;
+            int fd = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+            if (fd < 0) continue;
+            char name[80] = {};
+            if (ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) > 0 &&
+                (std::strcmp(name, "goodix_ts") == 0 || std::strcmp(name, "fts_ts") == 0 ||
+                 std::strcmp(name, "fts") == 0)) {
+                found = fd;
+                break;
+            }
+            close(fd);
+        }
+        closedir(dir);
+        return found;
+    };
+
+    while (!mStopUdfps) {
+        {
+            std::unique_lock<std::mutex> lock(mUdfpsCvLock);
+            mUdfpsCv.wait(lock, [this]() { return mStopUdfps.load() || mUdfpsEnabled.load(); });
+        }
+        if (mStopUdfps) break;
+
+        int fd = openTouchInput();
+        if (fd < 0) {
+            usleep(500000);
+            continue;
+        }
+
+        // Drain any stale events queued before arming.
+        input_event ev{};
+        while (read(fd, &ev, sizeof(ev)) == static_cast<ssize_t>(sizeof(ev))) {
+        }
+
+        pollfd pfds[2]{};
+        pfds[0].fd = mUdfpsWakeFd;
+        pfds[0].events = POLLIN;
+        pfds[1].fd = fd;
+        pfds[1].events = POLLIN;
+
+        while (!mStopUdfps && mUdfpsEnabled) {
+            int r = poll(pfds, 2, -1);
+            if (r < 0) {
+                if (errno == EINTR) continue;
+                break;
+            }
+            if (pfds[0].revents & POLLIN) {
+                uint64_t val = 0;
+                (void)read(mUdfpsWakeFd, &val, sizeof(val));
+            }
+            if (pfds[1].revents & POLLIN) {
+                while (read(fd, &ev, sizeof(ev)) == static_cast<ssize_t>(sizeof(ev))) {
+                    if (ev.type == EV_KEY && ev.code == kKeyFod && ev.value == 1) {
+                        Event out{};
+                        out.timestamp = ::android::elapsedRealtimeNano();
+                        out.sensorHandle = mUdfpsHandle;
+                        out.sensorType = static_cast<SensorType>(
+                                static_cast<int32_t>(SensorType::DEVICE_PRIVATE_BASE) + 2);
+                        Event::EventPayload::Data data{};
+                        data.values[0] = kFodX;
+                        data.values[1] = kFodY;
+                        data.values[2] = 0.0f;
+                        data.values[3] = kFodRadius;
+                        data.values[4] = kFodRadius;
+                        out.payload.set<Event::EventPayload::data>(data);
+
+                        {
+                            std::lock_guard<std::mutex> lock(mStateLock);
+                            auto it = mSensors.find(mUdfpsHandle);
+                            if (it != mSensors.end()) {
+                                it->second.enabled = false;
+                            }
+                        }
+                        mUdfpsEnabled = false;
+                        ALOGI("UDFPS screen-off/AoD trigger fired");
+                        postEvents({out}, true);
+                        break;
+                    }
+                }
+            }
+        }
+        close(fd);
+    }
+}
+
 ScopedAStatus TucanaSensors::getSensorsList(std::vector<SensorInfo>* _aidl_return) {
     std::unique_lock<std::mutex> lock(mStateLock);
     if (!mDiscoveryDone) {
@@ -1549,6 +1750,8 @@ ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) 
     bool palmChanged = false;
     bool isProx = false;
     bool proxChanged = false;
+    bool isUdfps = false;
+    bool udfpsChanged = false;
     {
         std::lock_guard<std::mutex> lock(mStateLock);
         auto it = mSensors.find(in_sensorHandle);
@@ -1567,7 +1770,16 @@ ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) 
                 it->second.enabled = in_enabled;
                 proxChanged = true;
             }
+        } else if (it->second.kind == SensorKind::UDFPS_LONG_PRESS) {
+            isUdfps = true;
+            if (it->second.enabled != in_enabled) {
+                it->second.enabled = in_enabled;
+                udfpsChanged = true;
+            }
         } else if (it->second.enabled != in_enabled) {
+            if (it->second.kind == SensorKind::DOZE_BRIGHTNESS && in_enabled) {
+                mLastDozeBucket = -1;
+            }
             it->second.enabled = in_enabled;
             mStreams[it->second.stream].dirty = true;
         }
@@ -1579,6 +1791,10 @@ ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) 
     } else if (isProx) {
         if (proxChanged) {
             setProxEnabled(in_enabled);
+        }
+    } else if (isUdfps) {
+        if (udfpsChanged) {
+            setUdfpsEnabled(in_enabled);
         }
     } else {
         signalWorker();
@@ -1600,7 +1816,8 @@ ScopedAStatus TucanaSensors::batch(int32_t in_sensorHandle, int64_t in_samplingP
         }
         it->second.samplingPeriodNs = in_samplingPeriodNs;
         it->second.maxReportLatencyNs = in_maxReportLatencyNs;
-        if (it->second.kind == SensorKind::PALM || it->second.kind == SensorKind::PROXIMITY) {
+        if (it->second.kind == SensorKind::PALM || it->second.kind == SensorKind::PROXIMITY ||
+            it->second.kind == SensorKind::UDFPS_LONG_PRESS) {
             isLocal = true;
         } else if (it->second.enabled) {
             mStreams[it->second.stream].dirty = true;

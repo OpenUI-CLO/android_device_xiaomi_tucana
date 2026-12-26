@@ -426,6 +426,7 @@ int GoodixEngine::authenticate(uint64_t operationId, uint32_t gid) {
 void GoodixEngine::onFingerDown() {
     std::lock_guard<std::mutex> lock(mStateLock);
     mFingerDown = true;
+    mUiTriggeredDown = false;
     if (mMode == Mode::Enroll || mMode == Mode::Authenticate) {
         mFingerDownPending = true;
         mCv.notify_all();
@@ -436,6 +437,7 @@ void GoodixEngine::onFingerUp() {
     std::lock_guard<std::mutex> lock(mStateLock);
     mFingerDown = false;
     mFingerDownPending = false;
+    mUiTriggeredDown = false;
     mCv.notify_all();
 }
 
@@ -449,6 +451,7 @@ void GoodixEngine::setUiReady(uint8_t uiState) {
     if (!mFingerDown && (mMode == Mode::Enroll || mMode == Mode::Authenticate)) {
         mFingerDown = true;
         mFingerDownPending = true;
+        mUiTriggeredDown = true;
     }
     mCv.notify_all();
 }
@@ -456,8 +459,11 @@ void GoodixEngine::setUiReady(uint8_t uiState) {
 void GoodixEngine::clearUiReady() {
     std::lock_guard<std::mutex> lock(mStateLock);
     mUiReady = false;
-    mFingerDown = false;
-    mFingerDownPending = false;
+    if (mUiTriggeredDown) {
+        mFingerDown = false;
+        mFingerDownPending = false;
+        mUiTriggeredDown = false;
+    }
     mCv.notify_all();
 }
 
