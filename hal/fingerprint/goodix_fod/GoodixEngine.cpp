@@ -24,6 +24,8 @@
 #include <cstring>
 #include <fcntl.h>
 #include <log/log.h>
+#include <sched.h>
+#include <sys/resource.h>
 #include <unistd.h>
 
 #include "GftucProtocol.h"
@@ -617,6 +619,7 @@ void GoodixEngine::runAuthCapture() {
         activeGid = mActiveGid;
     }
 
+    const auto tStart = std::chrono::steady_clock::now();
     uint32_t matchedFid = 0;
     bool matched = false;
 
@@ -628,8 +631,10 @@ void GoodixEngine::runAuthCapture() {
         }
 
         (void)updateSensorIds(kSingleSensorMask);
+        const auto tCapStart = std::chrono::steady_clock::now();
         const int capRc = captureAndRead(kOpAuthenticate, retry);
         if (capRc != 0) continue;
+        const auto tAuthStart = std::chrono::steady_clock::now();
 
         GfAuthImageCmd auth{};
         auth.hdr.target = kTargetAlgo;
@@ -638,9 +643,22 @@ void GoodixEngine::runAuthCapture() {
         auth.auth_type = 0;
         auth.sensor_ids = kSingleSensorMask;
         const int rc = mTa.sendCommand(&auth, sizeof(auth));
+        const auto tAuthEnd = std::chrono::steady_clock::now();
         if (rc == 0 && auth.fid != 0) {
             matched = true;
             matchedFid = auth.fid;
+            const auto capMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                       tAuthStart - tCapStart)
+                                       .count();
+            const auto authMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                        tAuthEnd - tAuthStart)
+                                        .count();
+            const auto totalMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                         tAuthEnd - tStart)
+                                         .count();
+            ALOGI("auth matched retry=%u cap+rd=%lldms algo=%lldms total=%lldms",
+                  retry, static_cast<long long>(capMs), static_cast<long long>(authMs),
+                  static_cast<long long>(totalMs));
             notifyAcquired(FINGERPRINT_ACQUIRED_GOOD);
 
             fingerprint_msg_t msg{};
@@ -692,6 +710,17 @@ void GoodixEngine::runAuthCapture() {
 }
 
 void GoodixEngine::workerLoop() {
+    // Pin the TA worker to the big Cortex-A76 cores (CPU 6-7 on sm6150) and
+    // raise priority so TrustZone image processing runs at peak IPC/frequency.
+    if (sysconf(_SC_NPROCESSORS_CONF) >= 8) {
+        cpu_set_t cpuset;
+        CPU_ZERO(&cpuset);
+        CPU_SET(6, &cpuset);
+        CPU_SET(7, &cpuset);
+        (void)sched_setaffinity(0, sizeof(cpuset), &cpuset);
+    }
+    (void)setpriority(PRIO_PROCESS, 0, -8);
+
     for (;;) {
         Mode mode = Mode::Idle;
         {
@@ -703,8 +732,10 @@ void GoodixEngine::workerLoop() {
         }
         if (mode == Mode::Enroll) {
             runEnrollCapture();
+            if (mBoostCb) mBoostCb(false);
         } else if (mode == Mode::Authenticate) {
             runAuthCapture();
+            if (mBoostCb) mBoostCb(false);
         }
     }
 }

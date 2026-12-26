@@ -230,8 +230,8 @@ void FodController::workerLoop() {
         // Enable panel FOD HBM once the circle + dim scrim are on screen.
         setHbmLocked(true);
 
-        // Give the OLED panel ~35 ms (~2 frames) to reach peak FOD luminance.
-        mCv.wait_for(lock, std::chrono::milliseconds(35),
+        // Give the OLED panel ~20 ms (~1 frame) to reach peak FOD luminance.
+        mCv.wait_for(lock, std::chrono::milliseconds(20),
                      [&] { return mStopWorker || mGeneration != gen; });
         if (mStopWorker || mGeneration != gen || !mFingerDown) continue;
 

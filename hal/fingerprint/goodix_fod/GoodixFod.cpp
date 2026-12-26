@@ -23,6 +23,7 @@
 
 #include <aidl/android/hardware/power/Boost.h>
 #include <aidl/android/hardware/power/IPower.h>
+#include <aidl/android/hardware/power/Mode.h>
 #include <android/binder_manager.h>
 #include <cutils/properties.h>
 #include <dirent.h>
@@ -74,9 +75,10 @@ struct State {
 
 State g;
 
-void acquirePowerBoost(int32_t durationMs) {
+void setPowerBoost(bool enable) {
     using aidl::android::hardware::power::Boost;
     using aidl::android::hardware::power::IPower;
+    using aidl::android::hardware::power::Mode;
 
     std::lock_guard<std::mutex> lock(g.powerLock);
     if (!g.powerHal) {
@@ -86,9 +88,15 @@ void acquirePowerBoost(int32_t durationMs) {
         g.powerHal = IPower::fromBinder(binder);
     }
     if (!g.powerHal) return;
-    auto status = g.powerHal->setBoost(Boost::INTERACTION, durationMs);
+    // Mode::LAUNCH brings both silver (1.8 GHz) and gold (2.2 GHz) clusters to
+    // max frequency so TrustZone gftuc matching and SystemUI keyguard exit run
+    // at full speed; Boost::INTERACTION keeps silver responsive right after.
+    auto status = g.powerHal->setMode(Mode::LAUNCH, enable);
+    if (status.isOk() && enable) {
+        status = g.powerHal->setBoost(Boost::INTERACTION, kPerfBoostMs);
+    }
     if (!status.isOk()) {
-        ALOGW("IPower::setBoost(%d ms) failed: %s", durationMs, status.getDescription().c_str());
+        ALOGW("IPower boost(%d) failed: %s", enable, status.getDescription().c_str());
         g.powerHal.reset();
     }
 }
@@ -146,7 +154,7 @@ void* touchThreadMain(void*) {
             if (ev.type == EV_KEY && ev.code == kKeyFod) {
                 if (ev.value == 1) {
                     ALOGD("finger down");
-                    acquirePowerBoost(kPerfBoostMs);
+                    setPowerBoost(true);
                     if (g.engine) g.engine->onFingerDown();
                 } else if (ev.value == 0) {
                     ALOGD("finger up");
@@ -182,6 +190,7 @@ void notifyAcquired(fingerprint_device_t* dev, int info) {
 int fpClose(hw_device_t* dev) {
     if (!dev || !g.engine) return -1;
     stopTouchThread();
+    setPowerBoost(false);
     g.engine->deinit();
     g.engine.reset();
     free(dev);
@@ -212,6 +221,7 @@ uint64_t fpGetAuthenticatorId(fingerprint_device*) {
 }
 
 int fpCancel(fingerprint_device*) {
+    setPowerBoost(false);
     return g.engine ? g.engine->cancel() : -ENODEV;
 }
 
@@ -241,7 +251,7 @@ int fpExtCmd(fingerprint_device* dev, int32_t cmd, int32_t param) {
             return 0;
         }
         if (state == 3 || state == 4) state--;
-        acquirePowerBoost(kPerfBoostMs);
+        setPowerBoost(true);
         g.engine->setUiReady(static_cast<uint8_t>(state - 1));
         notifyAcquired(dev, kAcquiredIlluminationReady);
     } else if (c == kExtCmdSavedLayer) {
@@ -284,6 +294,7 @@ int fpOpen(const hw_module_t* module, const char* /*id*/, hw_device_t** device) 
     }
 
     g.engine = std::make_unique<openui::goodix::GoodixEngine>();
+    g.engine->setBoostCallback([](bool enable) { setPowerBoost(enable); });
     if (g.engine->init() != 0) {
         ALOGE("GoodixEngine::init failed");
         g.engine.reset();

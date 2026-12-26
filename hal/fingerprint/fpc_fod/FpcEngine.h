@@ -12,6 +12,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -29,6 +30,7 @@ class FpcEngine {
     int init();
     void deinit();
     void setNotify(fingerprint_notify_t notify);
+    void setBoostCallback(std::function<void(bool)> cb) { mBoostCb = std::move(cb); }
 
     int setActiveGroup(uint32_t gid, const char* storePath);
     uint64_t preEnroll();
@@ -66,6 +68,7 @@ class FpcEngine {
     FpctucTa mTa;
 
     std::atomic<fingerprint_notify_t> mNotify{nullptr};
+    std::function<void(bool)> mBoostCb;
     std::mutex mStateLock;
     std::condition_variable mCv;
     std::thread mWorker;

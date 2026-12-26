@@ -11,6 +11,8 @@
 #include <cutils/properties.h>
 #include <errno.h>
 #include <log/log.h>
+#include <sched.h>
+#include <sys/resource.h>
 #include <unistd.h>
 
 #include <chrono>
@@ -564,6 +566,15 @@ void FpcEngine::runAuthCapture() {
 }
 
 void FpcEngine::workerLoop() {
+    if (sysconf(_SC_NPROCESSORS_CONF) >= 8) {
+        cpu_set_t cpuset;
+        CPU_ZERO(&cpuset);
+        CPU_SET(6, &cpuset);
+        CPU_SET(7, &cpuset);
+        (void)sched_setaffinity(0, sizeof(cpuset), &cpuset);
+    }
+    (void)setpriority(PRIO_PROCESS, 0, -8);
+
     for (;;) {
         Mode mode = Mode::Idle;
         {
@@ -575,8 +586,10 @@ void FpcEngine::workerLoop() {
         }
         if (mode == Mode::Enroll) {
             runEnrollCapture();
+            if (mBoostCb) mBoostCb(false);
         } else if (mode == Mode::Authenticate) {
             runAuthCapture();
+            if (mBoostCb) mBoostCb(false);
         }
     }
 }

@@ -9,6 +9,7 @@
 
 #include <aidl/android/hardware/power/Boost.h>
 #include <aidl/android/hardware/power/IPower.h>
+#include <aidl/android/hardware/power/Mode.h>
 #include <android/binder_manager.h>
 #include <cutils/properties.h>
 #include <dirent.h>
@@ -34,6 +35,7 @@ namespace {
 
 using ::aidl::android::hardware::power::Boost;
 using ::aidl::android::hardware::power::IPower;
+using ::aidl::android::hardware::power::Mode;
 
 constexpr const char* kVendorProp = "persist.vendor.sys.fp.vendor";
 constexpr const char* kPowerServiceName = "android.hardware.power.IPower/default";
@@ -55,7 +57,7 @@ struct ModuleState {
 
 ModuleState g;
 
-void acquirePowerBoost(int32_t durationMs) {
+void setPowerBoost(bool enable) {
     std::lock_guard<std::mutex> lock(g.powerLock);
     if (!g.powerHal) {
         ndk::SpAIBinder binder(AServiceManager_checkService(kPowerServiceName));
@@ -64,7 +66,11 @@ void acquirePowerBoost(int32_t durationMs) {
         }
     }
     if (!g.powerHal) return;
-    if (!g.powerHal->setBoost(Boost::INTERACTION, durationMs).isOk()) {
+    auto status = g.powerHal->setMode(Mode::LAUNCH, enable);
+    if (status.isOk() && enable) {
+        status = g.powerHal->setBoost(Boost::INTERACTION, kPerfBoostMs);
+    }
+    if (!status.isOk()) {
         g.powerHal.reset();
     }
 }
@@ -125,7 +131,7 @@ void* touchThreadMain(void*) {
             if (ev.type == EV_KEY && ev.code == kKeyFod) {
                 if (ev.value == 1) {
                     ALOGD("finger down");
-                    acquirePowerBoost(kPerfBoostMs);
+                    setPowerBoost(true);
                     if (g.engine) g.engine->onFingerDown();
                 } else if (ev.value == 0) {
                     ALOGD("finger up");
@@ -161,6 +167,7 @@ void notifyAcquired(fingerprint_device_t* dev, int info) {
 int fpClose(hw_device_t* dev) {
     if (!dev || !g.engine) return -1;
     stopTouchThread();
+    setPowerBoost(false);
     g.engine->deinit();
     g.engine.reset();
     free(dev);
@@ -191,6 +198,7 @@ uint64_t fpGetAuthenticatorId(fingerprint_device*) {
 }
 
 int fpCancel(fingerprint_device*) {
+    setPowerBoost(false);
     return g.engine ? g.engine->cancel() : -ENODEV;
 }
 
@@ -220,7 +228,7 @@ int fpExtCmd(fingerprint_device* dev, int32_t cmd, int32_t param) {
             return 0;
         }
         if (state == 3 || state == 4) state--;
-        acquirePowerBoost(kPerfBoostMs);
+        setPowerBoost(true);
         g.engine->setUiReady(static_cast<uint8_t>(state - 1));
         notifyAcquired(dev, kAcquiredIlluminationReady);
     }
@@ -261,6 +269,7 @@ int fpOpen(const hw_module_t* module, const char* /*id*/, hw_device_t** device) 
     dev->reserved[0] = reinterpret_cast<void*>(fpExtCmd);
 
     g.engine = std::make_unique<openui::fpc::FpcEngine>();
+    g.engine->setBoostCallback([](bool enable) { setPowerBoost(enable); });
     if (g.engine->init() != 0) {
         ALOGE("FpcEngine::init failed");
         g.engine.reset();

@@ -19,6 +19,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <functional>
 #include <hardware/fingerprint.h>
 #include <mutex>
 #include <thread>
@@ -42,6 +43,7 @@ class GoodixEngine {
     void deinit();
 
     void setNotify(fingerprint_notify_t notify);
+    void setBoostCallback(std::function<void(bool)> cb) { mBoostCb = std::move(cb); }
     int setActiveGroup(uint32_t gid, const char* path);
     uint64_t preEnroll();
     int enroll(const hw_auth_token_t* hat, uint32_t gid, uint32_t timeoutSec);
@@ -85,6 +87,7 @@ class GoodixEngine {
     GftucTa mTa;
 
     std::atomic<fingerprint_notify_t> mNotify{nullptr};
+    std::function<void(bool)> mBoostCb;
     std::mutex mStateLock;
     std::condition_variable mCv;
     std::thread mWorker;
