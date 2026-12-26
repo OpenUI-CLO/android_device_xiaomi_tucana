@@ -1,9 +1,6 @@
 # OpenUI AIDL V4 optical fingerprint HAL + FOD illumination controller.
-type vendor_goodix_fp_hwservice, hwservice_manager_type;
-
 hal_server_domain(hal_fingerprint_default, vendor_hal_openui_fod)
-hwbinder_use(hal_fingerprint_default)
-add_hwservice(hal_fingerprint_default, vendor_goodix_fp_hwservice)
+hal_client_domain(hal_fingerprint_default, hal_power)
 
 binder_call(vendor_hal_openui_fod_client, vendor_hal_openui_fod_server)
 binder_call(vendor_hal_openui_fod_server, vendor_hal_openui_fod_client)

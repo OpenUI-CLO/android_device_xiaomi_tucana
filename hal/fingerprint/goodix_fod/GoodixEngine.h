@@ -1,0 +1,106 @@
+/*
+ * Copyright (C) 2026 The OpenUI Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#pragma once
+
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <hardware/fingerprint.h>
+#include <mutex>
+#include <thread>
+
+#include "GftucTa.h"
+#include "GoodixDevice.h"
+
+namespace openui::goodix {
+
+// Clean-room Goodix Delmar optical fingerprint engine talking directly to
+// /dev/goodix_fp and the gftuc Trusted Application.
+class GoodixEngine {
+  public:
+    GoodixEngine() = default;
+    ~GoodixEngine();
+
+    GoodixEngine(const GoodixEngine&) = delete;
+    GoodixEngine& operator=(const GoodixEngine&) = delete;
+
+    int init();
+    void deinit();
+
+    void setNotify(fingerprint_notify_t notify);
+    int setActiveGroup(uint32_t gid, const char* path);
+    uint64_t preEnroll();
+    int enroll(const hw_auth_token_t* hat, uint32_t gid, uint32_t timeoutSec);
+    int postEnroll();
+    uint64_t getAuthenticatorId();
+    int cancel();
+    int enumerate();
+    int remove(uint32_t gid, uint32_t fid);
+    int authenticate(uint64_t operationId, uint32_t gid);
+
+    // FOD touch / illumination notifications from GoodixFod.
+    void onFingerDown();
+    void onFingerUp();
+    void setUiReady(uint8_t uiState);
+    void clearUiReady();
+
+  private:
+    enum class Mode {
+        Idle,
+        Enroll,
+        Authenticate,
+    };
+
+    void workerLoop();
+    void runEnrollCapture();
+    void runAuthCapture();
+    bool waitForUiReady(int timeoutMs);
+    int wakeupSensor();
+    void sleepSensor();
+    int captureAndRead(int32_t op, uint32_t retry);
+    int updateSensorIds(uint64_t mask);
+    int readTemperature();
+    uint32_t detectDisplayVendor();
+    void onNetlinkEvent(uint8_t msg);
+
+    void notifyMsg(const fingerprint_msg_t& msg);
+    void notifyAcquired(int info);
+    void notifyError(fingerprint_error_t err);
+
+    GoodixDevice mDevice;
+    GftucTa mTa;
+
+    std::atomic<fingerprint_notify_t> mNotify{nullptr};
+    std::mutex mStateLock;
+    std::condition_variable mCv;
+    std::thread mWorker;
+    bool mStopWorker = false;
+    bool mInitialized = false;
+    bool mSensorAwake = false;
+
+    Mode mMode = Mode::Idle;
+    uint32_t mActiveGid = 0;
+    uint64_t mActiveOpId = 0;
+
+    bool mFingerDown = false;
+    bool mFingerDownPending = false;
+    bool mUiReady = false;
+    uint8_t mUiState = 0;
+    std::atomic<bool> mCancelled{false};
+};
+
+}  // namespace openui::goodix

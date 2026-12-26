@@ -14,19 +14,23 @@
  * limitations under the License.
  */
 
-// Legacy fingerprint_device_t module for the Goodix optical sensor of tucana, opened by the AIDL
-// HAL in ../Fingerprint.cpp. It forwards the HAL calls to the prebuilt libgf_hal, which talks to
-// the gftuc TA, and does three things of its own:
-// - watches the touch panel for the FOD key and posts finger down/up events to libgf_hal;
-// - passes the sensor position (or the press position) to libgf_hal before a capture;
-// - handles the Xiaomi extension command in reserved[0] that reports the FOD illumination.
-// Written from the observed behaviour of the module shipped with MIUI 13.
+// Legacy fingerprint_device_t module for the Goodix optical sensor of tucana,
+// opened by the AIDL HAL in ../Fingerprint.cpp. Implemented from source with
+// our clean-room GoodixEngine (no libgf_hal.so dependency) and wired to the
+// OpenUI AIDL Power HAL for touch-to-unlock CPU boost.
 
 #define LOG_TAG "OpenUIGoodixFod"
 
+#include <aidl/android/hardware/power/Boost.h>
+#include <aidl/android/hardware/power/IPower.h>
+#include <android/binder_manager.h>
+#include <cutils/properties.h>
 #include <dirent.h>
 #include <fcntl.h>
+#include <hardware/fingerprint.h>
+#include <hardware/hardware.h>
 #include <linux/input.h>
+#include <log/log.h>
 #include <poll.h>
 #include <pthread.h>
 #include <sys/eventfd.h>
@@ -38,147 +42,55 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <mutex>
-#include <new>
+#include <string>
 
-#include <cutils/properties.h>
-#include <hardware/fingerprint.h>
-#include <hardware/hardware.h>
-#include <log/log.h>
+#include "GoodixEngine.h"
 
-#include "goodix_hal_abi.h"
-
-// Names of the touch panel input devices that report the FOD key. Exported like in the prebuilt.
 __attribute__((visibility("default"))) const char* TP_VENDOR_LIST[3] = {"fts", "fts_ts", "goodix_ts"};
 
 namespace {
 
-using goodix::CustomizedFingerprintCore;
-using goodix::DelmarSensor;
-using goodix::EventCenter;
-
 constexpr const char* kVendorProp = "persist.vendor.sys.fp.vendor";
 constexpr const char* kInputDir = "/dev/input";
-constexpr uint16_t kKeyFod = 0x152;  // reported by the touch driver while a finger is on the sensor
-constexpr int kModeIdle = 0;
-constexpr int kModeEnroll = 1;
-constexpr int kModeAuthenticate = 2;
+constexpr uint16_t kKeyFod = 0x152;
 constexpr int32_t kExtCmdIllumination = 10;
 constexpr int32_t kExtCmdSavedLayer = 11;
 constexpr int kAcquiredIlluminationReady = FINGERPRINT_ACQUIRED_VENDOR_BASE + 20;
 constexpr int kAcquiredSavedLayer = FINGERPRINT_ACQUIRED_VENDOR_BASE + 19;
-constexpr int kPerfLockMs = 600;
-constexpr int kMaxSensors = 4;
-constexpr int kConfigWords = 5;
+constexpr int32_t kPerfBoostMs = 600;
 constexpr int kErrNoTouchDevice = 1080;
 constexpr int kErrThreadCreate = 1017;
 
-template <typename T>
-T field(const void* base, size_t off) {
-    T v;
-    std::memcpy(&v, static_cast<const uint8_t*>(base) + off, sizeof(v));
-    return v;
-}
-
-void setByte(void* base, size_t off, uint8_t v) {
-    static_cast<uint8_t*>(base)[off] = v;
-}
-
 struct State {
-    goodix::HalContextExt* ctx = nullptr;
-    std::atomic<fingerprint_notify_t> notify{nullptr};
-    std::mutex configLock;
-    int32_t config[kMaxSensors * kConfigWords] = {};
-    std::atomic<int> mode{kModeIdle};
-    std::atomic<int32_t> touchX{0};
-    std::atomic<int32_t> touchY{0};
+    std::unique_ptr<openui::goodix::GoodixEngine> engine;
     pthread_t touchThread{};
     bool touchThreadRunning = false;
     int stopFd = -1;
+    std::mutex powerLock;
+    std::shared_ptr<aidl::android::hardware::power::IPower> powerHal;
 };
 
 State g;
 
-CustomizedFingerprintCore* core() {
-    return field<CustomizedFingerprintCore*>(g.ctx, goodix::kContextCore);
-}
-DelmarSensor* sensor() {
-    return field<DelmarSensor*>(g.ctx, goodix::kContextSensor);
-}
-EventCenter* events() {
-    return field<EventCenter*>(g.ctx, goodix::kContextEvents);
-}
-int32_t sensorCount() {
-    return field<int32_t>(sensor(), goodix::kSensorCount);
-}
+void acquirePowerBoost(int32_t durationMs) {
+    using aidl::android::hardware::power::Boost;
+    using aidl::android::hardware::power::IPower;
 
-bool ready(const char* what) {
-    if (g.ctx) return true;
-    ALOGE("%s: no device", what);
-    return false;
-}
-
-template <typename F>
-auto withClientCancel(F f) {
-    CustomizedFingerprintCore* c = core();
-    c->setClientCancel(true);
-    auto r = f(c);
-    c->setClientCancel(false);
-    return r;
-}
-
-// Reads the sensor position from libgf_hal (getSensorLocations in the prebuilt module).
-void refreshSensorConfig() {
-    DelmarSensor* s = sensor();
-    int32_t n = sensorCount();
-    if (n < 0) n = 0;
-    if (n > kMaxSensors) {
-        ALOGW("%d sensors, reading only %d", n, kMaxSensors);
-        n = kMaxSensors;
+    std::lock_guard<std::mutex> lock(g.powerLock);
+    if (!g.powerHal) {
+        const std::string instance = std::string(IPower::descriptor) + "/default";
+        ndk::SpAIBinder binder(AServiceManager_checkService(instance.c_str()));
+        if (!binder.get()) return;
+        g.powerHal = IPower::fromBinder(binder);
     }
-    auto* provider = field<goodix::SensorConfigProvider*>(s, goodix::kSensorConfigProvider);
-    std::lock_guard<std::mutex> lock(g.configLock);
-    provider->getConfig(reinterpret_cast<goodix::GoodixSensorConfig*>(g.config), n);
-    ALOGD("sensor center=(%d,%d) radius=%d", g.config[0], g.config[1], g.config[2]);
-}
-
-// Passes the press position, or the sensor center, to libgf_hal (calculateSensorInfo). Only the
-// single-sensor layout is reproduced; tucana has one sensor.
-void sendCoordinates() {
-    gf_delmar_coordinate_info_t info{};
-    {
-        std::lock_guard<std::mutex> lock(g.configLock);
-        info.center_x = g.config[0];
-        info.center_y = g.config[1];
-        info.config4 = g.config[4];
-        info.radius = g.config[2];
+    if (!g.powerHal) return;
+    auto status = g.powerHal->setBoost(Boost::INTERACTION, durationMs);
+    if (!status.isOk()) {
+        ALOGW("IPower::setBoost(%d ms) failed: %s", durationMs, status.getDescription().c_str());
+        g.powerHal.reset();
     }
-    const int32_t x = g.touchX.load();
-    const int32_t y = g.touchY.load();
-    if (x >= 1 && y > 0) {
-        info.touch_x = x;
-        info.touch_y = y;
-    } else {
-        ALOGD("no press position, sending the sensor center");
-        info.touch_x = info.center_x;
-        info.touch_y = info.center_y;
-    }
-    sensor()->setCoordinateInfo(&info);
-}
-
-void onFingerDown() {
-    const int mode = g.mode.load();
-    if (mode != kModeEnroll && mode != kModeAuthenticate) return;
-    xiaomi_perf_lock_acquire(kPerfLockMs);
-    sendCoordinates();
-    sensor()->updateSensorPriority();
-    events()->postEvent(GF_EVENT_FINGER_DOWN);
-}
-
-void onFingerUp() {
-    g.touchX = 0;
-    g.touchY = 0;
-    events()->postEvent(GF_EVENT_FINGER_UP);
 }
 
 bool isTouchPanel(const char* name) {
@@ -200,10 +112,7 @@ int openTouchPanel() {
         if (std::strcmp(e->d_name, ".") == 0 || std::strcmp(e->d_name, "..") == 0) continue;
         std::snprintf(path, sizeof(path), "%s/%s", kInputDir, e->d_name);
         int fd = open(path, O_RDWR | O_CLOEXEC);
-        if (fd < 0) {
-            ALOGW("open %s failed: %s", path, std::strerror(errno));
-            continue;
-        }
+        if (fd < 0) continue;
         char name[80] = {};
         const int n = ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name);
         close(fd);
@@ -215,35 +124,10 @@ int openTouchPanel() {
     closedir(dir);
     if (!found) return -1;
     ALOGI("touch event path = %s", path);
-    int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-    if (fd < 0) ALOGE("open %s failed: %s", path, std::strerror(errno));
-    return fd;
-}
-
-void handleEvent(const input_event& ev, int32_t count) {
-    if (ev.type == EV_KEY && ev.code == kKeyFod) {
-        if (ev.value == 1) {
-            ALOGD("finger down");
-            if (count == 1) onFingerDown();
-        } else if (ev.value == 0) {
-            ALOGD("finger up");
-            onFingerUp();
-        }
-    } else if (ev.type == EV_ABS && ev.value != 0) {
-        if (ev.code == ABS_MT_POSITION_X) {
-            g.touchX = ev.value;
-        } else if (ev.code == ABS_MT_POSITION_Y) {
-            g.touchY = ev.value;
-        }
-    }
-    // With four sensors the prebuilt starts a capture once the press position is known; with one,
-    // on the FOD key. With any other count it never starts one from here.
-    if (count == 4 && g.touchX.load() >= 1 && g.touchY.load() > 0) onFingerDown();
+    return open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
 }
 
 void* touchThreadMain(void*) {
-    const int32_t count = sensorCount();
-    refreshSensorConfig();
     const int fd = openTouchPanel();
     if (fd < 0) {
         ALOGE("no touch panel input device (error %d)", kErrNoTouchDevice);
@@ -253,16 +137,23 @@ void* touchThreadMain(void*) {
     for (;;) {
         if (poll(fds, 2, -1) < 0) {
             if (errno == EINTR) continue;
-            ALOGE("poll failed: %s", std::strerror(errno));
             break;
         }
         if (fds[1].revents) break;
-        if (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) {
-            ALOGE("touch device closed");
-            break;
-        }
+        if (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) break;
         input_event ev;
-        while (read(fd, &ev, sizeof(ev)) == static_cast<ssize_t>(sizeof(ev))) handleEvent(ev, count);
+        while (read(fd, &ev, sizeof(ev)) == static_cast<ssize_t>(sizeof(ev))) {
+            if (ev.type == EV_KEY && ev.code == kKeyFod) {
+                if (ev.value == 1) {
+                    ALOGD("finger down");
+                    acquirePowerBoost(kPerfBoostMs);
+                    if (g.engine) g.engine->onFingerDown();
+                } else if (ev.value == 0) {
+                    ALOGD("finger up");
+                    if (g.engine) g.engine->onFingerUp();
+                }
+            }
+        }
     }
     close(fd);
     return nullptr;
@@ -271,9 +162,7 @@ void* touchThreadMain(void*) {
 void stopTouchThread() {
     if (g.touchThreadRunning) {
         const uint64_t one = 1;
-        if (write(g.stopFd, &one, sizeof(one)) != static_cast<ssize_t>(sizeof(one))) {
-            ALOGW("could not signal the touch thread: %s", std::strerror(errno));
-        }
+        (void)write(g.stopFd, &one, sizeof(one));
         pthread_join(g.touchThread, nullptr);
         g.touchThreadRunning = false;
     }
@@ -281,11 +170,6 @@ void stopTouchThread() {
         close(g.stopFd);
         g.stopFd = -1;
     }
-}
-
-void notifyTrampoline(const gf_fingerprint_msg* msg) {
-    fingerprint_notify_t n = g.notify.load();
-    if (n) n(reinterpret_cast<const fingerprint_msg_t*>(msg));
 }
 
 void notifyAcquired(fingerprint_device_t* dev, int info) {
@@ -296,129 +180,87 @@ void notifyAcquired(fingerprint_device_t* dev, int info) {
 }
 
 int fpClose(hw_device_t* dev) {
-    if (!dev || !g.ctx) {
-        ALOGE("close: no device");
-        return -1;
-    }
+    if (!dev || !g.engine) return -1;
     stopTouchThread();
-    g.ctx->deinit();
+    g.engine->deinit();
+    g.engine.reset();
     free(dev);
-    delete g.ctx;
-    g.ctx = nullptr;
     return 0;
 }
 
 int fpSetNotify(fingerprint_device* dev, fingerprint_notify_t notify) {
     dev->notify = notify;
-    g.notify = notify;
-    if (!ready("set_notify")) return -ENODEV;
-    core()->setNotify(&notifyTrampoline);
+    if (!g.engine) return -ENODEV;
+    g.engine->setNotify(notify);
     return 0;
 }
 
 uint64_t fpPreEnroll(fingerprint_device*) {
-    if (!ready("pre_enroll")) return 0;
-    refreshSensorConfig();
-    return core()->preEnroll();
+    return g.engine ? g.engine->preEnroll() : 0;
 }
 
 int fpEnroll(fingerprint_device*, const hw_auth_token_t* hat, uint32_t gid, uint32_t timeoutSec) {
-    if (!ready("enroll")) return -ENODEV;
-    g.mode = kModeEnroll;
-    return core()->enroll(hat, gid, timeoutSec);
+    return g.engine ? g.engine->enroll(hat, gid, timeoutSec) : -ENODEV;
 }
 
 int fpPostEnroll(fingerprint_device*) {
-    if (!ready("post_enroll")) return -ENODEV;
-    return core()->postEnroll();
+    return g.engine ? g.engine->postEnroll() : -ENODEV;
 }
 
 uint64_t fpGetAuthenticatorId(fingerprint_device*) {
-    if (!ready("get_authenticator_id")) return 0;
-    return withClientCancel([](CustomizedFingerprintCore* c) { return c->getAuthenticatorId(); });
+    return g.engine ? g.engine->getAuthenticatorId() : 0;
 }
 
 int fpCancel(fingerprint_device*) {
-    if (!ready("cancel")) return -ENODEV;
-    g.mode = kModeIdle;
-    setByte(sensor(), goodix::kSensorCancelByte, 0);
-    const int r = withClientCancel([](CustomizedFingerprintCore* c) { return c->cancel(true); });
-    xiaomi_perf_lock_release();
-    return r;
+    return g.engine ? g.engine->cancel() : -ENODEV;
 }
 
 int fpEnumerate(fingerprint_device*) {
-    if (!ready("enumerate")) return -ENODEV;
-    return withClientCancel([](CustomizedFingerprintCore* c) { return c->enumerate(); });
+    return g.engine ? g.engine->enumerate() : -ENODEV;
 }
 
 int fpRemove(fingerprint_device*, uint32_t gid, uint32_t fid) {
-    if (!ready("remove")) return -ENODEV;
-    return withClientCancel([gid, fid](CustomizedFingerprintCore* c) { return c->remove(gid, fid); });
+    return g.engine ? g.engine->remove(gid, fid) : -ENODEV;
 }
 
 int fpSetActiveGroup(fingerprint_device*, uint32_t gid, const char* path) {
-    if (!ready("set_active_group")) return -ENODEV;
-    return withClientCancel(
-            [gid, path](CustomizedFingerprintCore* c) { return c->setActiveGroup(gid, path); });
+    return g.engine ? g.engine->setActiveGroup(gid, path) : -ENODEV;
 }
 
 int fpAuthenticate(fingerprint_device*, uint64_t operationId, uint32_t gid) {
-    if (!ready("authenticate")) return -ENODEV;
-    refreshSensorConfig();
-    g.mode = kModeAuthenticate;
-    return core()->authenticate(static_cast<unsigned long>(operationId), gid);
+    return g.engine ? g.engine->authenticate(operationId, gid) : -ENODEV;
 }
 
-// Xiaomi extension in reserved[0]; the AIDL HAL sends command 10 with 1 or 0.
 int fpExtCmd(fingerprint_device* dev, int32_t cmd, int32_t param) {
-    ALOGD("extCmd cmd=%d param=%d", cmd, param);
-    if (!ready("extCmd")) return -ENODEV;
+    if (!g.engine) return -ENODEV;
     const uint8_t c = static_cast<uint8_t>(cmd);
     if (c == kExtCmdIllumination) {
-        ALOGD("illumination %d, press at (%d,%d)", param, g.touchX.load(), g.touchY.load());
         uint8_t state = static_cast<uint8_t>(param);
-        DelmarSensor* s = sensor();
         if (state == 0) {
-            s->clearSensorUIReady();
+            g.engine->clearUiReady();
             return 0;
         }
-        if (state == 3 || state == 4) state--;  // the prebuilt maps 3 and 4 to 2 and 3 first
-        setByte(s, goodix::kSensorUiState, static_cast<uint8_t>(state - 1));
-        sendCoordinates();
-        s->setSensorUIReady();
+        if (state == 3 || state == 4) state--;
+        acquirePowerBoost(kPerfBoostMs);
+        g.engine->setUiReady(static_cast<uint8_t>(state - 1));
         notifyAcquired(dev, kAcquiredIlluminationReady);
     } else if (c == kExtCmdSavedLayer) {
-        ALOGD("saved layer before lock");
         notifyAcquired(dev, kAcquiredSavedLayer);
     }
     return 0;
 }
 
-goodix::HalContextExt* newContext() {
-    return new (::operator new(goodix::kHalContextExtSize)) goodix::HalContextExt();
-}
-
 int fpOpen(const hw_module_t* module, const char* /*id*/, hw_device_t** device) {
-    if (!device) {
-        ALOGE("NULL device on open");
-        return -EINVAL;
-    }
+    if (!device) return -EINVAL;
+
     char vendor[PROPERTY_VALUE_MAX] = {};
-    if (property_get(kVendorProp, vendor, "") <= 0) {
-        ALOGW("open: %s is not set yet", kVendorProp);
-    } else if (std::strcmp(vendor, "fpc_fod") == 0) {
-        // FPC sensor: like the prebuilt, register the Goodix daemon service that the VINTF
-        // manifest declares, without initialising the context, and refuse to open.
-        goodix::registerService(newContext());
+    if (property_get(kVendorProp, vendor, "") > 0 && std::strcmp(vendor, "fpc_fod") == 0) {
         return -1;
     }
 
     auto* dev = static_cast<fingerprint_device_t*>(calloc(1, sizeof(fingerprint_device_t)));
-    if (!dev) {
-        ALOGE("out of memory");
-        return -EINVAL;
-    }
+    if (!dev) return -ENOMEM;
+
     dev->common.tag = HARDWARE_DEVICE_TAG;
     dev->common.version = FINGERPRINT_MODULE_API_VERSION_2_1;
     dev->common.module = const_cast<hw_module_t*>(module);
@@ -435,30 +277,29 @@ int fpOpen(const hw_module_t* module, const char* /*id*/, hw_device_t** device) 
     dev->authenticate = fpAuthenticate;
     dev->reserved[0] = reinterpret_cast<void*>(&fpExtCmd);
 
-    if (g.ctx) {
+    if (g.engine) {
         stopTouchThread();
-        delete g.ctx;
-        g.ctx = nullptr;
+        g.engine->deinit();
+        g.engine.reset();
     }
-    g.ctx = newContext();
-    if (g.ctx->init() != 0) {
-        ALOGE("HalContextExt::init failed");
+
+    g.engine = std::make_unique<openui::goodix::GoodixEngine>();
+    if (g.engine->init() != 0) {
+        ALOGE("GoodixEngine::init failed");
+        g.engine.reset();
         free(dev);
-        delete g.ctx;
-        g.ctx = nullptr;
         return -EINVAL;
     }
-    goodix::registerService(g.ctx);
+
     *device = &dev->common;
 
-    xiaomi_perf_lock_init();
     g.stopFd = eventfd(0, EFD_CLOEXEC);
     if (g.stopFd < 0 || pthread_create(&g.touchThread, nullptr, touchThreadMain, nullptr) != 0) {
-        ALOGE("could not start the touch thread");
+        ALOGE("could not start touch thread");
         return kErrThreadCreate;
     }
     g.touchThreadRunning = true;
-    ALOGI("opened");
+    ALOGI("opened (clean-room GoodixEngine, no libgf_hal)");
     return 0;
 }
 

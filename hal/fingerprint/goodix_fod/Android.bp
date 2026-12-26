@@ -12,17 +12,27 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Legacy fingerprint_device_t module for the Goodix optical sensor, opened by the AIDL HAL.
+// Clean-room fingerprint_device_t module for the Goodix optical sensor of tucana.
 cc_library_shared {
     name: "fingerprint.goodix_fod",
     relative_install_path: "hw",
     vendor: true,
     compile_multilib: "64",
-    srcs: ["GoodixFod.cpp"],
-    header_libs: ["libhardware_headers"],
+    srcs: [
+        "GftucTa.cpp",
+        "GoodixDevice.cpp",
+        "GoodixEngine.cpp",
+        "GoodixFod.cpp",
+    ],
+    header_libs: [
+        "libhardware_headers",
+    ],
     shared_libs: [
+        "android.hardware.power-V6-ndk",
+        "libQSEEComAPI",
+        "libbinder_ndk",
         "libcutils",
-        "libgf_hal",
+        "libion",
         "liblog",
     ],
     cflags: [

@@ -223,10 +223,8 @@ vendor/lib64/libC2D2.so
 # vendor/lib/ in stock MIUI, installed to /vendor/lib64/ for the 64-bit open-source NFC HAL).
 vendor/lib/libsn100u_fw.so:vendor/lib64/libsn100u_fw.so
 
-# Optical under-display fingerprint TA client modules (64-bit only): Goodix and FPC QSEECom
-# hardware modules talking to the signed gftuc/fpctuc TrustZone TAs, loaded by our own-source
-# AIDL V4 fingerprint HAL. vendor.goodix.hardware.biometrics.fingerprint@2.1 is built from
-# hardware/openui/interfaces/goodix.
-# fingerprint.goodix_fod is built from device/xiaomi/tucana/hal/fingerprint/goodix_fod.
-vendor/lib64/libgf_hal.so
+# Optical under-display fingerprint TA client module (64-bit only): FPC QSEECom hardware module
+# talking to the signed fpctuc TrustZone TA, loaded by our own-source AIDL V4 fingerprint HAL.
+# fingerprint.goodix_fod is built completely from source in
+# device/xiaomi/tucana/hal/fingerprint/goodix_fod (no libgf_hal.so dependency).
 vendor/lib64/hw/fingerprint.fpc_fod.so
