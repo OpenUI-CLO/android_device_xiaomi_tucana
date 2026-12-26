@@ -414,6 +414,7 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     android.hardware.biometrics.fingerprint-service.tucana \
     fingerprint.goodix_fod \
+    fingerprint.fpc_fod \
     OpenUIFod \
     privapp_whitelist_org.openui.fod \
     SystemUIOverlayTucana
