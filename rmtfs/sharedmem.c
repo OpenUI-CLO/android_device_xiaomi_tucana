@@ -256,10 +256,114 @@ err_close_fd:
 	return -saved_errno;
 }
 
-static int rmtfs_mem_open_uio(struct rmtfs_mem *rmem __unused, int client_id __unused)
+static int read_hex_file(const char *path, uint64_t *value)
 {
-	fprintf(stderr, "uio access is not supported on ANDROID yet\n");
-	return -EINVAL;
+	char val[64];
+	char *endptr;
+	ssize_t n;
+	int fd;
+
+	fd = open(path, O_RDONLY);
+	if (fd < 0)
+		return -errno;
+
+	n = read(fd, val, sizeof(val) - 1);
+	close(fd);
+	if (n <= 0)
+		return n < 0 ? -errno : -EINVAL;
+	val[n] = '\0';
+
+	errno = 0;
+	*value = strtoull(val, &endptr, 16);
+	if ((*value == ULLONG_MAX && errno == ERANGE) || endptr == val)
+		return errno ? -errno : -EINVAL;
+
+	return 0;
+}
+
+static int rmtfs_mem_open_uio(struct rmtfs_mem *rmem, int client_id __unused)
+{
+	struct dirent *de;
+	char path[PATH_MAX];
+	char name[64];
+	DIR *dir;
+	int fd = -1;
+	int ret;
+
+	dir = opendir("/sys/class/uio");
+	if (!dir) {
+		fprintf(stderr, "failed to open /sys/class/uio: %s\n", strerror(errno));
+		return -errno;
+	}
+
+	while ((de = readdir(dir)) != NULL) {
+		ssize_t n;
+		int nfd;
+
+		if (strncmp(de->d_name, "uio", 3) != 0)
+			continue;
+
+		snprintf(path, sizeof(path), "/sys/class/uio/%s/name", de->d_name);
+		nfd = open(path, O_RDONLY);
+		if (nfd < 0)
+			continue;
+
+		n = read(nfd, name, sizeof(name) - 1);
+		close(nfd);
+		if (n <= 0)
+			continue;
+		while (n > 0 && (name[n - 1] == '\n' || name[n - 1] == '\r'))
+			n--;
+		name[n] = '\0';
+
+		if (strcmp(name, "rmtfs") != 0)
+			continue;
+
+		snprintf(path, sizeof(path), "/sys/class/uio/%s/maps/map0/addr", de->d_name);
+		ret = read_hex_file(path, &rmem->address);
+		if (ret < 0) {
+			fprintf(stderr, "failed to read %s: %s\n", path, strerror(-ret));
+			closedir(dir);
+			return ret;
+		}
+
+		snprintf(path, sizeof(path), "/sys/class/uio/%s/maps/map0/size", de->d_name);
+		ret = read_hex_file(path, &rmem->size);
+		if (ret < 0) {
+			fprintf(stderr, "failed to read %s: %s\n", path, strerror(-ret));
+			closedir(dir);
+			return ret;
+		}
+
+		snprintf(path, sizeof(path), "/dev/%s", de->d_name);
+		fd = open(path, O_RDWR);
+		if (fd < 0) {
+			ret = -errno;
+			fprintf(stderr, "failed to open %s: %s\n", path, strerror(-ret));
+			closedir(dir);
+			return ret;
+		}
+
+		rmem->base = mmap(NULL, rmem->size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+		if (rmem->base == MAP_FAILED) {
+			ret = -errno;
+			fprintf(stderr, "failed to mmap %s: %s\n", path, strerror(-ret));
+			close(fd);
+			rmem->base = NULL;
+			closedir(dir);
+			return ret;
+		}
+
+		rmem->fd = fd;
+		closedir(dir);
+		fprintf(stderr, "[RMTFS] opened %s (phys=0x%llx size=0x%llx)\n",
+			path, (unsigned long long)rmem->address,
+			(unsigned long long)rmem->size);
+		return 0;
+	}
+
+	closedir(dir);
+	return -ENOENT;
 }
 
 #endif

@@ -3,21 +3,32 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <libqrtr.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "rmtfs.h"
 
 #define RPROC_BASE_PATH		"/sys/bus/platform/drivers/qcom-q6v5-mss/"
 #define RPROC_CLASS_PATH	"/sys/class/remoteproc/"
+#define SUBSYS_MODEM_PATH	"/dev/subsys_modem"
+
+#define QRTR_SVC_SERVREG_LOC	64
+#define QRTR_SVC_TQFTP		4096
 
 static pthread_t start_thread;
 static pthread_t stop_thread;
-static int rproc_state_fd;
+static int rproc_state_fd = -1;
+static int subsys_modem_fd = -1;
+static bool use_subsys_pil = false;
+static bool pil_started = false;
+static pthread_mutex_t pil_lock = PTHREAD_MUTEX_INITIALIZER;
 static int rproc_pipe[2];
 
 static int rproc_init_by_modalias(void)
@@ -137,7 +148,6 @@ static int rproc_init_by_mss_driver(void)
 			}
 
 			close(rproc_fd);
-
 		}
 		closedir(rproc_dir);
 		close(rproc_base_fd);
@@ -149,21 +159,94 @@ static int rproc_init_by_mss_driver(void)
 	return state_fd;
 }
 
+/* Wait up to timeout_ms for pd-mapper and tqftpserv to appear on QRTR before booting modem. */
+static void wait_for_qrtr_deps(unsigned int timeout_ms)
+{
+	struct sockaddr_qrtr sq;
+	struct qrtr_packet pkt;
+	struct timespec now, end;
+	char buf[256];
+	bool has_pd = false;
+	bool has_tftp = false;
+	socklen_t sl;
+	int sock;
+
+	sock = qrtr_open(0);
+	if (sock < 0)
+		return;
+
+	if (qrtr_new_lookup(sock, QRTR_SVC_SERVREG_LOC, 0, 0) < 0 ||
+	    qrtr_new_lookup(sock, QRTR_SVC_TQFTP, 0, 0) < 0) {
+		qrtr_close(sock);
+		return;
+	}
+
+	clock_gettime(CLOCK_MONOTONIC, &end);
+	end.tv_sec += timeout_ms / 1000;
+	end.tv_nsec += (timeout_ms % 1000) * 1000000L;
+	if (end.tv_nsec >= 1000000000L) {
+		end.tv_sec++;
+		end.tv_nsec -= 1000000000L;
+	}
+
+	while (!has_pd || !has_tftp) {
+		long rem_ms;
+		ssize_t len;
+
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		rem_ms = (end.tv_sec - now.tv_sec) * 1000L +
+			 (end.tv_nsec - now.tv_nsec) / 1000000L;
+		if (rem_ms <= 0)
+			break;
+
+		if (qrtr_poll(sock, (unsigned int)rem_ms) <= 0)
+			break;
+
+		sl = sizeof(sq);
+		len = recvfrom(sock, buf, sizeof(buf), 0, (struct sockaddr *)&sq, &sl);
+		if (len < 0) {
+			if (errno == EINTR)
+				continue;
+			break;
+		}
+
+		if (qrtr_decode(&pkt, buf, (size_t)len, &sq) < 0)
+			continue;
+
+		if (pkt.type == QRTR_TYPE_NEW_SERVER) {
+			if (pkt.service == QRTR_SVC_SERVREG_LOC)
+				has_pd = true;
+			else if (pkt.service == QRTR_SVC_TQFTP)
+				has_tftp = true;
+		}
+	}
+
+	fprintf(stderr, "[RMTFS] QRTR deps before modem boot: pd-mapper=%d tqftpserv=%d\n",
+		has_pd, has_tftp);
+	qrtr_close(sock);
+}
+
 int rproc_init(void)
 {
 	int state_fd;
 	int ret;
 
 	state_fd = rproc_init_by_modalias();
-	if (state_fd < 0) {
+	if (state_fd < 0)
 		state_fd = rproc_init_by_mss_driver();
-		if (state_fd < 0)
+
+	if (state_fd < 0) {
+		if (access(SUBSYS_MODEM_PATH, R_OK) == 0) {
+			use_subsys_pil = true;
+		} else {
 			return -1;
+		}
 	}
 
 	ret = pipe(rproc_pipe);
 	if (ret < 0) {
-		close(state_fd);
+		if (state_fd >= 0)
+			close(state_fd);
 		return -1;
 	}
 
@@ -176,6 +259,35 @@ static void *do_rproc_start(void *unused __unused)
 {
 	ssize_t ret;
 
+	if (use_subsys_pil) {
+		pthread_mutex_lock(&pil_lock);
+		if (pil_started) {
+			pthread_mutex_unlock(&pil_lock);
+			return NULL;
+		}
+		pil_started = true;
+		pthread_mutex_unlock(&pil_lock);
+
+		wait_for_qrtr_deps(5000);
+
+		fprintf(stderr, "[RMTFS] booting modem via %s\n", SUBSYS_MODEM_PATH);
+		int fd = open(SUBSYS_MODEM_PATH, O_RDONLY | O_CLOEXEC);
+		if (fd < 0) {
+			fprintf(stderr, "[RMTFS] failed to open %s: %s\n",
+				SUBSYS_MODEM_PATH, strerror(errno));
+			pthread_mutex_lock(&pil_lock);
+			pil_started = false;
+			pthread_mutex_unlock(&pil_lock);
+			return NULL;
+		}
+
+		pthread_mutex_lock(&pil_lock);
+		subsys_modem_fd = fd;
+		pthread_mutex_unlock(&pil_lock);
+		fprintf(stderr, "[RMTFS] modem subsystem online\n");
+		return NULL;
+	}
+
 	ret = pwrite(rproc_state_fd, "start", 5, 0);
 	if (ret < 4) {
 		fprintf(stderr, "failed to update start state: %s\n",
@@ -185,7 +297,7 @@ static void *do_rproc_start(void *unused __unused)
 	return NULL;
 }
 
-int rproc_start()
+int rproc_start(void)
 {
 	pthread_attr_t attr;
 
@@ -199,10 +311,20 @@ static void *do_rproc_stop(void *unused __unused)
 {
 	ssize_t ret;
 
-	ret = pwrite(rproc_state_fd, "stop", 4, 0);
-	if (ret < 4) {
-		fprintf(stderr, "failed to update stop state: %s\n",
-			strerror(errno));
+	if (use_subsys_pil) {
+		pthread_mutex_lock(&pil_lock);
+		if (subsys_modem_fd >= 0) {
+			close(subsys_modem_fd);
+			subsys_modem_fd = -1;
+		}
+		pil_started = false;
+		pthread_mutex_unlock(&pil_lock);
+	} else if (rproc_state_fd >= 0) {
+		ret = pwrite(rproc_state_fd, "stop", 4, 0);
+		if (ret < 4) {
+			fprintf(stderr, "failed to update stop state: %s\n",
+				strerror(errno));
+		}
 	}
 
 	ret = write(rproc_pipe[1], "Y", 1);

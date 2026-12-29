@@ -126,7 +126,7 @@ static void rmtfs_close(int sock, const struct qrtr_packet *pkt)
 	rmtfs_mem_free(rmem);
 
 respond:
-	dbgprintf("[RMTFS] close %s => %d (%d:%d)\n",
+	dbgprintf("[RMTFS] close %u => (%d:%d)\n",
 		  req.caller_id, resp.result.result, resp.result.error);
 
 	len = qmi_encode_message(&resp_buf,
@@ -155,7 +155,7 @@ static void rmtfs_iovec(int sock, struct qrtr_packet *pkt)
 	uint32_t caller_id = 0;
 	size_t num_entries = 0;
 	off_t sector_base;
-	uint8_t is_write;
+	uint8_t is_write = 0;
 	off_t phys_base;
 	uint8_t force = 0;
 	unsigned txn;
@@ -221,7 +221,7 @@ respond:
 	dbgprintf("[RMTFS] iovec %d, %sforced => (%d:%d)\n", caller_id, force ? "" : "not ",
 							     resp.result.result, resp.result.error);
 
-	if (is_write)
+	if (is_write && rmtfd)
 		storage_sync(rmtfd);
 
 	for (i = 0; i < num_entries; i++) {
@@ -315,7 +315,7 @@ static void rmtfs_get_dev_error(int sock, struct qrtr_packet *pkt)
 	}
 
 	rmtfd = storage_get(pkt->node, req.caller_id);
-	if (rmtfd) {
+	if (!rmtfd) {
 		qmi_result_error(&resp.result, QMI_RMTFS_ERR_INTERNAL);
 		goto respond;
 	}
@@ -419,8 +419,6 @@ static int handle_rmtfs(int sock)
 	return ret;
 }
 
-static int sig_int_count;
-
 static int run_rmtfs(int rprocfd)
 {
 	bool sig_int_handled = false;
@@ -430,7 +428,7 @@ static int run_rmtfs(int rprocfd)
 	int nfds;
 	int ret;
 
-	rmtfs_fd = qrtr_open(RMTFS_QMI_SERVICE);
+	rmtfs_fd = qrtr_open(0);
 	if (rmtfs_fd < 0) {
 		fprintf(stderr, "failed to create qrtr socket\n");
 		return rmtfs_fd;
@@ -571,5 +569,5 @@ int main(int argc, char **argv)
 close_rmtfs_mem:
 	rmtfs_mem_close(rmem);
 
-	return 0;
+	return ret < 0 ? 1 : 0;
 }

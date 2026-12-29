@@ -11,7 +11,11 @@
 #define MAX_CALLERS 10
 #define STORAGE_MAX_SIZE (16 * 1024 * 1024)
 
+#ifdef ANDROID
+#define BY_PARTLABEL_PATH "/dev/block/by-name"
+#else
 #define BY_PARTLABEL_PATH "/dev/disk/by-partlabel"
+#endif
 
 #define MIN(x, y) ((x) < (y) ? (x) : (y))
 
