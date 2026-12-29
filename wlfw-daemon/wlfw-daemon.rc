@@ -1,0 +1,7 @@
+# OpenUI: own-source WLAN firmware QMI helper (BDF download, factory MAC, calibration storage).
+# Runs as wifi:system so it can read /vendor/firmware_mnt/image/bdwlan.* and store calibration
+# files under /data/vendor/wifi without root privileges.
+service vendor.wlfw-daemon /vendor/bin/wlfw-daemon
+    class main
+    user wifi
+    group system wifi
