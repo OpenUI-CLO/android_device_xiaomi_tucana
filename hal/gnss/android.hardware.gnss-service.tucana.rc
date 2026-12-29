@@ -1,0 +1,5 @@
+service vendor.gnss-tucana /vendor/bin/hw/android.hardware.gnss-service.tucana
+    class hal
+    user gps
+    group system radio
+    interface aidl android.hardware.gnss.IGnss/default

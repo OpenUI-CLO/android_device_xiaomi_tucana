@@ -1,0 +1,26 @@
+cc_binary {
+    name: "android.hardware.gnss-service.tucana",
+    relative_install_path: "hw",
+    vendor: true,
+    compile_multilib: "64",
+    init_rc: ["android.hardware.gnss-service.tucana.rc"],
+    vintf_fragments: ["android.hardware.gnss-service.tucana.xml"],
+    srcs: [
+        "TucanaGnss.cpp",
+        "main.cpp",
+    ],
+    static_libs: [
+        "libqrtr_tucana",
+    ],
+    shared_libs: [
+        "android.hardware.gnss-V6-ndk",
+        "libbase",
+        "libbinder_ndk",
+        "liblog",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
