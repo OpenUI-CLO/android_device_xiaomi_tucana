@@ -1,0 +1,39 @@
+cc_library_shared {
+    name: "fingerprint.fpc_fod",
+    vendor: true,
+    relative_install_path: "hw",
+    compile_multilib: "64",
+    srcs: [
+        "FpctucTa.cpp",
+        "FpcEngine.cpp",
+        "FpcFod.cpp",
+    ],
+    header_libs: [
+        "libhardware_headers",
+    ],
+    shared_libs: [
+        "android.hardware.power-V6-ndk",
+        "libQSEEComAPI",
+        "libbinder_ndk",
+        "libcutils",
+        "libion",
+        "liblog",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
+
+cc_test_host {
+    name: "fpc_fod_protocol_test",
+    srcs: [
+        "FpcProtocolTest.cpp",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
