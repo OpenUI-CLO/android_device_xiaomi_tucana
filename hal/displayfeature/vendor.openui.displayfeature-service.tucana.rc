@@ -1,0 +1,4 @@
+service vendor.openui.displayfeature /vendor/bin/hw/vendor.openui.displayfeature-service.tucana
+    class hal
+    user system
+    group system
