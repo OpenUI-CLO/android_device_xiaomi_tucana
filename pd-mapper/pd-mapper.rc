@@ -1,0 +1,8 @@
+# Service locator for the kernel (service-locator.c) and the DSPs. user/group system: the modem
+# partition is mounted with uid=gid=1000 and no access for others, and the *.jsn files are read from
+# its image/ directory. Not oneshot on purpose: when qrtr-ns binds the control port the kernel resets
+# every QRTR socket (ENETRESET) and pd-mapper exits; init restarts it and it publishes again.
+service vendor.pd_mapper /vendor/bin/pd-mapper
+    class core
+    user system
+    group system

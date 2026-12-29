@@ -1,13 +1,18 @@
+// Protection domain mapper (the QMI service locator the kernel waits for, service 0x40 instance 1).
+// Copy of device/linaro/dragonboard/shared/utils/pd-mapper (ks-aosp.lnx.16.0.r1-rel, 7922660).
+// Changes, marked "OpenUI" in the code:
+//   pd-mapper.c: the *.jsn files are read from /vendor/firmware_mnt/image (or the directory given as
+//   argument) instead of being located through /sys/class/remoteproc, which msm-4.14 does not have.
+// Labelled vendor_pd_mapper_exec by sepolicy_vndr (generic/vendor/common/file_contexts).
+
 package {
     default_applicable_licenses: [
-        "device_linaro_dragonboard_qcom_pd-mapper_license",
+        "device_xiaomi_tucana_pd-mapper_license",
     ],
 }
 
-// Added automatically by a large-scale-change
-// See: http://go/android-license-faq
 license {
-    name: "device_linaro_dragonboard_qcom_pd-mapper_license",
+    name: "device_xiaomi_tucana_pd-mapper_license",
     visibility: [":__subpackages__"],
     license_kinds: [
         "SPDX-license-identifier-BSD",
@@ -20,11 +25,12 @@ license {
 cc_binary {
     name: "pd-mapper",
     vendor: true,
+    init_rc: ["pd-mapper.rc"],
     srcs: [
-	"pd-mapper.c",
-	"assoc.c",
-	"json.c",
-	"servreg_loc.c",
+        "pd-mapper.c",
+        "assoc.c",
+        "json.c",
+        "servreg_loc.c",
     ],
-    shared_libs: ["libqrtr"],
+    static_libs: ["libqrtr_tucana"],
 }

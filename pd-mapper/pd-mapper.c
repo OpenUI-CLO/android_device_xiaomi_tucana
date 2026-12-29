@@ -40,6 +40,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #include "assoc.h"
@@ -193,98 +194,48 @@ static int pd_load_map(const char *file)
 	return 0;
 }
 
-#ifndef ANDROID
-#define FIRMWARE_BASE	"/lib/firmware/"
-#else
-#define FIRMWARE_BASE	"/vendor/firmware/"
-#endif
+/*
+ * OpenUI: msm-4.14 has no remoteproc class (the subsystems are loaded by
+ * subsys/PIL), so there is no /sys/class/remoteproc/<rproc>/firmware to
+ * find the firmware directory from. Read every *.jsn of one directory
+ * instead: by default image/ of the modem partition, where they sit next
+ * to the firmware images. Another directory may be given as argument.
+ */
+#define PD_JSON_DIR	"/vendor/firmware_mnt/image"
 
-static int pd_enumerate_jsons(struct assoc *json_set)
+static int pd_enumerate_jsons(struct assoc *json_set, const char *path)
 {
-	char firmware_value[PATH_MAX];
 	char json_path[PATH_MAX];
-	char firmware_attr[32];
-	struct dirent *fw_de;
-	char path[PATH_MAX];
 	struct dirent *de;
-	int firmware_fd;
-	DIR *class_dir;
-	int class_fd;
-	DIR *fw_dir;
 	size_t len;
-	size_t n;
+	DIR *dir;
+	int n;
 
-	class_fd = open("/sys/class/remoteproc", O_RDONLY | O_DIRECTORY);
-	if (class_fd < 0) {
-		warn("failed to open remoteproc class");
+	dir = opendir(path);
+	if (!dir) {
+		warn("failed to open %s", path);
 		return -1;
 	}
 
-	class_dir = fdopendir(class_fd);
-	if (!class_dir) {
-		warn("failed to opendir");
-		goto close_class;
+	while ((de = readdir(dir)) != NULL) {
+		/* vfat may list the 8.3 names in either case */
+		len = strlen(de->d_name);
+		if (len < 5 || strcasecmp(&de->d_name[len - 4], ".jsn"))
+			continue;
+
+		n = snprintf(json_path, sizeof(json_path), "%s/%s", path, de->d_name);
+		if (n < 0 || (size_t)n >= sizeof(json_path))
+			continue;
+
+		assoc_set(json_set, json_path, NULL);
 	}
 
-	while ((de = readdir(class_dir)) != NULL) {
-		if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, ".."))
-			continue;
-
-		if (strlen(de->d_name) + sizeof("/firmware") > sizeof(firmware_attr))
-			continue;
-
-		strcpy(firmware_attr, de->d_name);
-		strcat(firmware_attr, "/firmware");
-
-		firmware_fd = openat(class_fd, firmware_attr, O_RDONLY);
-		if (firmware_fd < 0)
-			continue;
-
-		n = read(firmware_fd, firmware_value, sizeof(firmware_value));
-		close(firmware_fd);
-		if (n < 0) {
-			continue;
-		}
-
-		firmware_value[n] = '\0';
-
-		if (strlen(FIRMWARE_BASE) + strlen(firmware_value) + 1 > sizeof(path))
-			continue;
-
-		strcpy(path, FIRMWARE_BASE);
-		strcat(path, dirname(firmware_value));
-
-		fw_dir = opendir(path);
-		while ((fw_de = readdir(fw_dir)) != NULL) {
-			if (!strcmp(fw_de->d_name, ".") || !strcmp(fw_de->d_name, ".."))
-				continue;
-
-			len = strlen(fw_de->d_name);
-			if (len < 5 || strcmp(&fw_de->d_name[len - 4], ".jsn"))
-				continue;
-
-			if (strlen(FIRMWARE_BASE) + strlen(firmware_value) + 1 +
-			    strlen(fw_de->d_name) + 1 > sizeof(path))
-					continue;
-
-			strcpy(json_path, path);
-			strcat(json_path, "/");
-			strcat(json_path, fw_de->d_name);
-
-			assoc_set(json_set, json_path, NULL);
-		}
-
-		closedir(fw_dir);
-	}
-
-	closedir(class_dir);
-close_class:
-	close(class_fd);
+	closedir(dir);
 
 	return 0;
 }
 
-static int pd_load_maps(void)
+static int pd_load_maps(const char *json_dir)
 {
 	struct assoc json_set;
 	unsigned long it;
@@ -293,7 +244,7 @@ static int pd_load_maps(void)
 
 	assoc_init(&json_set, 20);
 
-	pd_enumerate_jsons(&json_set);
+	pd_enumerate_jsons(&json_set, json_dir);
 
 	assoc_foreach(jsn, NULL, &json_set, it) {
 		ret = pd_load_map(jsn);
@@ -306,7 +257,7 @@ static int pd_load_maps(void)
 	return ret;
 }
 
-int main(int argc __unused, char **argv __unused)
+int main(int argc, char **argv)
 {
 	struct sockaddr_qrtr sq;
 	struct qrtr_packet pkt;
@@ -316,7 +267,7 @@ int main(int argc __unused, char **argv __unused)
 	int ret;
 	int fd;
 
-	ret = pd_load_maps();
+	ret = pd_load_maps(argc > 1 ? argv[1] : PD_JSON_DIR);
 	if (ret)
 		exit(1);
 
