@@ -1,0 +1,5 @@
+// SystemUI RRO overlay for tucana (physical OLED pixel pitch and UDFPS sensor position).
+runtime_resource_overlay {
+    name: "SystemUIOverlayTucana",
+    vendor: true,
+}
