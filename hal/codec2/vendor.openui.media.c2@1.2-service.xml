@@ -1,0 +1,13 @@
+<manifest version="1.0" type="device">
+    <!-- OpenUI, tucana (h5a): hal/codec2. Allowed by the framework compatibility matrix of level 6
+         (android.hardware.media.c2 1.0-2, IComponentStore, instance regex default[0-9]*). -->
+    <hal format="hidl">
+        <name>android.hardware.media.c2</name>
+        <transport>hwbinder</transport>
+        <version>1.2</version>
+        <interface>
+            <name>IComponentStore</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+</manifest>
