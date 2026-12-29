@@ -1,0 +1,16 @@
+cc_library_shared {
+    name: "libqti-perfd-client",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["perfd_client.cpp"],
+    shared_libs: [
+        "android.hardware.power-V6-ndk",
+        "libbinder_ndk",
+        "liblog",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
