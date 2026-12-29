@@ -1,0 +1,229 @@
+# OpenUI, tucana: ficheros que se toman de la MIUI R V13.0.2.0.RFDMIXM, porque no tienen fuente ni
+# sustituto propio todavia.
+# Rutas relativas a la ROM extraida. Los copia extract-files.py al repo privado vendor/xiaomi/tucana.
+# Cada biblioteca declara sus NEEDED y Soong comprueba que A16 los resuelve; no hay copias de la VNDK.
+
+# Pantalla (DV19, DV33): backend DRM del HWC de CLO, que no tiene fuente abierta. Solo lo abre el
+# composer, que es de 64 bits.
+vendor/lib64/libsdedrm.so
+
+# GPU (DV29): Adreno V@0502.0, GL y Vulkan, en 64 y 32 bits. Lo minimo para SurfaceFlinger y las apps:
+# fuera libllvm-qcom, libCB, C2D, OpenCL y RenderScript.
+vendor/lib64/egl/libEGL_adreno.so;SYMLINK=vendor/lib64/libEGL_adreno.so
+vendor/lib64/egl/libGLESv2_adreno.so;SYMLINK=vendor/lib64/libGLESv2_adreno.so
+vendor/lib64/egl/libGLESv1_CM_adreno.so
+vendor/lib64/egl/eglSubDriverAndroid.so
+vendor/lib64/egl/libq3dtools_adreno.so;SYMLINK=vendor/lib64/libq3dtools_adreno.so
+vendor/lib64/egl/libq3dtools_esx.so
+vendor/lib64/libgsl.so
+vendor/lib64/libadreno_utils.so
+vendor/lib64/libllvm-glnext.so
+vendor/lib64/libadreno_app_profiles.so
+vendor/lib64/hw/vulkan.adreno.so
+vendor/lib/egl/libEGL_adreno.so;SYMLINK=vendor/lib/libEGL_adreno.so
+vendor/lib/egl/libGLESv2_adreno.so;SYMLINK=vendor/lib/libGLESv2_adreno.so
+vendor/lib/egl/libGLESv1_CM_adreno.so
+vendor/lib/egl/eglSubDriverAndroid.so
+vendor/lib/egl/libq3dtools_adreno.so;SYMLINK=vendor/lib/libq3dtools_adreno.so
+vendor/lib/egl/libq3dtools_esx.so
+vendor/lib/libgsl.so
+vendor/lib/libadreno_utils.so
+vendor/lib/libllvm-glnext.so
+vendor/lib/libadreno_app_profiles.so
+vendor/lib/hw/vulkan.adreno.so
+
+# Firmware de la GPU (A618: chipid 0x06010800). El kernel lo carga de /vendor/firmware, sin ueventd; el
+# PIL pide el .mdt y los .bNN del zap, no el .elf.
+vendor/firmware/a630_sqe.fw
+vendor/firmware/a618_gmu.bin
+vendor/firmware/a615_zap.mdt
+vendor/firmware/a615_zap.b00
+vendor/firmware/a615_zap.b01
+vendor/firmware/a615_zap.b02
+
+# Haptico (TI DRV2604): drv260x_input lo pide en el probe. Sin el, solo encendido y apagado (RTP) y los
+# efectos dan -EINVAL. Lo carga el kernel desde /vendor/firmware.
+vendor/firmware/drv2604.bin
+
+# Amplificador del altavoz (H4, h4-3a; NXP TFA9874): el "container" que snd-soc-tfa98xx pide al enlazarse a
+# la tarjeta. No es codigo: 510 bytes con los valores de los registros del amplificador para este altavoz
+# (TDM, convertidor boost, ganancia) y un perfil "speaker" a 48 kHz. Son datos de afinado de Xiaomi, sin
+# fuente abierta. Sin el, el driver rechaza toda reproduccion ("Container file not loaded") y el
+# amplificador se queda apagado. Lo carga el kernel desde /vendor/firmware, como el del haptico.
+vendor/firmware/tfa98xx.cnt
+
+# Calibracion de audio del ADSP (H4, h4-3c): el cargador de ACDB de QTI y los datos de afinado de Xiaomi.
+# El HAL de audio (primary-hal, abierto) abre libacdbloader con dlopen SOLO si
+# persist.vendor.openui.audio_acdb=1 (LEEME.md, h4-3c); sin la propiedad nada de esto se usa.
+# - Las cinco bibliotecas no tienen fuente (QTI no publica acdb-loader ni audcal). Solo las de 64 bits: el
+#   servicio de audio es de 64 bits desde h4-3c. libacdbloader pide libaudcal, libacdbrtac, libadiertac y
+#   libacdb-fts (NEEDED), y de A16 libtinyalsa, libion, libcutils, libutils y liblog; libaudcal pide libdiag,
+#   que ya esta mas abajo. Todos sus simbolos se resuelven en el vendor de A16 (comprobado con nm).
+# - Los .acdb son datos, no codigo: las topologias y los parametros de cada dispositivo de audio para el
+#   ADSP. El cargador de MIUI lee los *.acdb de /vendor/etc/acdbdata y despues los de
+#   /vendor/etc/acdbdata/Tutu (la carpeta va fija dentro de libacdbloader; no depende del nombre de la
+#   tarjeta ni de hw_platform). Fuera Tutu_workspaceFile.qwsp: es el proyecto de la herramienta de afinado
+#   y el cargador solo abre *.acdb.
+vendor/lib64/libacdbloader.so
+vendor/lib64/libaudcal.so
+vendor/lib64/libacdbrtac.so
+vendor/lib64/libadiertac.so
+vendor/lib64/libacdb-fts.so
+vendor/etc/acdbdata/adsp_avs_config.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Bluetooth_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Codec_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_General_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Global_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Handset_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Hdmi_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Headset_cal.acdb
+vendor/etc/acdbdata/Tutu/Tutu_Speaker_cal.acdb
+
+# Recursos de audio que el ADSP pide por FastRPC (H4, h4-3c3). En h4-3c2 el COPP MiSound de Xiaomi
+# (topologia 0x1000a100, la que la ACDB del altavoz elige) pedia misound_res.bin al abrirse, no estaba
+# ("apps_std_fopen_with_env failed ... misound_res.bin") y el ADSP dejaba de responder al matrix map del ADM.
+# - El modulo MiSound va dentro del firmware del ADSP; estos ficheros son sus datos (misound_res.bin; los de
+#   karaoke solo en esos modos). dirac_resource.dar son los datos de Dirac, y libdirac-capiv2.so su modulo
+#   (ELF de Hexagon, no de Android; el ADSP comprueba su hash, asi que vale solo esta copia). El
+#   adsp_avs_config.acdb de arriba lo registra como modulo dinamico 0x1000d000; ninguna ACDB de dispositivo
+#   lo elige hoy, va por paridad con la MIUI.
+# - Los lee adsprpcd (vendor.adsprpcd_audiopd) desde /vendor/lib/rfsa/adsp, la ruta por defecto que va fija
+#   en libadsprpc; la MIUI no pone ADSP_LIBRARY_PATH ni reglas propias: quedan como vendor_file y los
+#   dominios de vendor ya los pueden leer. Sin rc ni sepolicy nuevos. extract-files.py los instala con
+#   prebuilt_rfsa. Fuera los de camara, sensores y aptX de esa carpeta.
+vendor/lib/rfsa/adsp/misound_res.bin
+vendor/lib/rfsa/adsp/misound_karaoke_res.bin
+vendor/lib/rfsa/adsp/misound_karaokemix_res.bin
+vendor/lib/rfsa/adsp/dirac_resource.dar
+vendor/lib/rfsa/adsp/libdirac-capiv2.so
+
+# TEE (H2, DV7): qseecomd y los listeners que abre con dlopen. RPMB y SSD son obligatorios: si fallan, no
+# arranca ningun listener, y keymaster y gatekeeper esperan para siempre a vendor.sys.listeners.registered.
+# Fuera libsecureui (secure UI; arrastra tui_comm) y libspl, que la MIUI no trae: LineageOS tampoco las lleva.
+vendor/bin/qseecomd
+vendor/etc/init/qseecomd.rc
+vendor/etc/gpfspath_oem_config.xml
+vendor/lib64/libQSEEComAPI.so
+vendor/lib64/libdrmfs.so
+vendor/lib64/libdrmtime.so
+vendor/lib64/libtime_genoff.so
+vendor/lib64/libdiag.so
+vendor/lib64/librpmb.so
+vendor/lib64/libssd.so
+vendor/lib64/libGPreqcancel.so
+vendor/lib64/libGPreqcancel_svc.so
+vendor/lib64/libops.so
+vendor/lib64/libqisl.so
+
+# Keymaster 4.0 de QTI (H2, DV30): el servicio envuelve libqtikeymaster4, que habla con la TA km4 (de la
+# particion keymaster, la carga el bootloader). Es el unico con rc en la MIUI y el que declara su manifest.
+# El 4.1, despues y con un rc propio.
+vendor/bin/hw/android.hardware.keymaster@4.0-service-qti
+vendor/etc/init/android.hardware.keymaster@4.0-service-qti.rc
+vendor/lib64/libqtikeymaster4.so
+vendor/lib64/libkeymasterdeviceutils.so
+vendor/lib64/libkeymasterutils.so
+vendor/lib64/libqcbor.so
+
+# Gatekeeper 1.0 de QTI (H2): passthrough; la implementacion usa la TA de keymaster. Entra a la vez que el
+# keymaster: este rechazaria los tokens del gatekeeper de software, firmados con una clave a ceros.
+vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
+vendor/etc/init/android.hardware.gatekeeper@1.0-service-qti.rc
+vendor/lib64/hw/android.hardware.gatekeeper@1.0-impl-qti.so
+
+# Firmware del IPA (H3, h3-2): el PIL de ipa_fws lo pide cuando init escribe en /dev/ipa (init.target.rc).
+# Sin el, IPA no termina de iniciarse, ipacm se queda en D en ipa3_ioctl y el telefono no suspende nunca.
+# Como el zap de la GPU, el PIL pide el .mdt y los .bNN, no el .elf.
+vendor/firmware/ipa_fws.mdt
+vendor/firmware/ipa_fws.b00
+vendor/firmware/ipa_fws.b01
+vendor/firmware/ipa_fws.b02
+vendor/firmware/ipa_fws.b03
+vendor/firmware/ipa_fws.b04
+
+# QG (H3, h3-2): hvdcp_opti es el demonio de QTI que calcula el SOC, la OCV y la ESR con los datos de
+# /dev/qg y los devuelve al kernel. Sin el, el porcentaje se queda en el del arranque. Solo pide bibliotecas
+# del sistema. Su rc es propio (init.target.rc), como en LineageOS: sin el rc ni el script de QTI.
+vendor/bin/hvdcp_opti
+vendor/bin/batterysecret
+
+# FastRPC (H4, h4-2a): adsprpcd y cdsprpcd, los demonios que atienden las peticiones del ADSP y del CDSP
+# (ficheros de /vendor/dsp, bibliotecas dinamicas de sus PD). El 4.14 habla el ABI de /dev/adsprpc-smd;
+# external/fastrpc, que si tiene fuente, usa /dev/fastrpc-* y los ioctl de upstream. Cada demonio abre su
+# listener con dlopen; libadsprpc y libcdsprpc enlazan vendor.qti.hardware.dsp@1.0, sin fuente en el arbol.
+# Solo 64 bits (los demonios lo son; las copias de 32, cuando haya clientes de 32). Sin el rc de stock,
+# que arranca tambien el PD de sensores, y sin dspservice: los servicios estan, parados, en init.target.rc.
+vendor/bin/adsprpcd
+vendor/lib64/libadsprpc.so
+vendor/lib64/libadsp_default_listener.so
+vendor/lib64/vendor.qti.hardware.dsp@1.0.so
+vendor/bin/cdsprpcd
+vendor/lib64/libcdsprpc.so
+vendor/lib64/libcdsp_default_listener.so
+
+# Registro de sensores (H4, h4-2a3): los 37 .json de /vendor/etc/sensors/config. El PD de sensores del ADSP
+# los pide por "adsprpcd sensorspd" (su firmware nombra /vendor/etc/sensors/config) y con ellos rehace su
+# registro de /mnt/vendor/persist/sensors/registry. Son datos de Xiaomi y de QTI sin fuente abierta para
+# tucana: buses, GPIO, railes, orientacion y calibracion de fabrica de cada sensor (lsm6dso, ak991x,
+# tcs3701, adux1050, vl53l1, sm6150_power) y los parametros de los algoritmos del SSC (sns_*.json). Los 37
+# llevan TUCANA en hw_platform y 365 en soc_id. sns_reg_config no va aqui: es propio (configs/sensors).
+# Fuera hals.conf, proto/ y scripts/, que son del HAL de sensores y de herramientas de Android (H5).
+vendor/etc/sensors/config/adux1050_0.json
+vendor/etc/sensors/config/ak991x_dri_0.json
+vendor/etc/sensors/config/lsm6dso_0.json
+vendor/etc/sensors/config/sm6150_adux1050_0.json
+vendor/etc/sensors/config/sm6150_ak991x_0.json
+vendor/etc/sensors/config/sm6150_lsm6dso_0.json
+vendor/etc/sensors/config/sm6150_power_0.json
+vendor/etc/sensors/config/sm6150_tcs3701.json
+vendor/etc/sensors/config/sm6150_vl53l1_tof_0.json
+vendor/etc/sensors/config/sns_amd.json
+vendor/etc/sensors/config/sns_amd_sw_disabled.json
+vendor/etc/sensors/config/sns_aod.json
+vendor/etc/sensors/config/sns_basic_gestures.json
+vendor/etc/sensors/config/sns_bring_to_ear.json
+vendor/etc/sensors/config/sns_ccd.json
+vendor/etc/sensors/config/sns_cm.json
+vendor/etc/sensors/config/sns_dae.json
+vendor/etc/sensors/config/sns_device_orient.json
+vendor/etc/sensors/config/sns_diag_filter.json
+vendor/etc/sensors/config/sns_distance_bound.json
+vendor/etc/sensors/config/sns_dpc.json
+vendor/etc/sensors/config/sns_facing.json
+vendor/etc/sensors/config/sns_fmv.json
+vendor/etc/sensors/config/sns_geomag_rv.json
+vendor/etc/sensors/config/sns_gyro_cal.json
+vendor/etc/sensors/config/sns_mag_cal.json
+vendor/etc/sensors/config/sns_multishake.json
+vendor/etc/sensors/config/sns_nonui.json
+vendor/etc/sensors/config/sns_pedometer.json
+vendor/etc/sensors/config/sns_rmd.json
+vendor/etc/sensors/config/sns_rotv.json
+vendor/etc/sensors/config/sns_smd.json
+vendor/etc/sensors/config/sns_tilt.json
+vendor/etc/sensors/config/sns_tilt_sw_enabled.json
+vendor/etc/sensors/config/sns_tilt_to_wake.json
+vendor/etc/sensors/config/tcs3701.json
+vendor/etc/sensors/config/vl53l1_tof_0.json
+
+# Video por hardware (H5, h5a; la via rapida): el Codec2 de QTI de la MIUI R, solo en 64 bits. No hay fuente: la
+# via abierta (un almacen propio sobre external/v4l2_codec2, adaptado a msm_vidc) queda para mas adelante y
+# sustituiria a las dos. Fuera el servicio de QTI (vendor.qti.media.c2@1.0-service): es de 32 bits y pide el OMX de
+# A11 (android.hardware.media.omx@1.0, libstagefright_omx). Lo sirve nuestro servicio de 64 bits
+# (hal/codec2: HIDL @1.2 IComponentStore/default), sin OMX.
+# - libqcodec2: el almacen de los componentes c2.qti.* sobre el driver V4L2 msm_vidc (/dev/video32 y video33).
+#   NEEDED: libcodec2_vndk, libqdMetaData, android.hardware.graphics.mapper@3.0, libhidlbase, libutils, libcutils,
+#   liblog y libc++, todos del vendor de A16; con nm, ningun simbolo sin resolver.
+# - libC2D2: la conversion de color por la GPU (C2D), que libqcodec2 abre con dlopen junto a libadreno_utils (ya
+#   arriba); sin ella el blob sigue con "c2d disabled" y sin conversion RGBA->YUV por hardware (grabar la pantalla).
+#   Solo pide libgsl (arriba) y bibliotecas de A16; no abre nada con dlopen.
+vendor/lib64/libqcodec2.so
+vendor/lib64/libC2D2.so
+
+# NFC SN100U signed controller firmware (ELF64 data container, zero NEEDED; stored under
+# vendor/lib/ in stock MIUI, installed to /vendor/lib64/ for the 64-bit open-source NFC HAL).
+vendor/lib/libsn100u_fw.so:vendor/lib64/libsn100u_fw.so
+
+# Optical under-display fingerprint modules (Goodix and FPC) are both built completely
+# from source in device/xiaomi/tucana/hal/fingerprint/{goodix_fod,fpc_fod} talking directly
+# to the signed gftuc/fpctuc TrustZone TAs via libQSEEComAPI.
