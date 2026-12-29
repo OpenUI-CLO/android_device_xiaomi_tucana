@@ -1,0 +1,40 @@
+# Own HALs of hal/. The types are declared by system/sepolicy/vendor/hal_*_default.te.
+/(vendor|system/vendor)/bin/hw/android\.hardware\.usb-service\.tucana       u:object_r:hal_usb_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.memtrack-service\.tucana  u:object_r:hal_memtrack_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.power-service\.tucana     u:object_r:hal_power_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.sensors-service\.tucana   u:object_r:hal_sensors_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.health-service\.tucana    u:object_r:hal_health_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.ir-service\.tucana        u:object_r:hal_ir_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.bluetooth-service\.tucana u:object_r:hal_bluetooth_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.bluetooth\.audio-service\.tucana u:object_r:hal_audio_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.biometrics\.fingerprint-service\.tucana u:object_r:hal_fingerprint_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.gnss-service\.tucana      u:object_r:hal_gnss_default_exec:s0
+/(vendor|system/vendor)/bin/hw/vendor\.openui\.displayfeature-service\.tucana u:object_r:vendor_hal_openui_displayfeature_default_exec:s0
+
+/(vendor|system/vendor)/bin/rmtfs                                           u:object_r:vendor_rmt_storage_exec:s0
+/(vendor|system/vendor)/bin/tqftpserv                                       u:object_r:vendor_rfs_access_exec:s0
+/(vendor|system/vendor)/bin/wlfw-daemon                                     u:object_r:vendor_wlfw_daemon_exec:s0
+/(vendor|system/vendor)/bin/batterysecret                                   u:object_r:vendor_batterysecret_exec:s0
+
+/dev/ir_spi                                                                 u:object_r:vendor_ir_device:s0
+/dev/elliptic0                                                              u:object_r:vendor_elliptic_device:s0
+/dev/goodix_fp                                                              u:object_r:vendor_goodix_fp_device:s0
+/dev/xiaomi-touch                                                           u:object_r:vendor_touch_device:s0
+
+/mnt/vendor/persist/goodix(/.*)?                                            u:object_r:vendor_persist_fp_file:s0
+/mnt/vendor/persist/fpc(/.*)?                                               u:object_r:vendor_persist_fp_file:s0
+/mnt/vendor/persist/camera(/.*)?                                            u:object_r:vendor_persist_camera_file:s0
+/data/vendor/goodix(/.*)?                                                   u:object_r:vendor_fp_data_file:s0
+/data/vendor/fpc(/.*)?                                                      u:object_r:vendor_fp_data_file:s0
+
+# Own Codec2 service (hal/codec2), in the AOSP domain of the Codec2 services, mediacodec.
+# sepolicy_vndr adds /data/vendor/media and vendor_video_prop to it.
+/(vendor|system/vendor)/bin/hw/vendor\.openui\.media\.c2@1\.2-service       u:object_r:mediacodec_exec:s0
+
+# Non-A/B firmware partitions of tucana. CLO msmsteppe labels only the _[ab] names
+# (sepolicy_vndr generic/vendor/msmsteppe/file_contexts:62,67,73); same types as there. As plain
+# block_device, fsck could be allowed on them in permissive; with these labels it stays denied in
+# enforcing (sepolicy_vndr fsck.te only grants persist and qmcs).
+/dev/block/platform/soc/1d84000\.ufshc/by-name/modem        u:object_r:vendor_modem_block_device:s0
+/dev/block/platform/soc/1d84000\.ufshc/by-name/bluetooth    u:object_r:vendor_modem_block_device:s0
+/dev/block/platform/soc/1d84000\.ufshc/by-name/dsp          u:object_r:vendor_custom_ab_block_device:s0

@@ -1,0 +1,8 @@
+hal_client_domain(hal_camera_default, hal_power)
+
+allow hal_camera_default mnt_vendor_file:dir search;
+allow hal_camera_default vendor_persist_camera_file:dir r_dir_perms;
+allow hal_camera_default vendor_persist_camera_file:file r_file_perms;
+allow hal_camera_default vendor_persist_sensors_file:dir search;
+allow hal_camera_default vendor_persist_sensors_file:file r_file_perms;
+allow hal_camera_default vendor_sysfs_kgsl:file r_file_perms;

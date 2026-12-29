@@ -1,0 +1,2 @@
+# OpenUI, tucana: QRTR QMI LOC v2 access for clean-room AIDL GNSS HAL.
+allow hal_gnss_default self:qipcrtr_socket create_socket_perms_no_ioctl;

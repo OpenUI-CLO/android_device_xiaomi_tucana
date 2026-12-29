@@ -1,0 +1,6 @@
+# QTI ActiveServices calls isDeclared() on it at boot. With a label the query answers false instead
+# of hitting default_android_service (neverallow, private/domain.te).
+vendor.qti.hardware.servicetrackeraidl.IServicetracker/default    u:object_r:vendor_hal_srvctracker_service:s0
+vendor.qti.hardware.wifi.supplicant.ISupplicantVendor/default     u:object_r:hal_wifi_supplicant_service:s0
+vendor.openui.displayfeature.IDisplayFeature/default              u:object_r:vendor_hal_openui_displayfeature_service:s0
+vendor.openui.fod.IFodIllumination/default                        u:object_r:vendor_hal_openui_fod_service:s0

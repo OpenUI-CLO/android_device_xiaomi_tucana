@@ -1,0 +1,16 @@
+# OpenUI, tucana: own domain for wlfw-daemon. It only talks QMI over QRTR to the WLAN firmware,
+# reads the board data files and keeps the RF calibration under /data/vendor/wifi.
+type vendor_wlfw_daemon, domain;
+type vendor_wlfw_daemon_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(vendor_wlfw_daemon)
+
+allow vendor_wlfw_daemon self:qipcrtr_socket create_socket_perms_no_ioctl;
+
+# /vendor/firmware_mnt/image/bdwlan.*
+r_dir_file(vendor_wlfw_daemon, firmware_file)
+
+# Calibration files, written to a temporary file and renamed; the directory is fsynced.
+allow vendor_wlfw_daemon vendor_data_file:dir search;
+allow vendor_wlfw_daemon vendor_wifi_vendor_data_file:dir rw_dir_perms;
+allow vendor_wlfw_daemon vendor_wifi_vendor_data_file:file create_file_perms;

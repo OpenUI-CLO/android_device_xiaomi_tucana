@@ -1,0 +1,40 @@
+# Android 16 (API 34 and later) does not declare vendor_service. sepolicy_vndr still uses it in
+# qva/vendor/common/service.te for vendor_hal_qvrd_service and vendor_hal_sxrd_service (QVR and SXR,
+# which tucana does not have). It gives no permissions.
+attribute vendor_service;
+
+# SXR (qva/vendor/common/sxrhalservice.te): sepolicy_vndr uses these names without the hal_ prefix of
+# hal_attribute(), and the policy of Android 16 does not declare them.
+attribute vendor_sxrhalservice;
+expandattribute vendor_sxrhalservice true;
+attribute vendor_sxrhalservice_client;
+expandattribute vendor_sxrhalservice_client true;
+attribute vendor_sxrhalservice_server;
+expandattribute vendor_sxrhalservice_server false;
+
+# Types of generic/vendor/test and qva/vendor/test, which are not loaded. The userdebug_or_eng rules
+# of common name them; without labels they apply to nothing.
+type vendor_qti_debugfs, fs_type, debugfs_type;
+type vendor_qti_display_debugfs, fs_type, debugfs_type;
+type vtloopback_app;
+vendor_restricted_prop(vendor_sensors_dbg_prop)
+vendor_restricted_prop(vendor_qspm_dbg_prop)
+vendor_internal_prop(vendor_wfd_vendor_debug_prop)
+
+# OpenUI DisplayFeature AIDL HAL attributes and persisted preference properties.
+attribute vendor_hal_openui_displayfeature;
+expandattribute vendor_hal_openui_displayfeature true;
+attribute vendor_hal_openui_displayfeature_client;
+expandattribute vendor_hal_openui_displayfeature_client true;
+attribute vendor_hal_openui_displayfeature_server;
+expandattribute vendor_hal_openui_displayfeature_server false;
+vendor_internal_prop(vendor_openui_displayfeature_prop)
+
+# OpenUI FOD illumination AIDL HAL attributes and fingerprint properties.
+attribute vendor_hal_openui_fod;
+expandattribute vendor_hal_openui_fod true;
+attribute vendor_hal_openui_fod_client;
+expandattribute vendor_hal_openui_fod_client true;
+attribute vendor_hal_openui_fod_server;
+expandattribute vendor_hal_openui_fod_server false;
+vendor_internal_prop(vendor_openui_fp_prop)

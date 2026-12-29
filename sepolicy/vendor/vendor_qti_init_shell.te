@@ -1,0 +1,3 @@
+# init.qcom.post_boot.sh writes /proc/sys/vm/watermark_scale_factor, which has its own platform type
+# since Android 12; sepolicy_vndr (init_shell.te) only grants writes to proc.
+allow vendor_qti_init_shell proc_watermark_scale_factor:file w_file_perms;

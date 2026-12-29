@@ -1,0 +1,3 @@
+# The speaker guard reads the kernel cap on AMPGAIN every time an output stream leaves standby. A
+# denial fails safe: the guard attenuates.
+allow hal_audio_default vendor_sysfs_tfa_ampgain_cap:file { open read getattr };

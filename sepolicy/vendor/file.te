@@ -1,0 +1,32 @@
+# /sys/block/sda/queue/discard_max_bytes, written by init (system/core/rootdir/init.rc, init.qcom.rc).
+type vendor_sysfs_block_discard, fs_type, sysfs_type;
+
+# /proc/last_kmsg of our kernel (fs/pstore, CONFIG_PSTORE_LAST_KMSG=y in vendor/tucana.config).
+type vendor_proc_last_kmsg, fs_type, proc_type;
+
+# /sys/module/snd_soc_tfa98xx/parameters/ampgain_cap, the kernel cap on the AMPGAIN of the TFA9874
+# (0444). The audio HAL reads it to decide how far its speaker guard may go down.
+type vendor_sysfs_tfa_ampgain_cap, fs_type, sysfs_type;
+
+# UFS health_descriptor and sda/stat, read by hal_health_default.
+type vendor_sysfs_storage_health, fs_type, sysfs_type;
+
+# /dev/ir_spi character device used by hal_ir_default.
+type vendor_ir_device, dev_type;
+
+# DRM connector panel feature sysfs nodes (disp_param, doze_backlight, panel_info, etc.).
+type vendor_sysfs_display_feature, fs_type, sysfs_type;
+
+# Touch palm sensor sysfs node (/sys/devices/virtual/touch/touch_dev/palm_sensor).
+type vendor_sysfs_touch_palm, fs_type, sysfs_type;
+
+# Elliptic ultrasound proximity character device (/dev/elliptic0).
+type vendor_elliptic_device, dev_type;
+
+# Optical fingerprint sensor devices, calibration persist storage, and vendor data.
+type vendor_goodix_fp_device, dev_type;
+type vendor_touch_device, dev_type;
+type vendor_sysfs_fpc_fp, fs_type, sysfs_type;
+type vendor_persist_fp_file, file_type, vendor_persist_type;
+type vendor_fp_data_file, file_type, data_file_type;
+type vendor_persist_camera_file, file_type, vendor_persist_type;

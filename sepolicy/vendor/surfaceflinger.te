@@ -1,0 +1,3 @@
+# SurfaceFlinger::init reads service.sf.prime_shader_cache, which QSSI system_ext labels
+# system_display_prime_shader_prop with no reader.
+get_prop(surfaceflinger, system_display_prime_shader_prop)

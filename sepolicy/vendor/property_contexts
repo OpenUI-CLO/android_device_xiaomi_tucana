@@ -1,0 +1,22 @@
+# Vendor property labels that sepolicy_vndr gets wrong or leaves out.
+
+# hvdcp_opti (stock blob) reads persist.vendor.std_pd.* with an underscore, but sepolicy_vndr labels
+# persist.vendor.std-pd. with a hyphen, and vendor_hvdcp cannot set the vendor_default_prop these
+# fall to. Same label as the rest of the hvdcp_opti properties.
+persist.vendor.std_pd.                       u:object_r:vendor_hvdcp_opti_prop:s0
+
+# QTI's Codec2 store (libqcodec2) reads vendor.qc2.log.{msg,buffers,trace} and
+# vendor.qc2.venc.{avgqp,dts}.enable, which sepolicy_vndr does not list. Same label as the
+# vendor.media.* properties of the video stack, which mediacodec may read.
+vendor.qc2.                                  u:object_r:vendor_video_prop:s0
+
+# 1 makes the Codec2 service (hal/codec2/service.cpp) serve an empty store, and video goes to the
+# software codecs.
+persist.vendor.openui.c2_off                 u:object_r:vendor_video_prop:s0 exact bool
+
+# OpenUI DisplayFeature persisted preferences (DC dimming, panel color mode).
+persist.vendor.openui.display.               u:object_r:vendor_openui_displayfeature_prop:s0
+
+# Fingerprint vendor properties read/set by Goodix and FPC optical modules.
+persist.vendor.sys.fp.                       u:object_r:vendor_openui_fp_prop:s0
+persist.vendor.fpc.                          u:object_r:vendor_openui_fp_prop:s0

@@ -1,0 +1,5 @@
+# OpenUI, tucana: SPI IR blaster character device access for hal_ir_default.
+allow hal_ir_default vendor_ir_device:chr_file rw_file_perms;
+
+# spi-geni-qcom logs transfers via debugfs ipc_logging in caller context.
+dontaudit hal_ir_default vendor_debugfs_ipc:dir search;
