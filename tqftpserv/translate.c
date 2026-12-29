@@ -30,161 +30,109 @@
  */
 #include <sys/stat.h>
 #include <sys/types.h>
-#include <dirent.h>
-#include <err.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <libgen.h>
 #include <limits.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
 #include "translate.h"
 
-#define READONLY_PATH	"/readonly/firmware/image/"
-#define READWRITE_PATH	"/readwrite/"
+struct rfs_mapping {
+	const char *prefix;
+	const char *target;
+	bool read_only;
+};
 
-#ifndef ANDROID
-#define FIRMWARE_BASE	"/lib/firmware/"
-#define TQFTPSERV_TMP	"/tmp/tqftpserv"
-#else
-#define FIRMWARE_BASE	"/vendor/firmware/"
-#define TQFTPSERV_TMP	"/data/vendor/tmp/tqftpserv"
-#endif
+static const struct rfs_mapping rfs_mappings[] = {
+	{ "/readonly/firmware/",        "/vendor/firmware_mnt/",            true },
+	{ "/readonly/vendor/firmware/", "/vendor/firmware/",                true },
+	{ "/readwrite/",                "/mnt/vendor/persist/rfs/msm/mpss/", false },
+	{ "/shared/",                   "/mnt/vendor/persist/rfs/shared/",   false },
+	{ "/hlos/",                     "/mnt/vendor/persist/hlos_rfs/shared/", false },
+};
 
-/**
- * translate_readonly() - open "file" residing with remoteproc firmware
- * @file:	file requested, stripped of "/readonly/image/" prefix
- *
- * It is assumed that the readonly files requested by the client resides under
- * /lib/firmware in the same place as its associated remoteproc firmware.  This
- * function scans through all entries under /sys/class/remoteproc and read the
- * dirname of each "firmware" file in an attempt to find, and open(2), the
- * requested file.
- *
- * As these files are readonly, it's not possible to pass flags to open(2).
- *
- * Return: opened fd on success, -1 otherwise
- */
-static int translate_readonly(const char *file)
+static bool has_parent_traversal(const char *rel)
 {
-	char firmware_value[PATH_MAX];
-	char firmware_attr[32];
-	char path[PATH_MAX];
-	struct dirent *de;
-	int firmware_fd;
-	DIR *class_dir;
-	int class_fd;
-	ssize_t n;
-	int fd = -1;
+	const char *p = rel;
 
-	class_fd = open("/sys/class/remoteproc", O_RDONLY | O_DIRECTORY);
-	if (class_fd < 0) {
-		warn("failed to open remoteproc class");
-		return -1;
+	while (*p) {
+		if (p[0] == '.' && p[1] == '.' && (p[2] == '/' || p[2] == '\0'))
+			return true;
+		while (*p && *p != '/')
+			p++;
+		while (*p == '/')
+			p++;
 	}
+	return false;
+}
 
-	class_dir = fdopendir(class_fd);
-	if (!class_dir) {
-		warn("failed to opendir");
-		goto close_class;
-	}
+static void mkdir_parents(const char *fullpath, size_t base_len)
+{
+	char tmp[PATH_MAX];
+	char *p;
 
-	while ((de = readdir(class_dir)) != NULL) {
-		if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, ".."))
-			continue;
+	if (strlen(fullpath) >= sizeof(tmp))
+		return;
+	strcpy(tmp, fullpath);
 
-		if (strlen(de->d_name) + sizeof("/firmware") > sizeof(firmware_attr))
-			continue;
-		strcpy(firmware_attr, de->d_name);
-		strcat(firmware_attr, "/firmware");
-
-		firmware_fd = openat(class_fd, firmware_attr, O_RDONLY);
-		if (firmware_fd < 0)
-			continue;
-
-		n = read(firmware_fd, firmware_value, sizeof(firmware_value));
-		close(firmware_fd);
-		if (n < 0) {
-			continue;
+	for (p = tmp + base_len; *p; p++) {
+		if (*p == '/') {
+			*p = '\0';
+			mkdir(tmp, 0700);
+			*p = '/';
 		}
-		firmware_value[n] = '\0';
-
-		if (strlen(FIRMWARE_BASE) + strlen(firmware_value) + 1 +
-		    strlen(file) + 1 > sizeof(path))
-			continue;
-
-		strcpy(path, FIRMWARE_BASE);
-		strcat(path, dirname(firmware_value));
-		strcat(path, "/");
-		strcat(path, file);
-
-		fd = open(path, O_RDONLY);
-		if (fd >= 0)
-			break;
-
-		if (errno != ENOENT)
-			warn("failed to open %s", path);
 	}
-
-	closedir(class_dir);
-
-close_class:
-	close(class_fd);
-
-	return fd;
 }
 
-/**
- * translate_readwrite() - open "file" from a temporary directory
- * @file:	relative path of the requested file, with /readwrite/ stripped
- * @flags:	flags to be passed to open(2)
- *
- * Return: opened fd on success, -1 otherwise
- */
-static int translate_readwrite(const char *file, int flags)
-{
-	int base;
-	int ret;
-	int fd;
-
-	ret = mkdir(TQFTPSERV_TMP, 0700);
-	if (ret < 0 && errno != EEXIST) {
-		warn("failed to create temporary tqftpserv directory");
-		return -1;
-	}
-
-	base = open(TQFTPSERV_TMP, O_RDONLY | O_DIRECTORY);
-	if (base < 0) {
-		warn("failed top open temporary tqftpserv directory");
-		return -1;
-	}
-
-	fd = openat(base, file, flags, 0600);
-	close(base);
-	if (fd < 0)
-		warn("failed to open %s", file);
-
-	return fd;
-}
-
-/**
- * translate_open() - open file after translating path
- *
-
- * Strips /readonly/firmware/image and search among remoteproc firmware.
- * Replaces /readwrite with a temporary directory.
-
- */
 int translate_open(const char *path, int flags)
 {
-	if (!strncmp(path, READONLY_PATH, strlen(READONLY_PATH)))
-		return translate_readonly(path + strlen(READONLY_PATH));
-	else if (!strncmp(path, READWRITE_PATH, strlen(READWRITE_PATH)))
-		return translate_readwrite(path + strlen(READWRITE_PATH), flags);
+	char resolved[PATH_MAX];
+	bool is_write = (flags & (O_WRONLY | O_RDWR | O_CREAT)) != 0;
+	size_t i;
 
-	fprintf(stderr, "invalid path %s, rejecting\n", path);
+	if (!path || path[0] != '/') {
+		fprintf(stderr, "[TQFTP] invalid path '%s', rejecting\n", path ? path : "(null)");
+		errno = ENOENT;
+		return -1;
+	}
+
+	for (i = 0; i < sizeof(rfs_mappings) / sizeof(rfs_mappings[0]); i++) {
+		const struct rfs_mapping *m = &rfs_mappings[i];
+		size_t plen = strlen(m->prefix);
+
+		if (strncmp(path, m->prefix, plen) != 0)
+			continue;
+
+		const char *rel = path + plen;
+		if (!*rel || has_parent_traversal(rel)) {
+			fprintf(stderr, "[TQFTP] unsafe relative path '%s', rejecting\n", path);
+			errno = EACCES;
+			return -1;
+		}
+
+		if (m->read_only && is_write) {
+			fprintf(stderr, "[TQFTP] write denied on read-only path '%s'\n", path);
+			errno = EACCES;
+			return -1;
+		}
+
+		int n = snprintf(resolved, sizeof(resolved), "%s%s", m->target, rel);
+		if (n < 0 || (size_t)n >= sizeof(resolved)) {
+			errno = ENAMETOOLONG;
+			return -1;
+		}
+
+		if (is_write) {
+			mkdir_parents(resolved, strlen(m->target));
+			return open(resolved, flags, 0600);
+		}
+		return open(resolved, O_RDONLY);
+	}
+
+	fprintf(stderr, "[TQFTP] unmapped path '%s', rejecting\n", path);
 	errno = ENOENT;
 	return -1;
 }
