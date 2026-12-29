@@ -1,0 +1,4 @@
+service vendor.memtrack-tucana /vendor/bin/hw/android.hardware.memtrack-service.tucana
+    class hal
+    user nobody
+    group system
