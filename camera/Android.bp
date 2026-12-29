@@ -1,0 +1,40 @@
+// Copyright (C) 2026 The OpenUI Project
+// SPDX-License-Identifier: Apache-2.0
+
+android_app {
+    name: "OpenUICamera",
+    srcs: ["src/**/*.kt"],
+    resource_dirs: ["res"],
+    asset_dirs: ["assets"],
+    manifest: "AndroidManifest.xml",
+    platform_apis: true,
+    certificate: "platform",
+    product_specific: true,
+    privileged: true,
+    use_embedded_native_libs: true,
+    required: ["privapp_whitelist_org.openui.camera"],
+    aaptflags: [
+        "-0",
+        ".tflite",
+    ],
+    static_libs: [
+        "androidx.appcompat_appcompat",
+        "androidx.core_core-ktx",
+        "androidx.exifinterface_exifinterface",
+        "tensorflowlite_java",
+    ],
+    jni_libs: [
+        "libtensorflowlite_jni",
+    ],
+    optimize: {
+        enabled: false,
+    },
+}
+
+prebuilt_etc {
+    name: "privapp_whitelist_org.openui.camera",
+    product_specific: true,
+    sub_dir: "permissions",
+    src: "privapp-permissions-openui-camera.xml",
+    filename_from_src: true,
+}

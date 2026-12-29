@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OpenUI Camera</string>
+    <string name="mode_pro">PRO</string>
+    <string name="mode_night">NIGHT</string>
+    <string name="mode_portrait">PORTRAIT</string>
+    <string name="mode_photo">PHOTO</string>
+    <string name="mode_108mp">108 MP</string>
+    <string name="mode_video">VIDEO</string>
+    <string name="mode_slowmo">SLOW-MO</string>
+    <string name="mode_macro">MACRO</string>
+    <string name="lens_macro">Macro</string>
+    <string name="pro_iso">ISO</string>
+    <string name="pro_shutter">SHUTTER</string>
+    <string name="pro_wb">WB</string>
+    <string name="pro_focus">FOCUS</string>
+    <string name="pro_auto">AUTO</string>
+    <string name="pro_raw">RAW</string>
+    <string name="pro_jpg">JPG</string>
+    <string name="portrait_blur">Aperture</string>
+    <string name="video_4k">4K 30</string>
+    <string name="video_1080p60">FHD 60</string>
+    <string name="video_1080p">FHD 30</string>
+    <string name="video_slowmo">720p 120</string>
+    <string name="flash_soft_led">Soft LED (Auto/Shot)</string>
+    <string name="flash_torch">Flash Torch ON</string>
+    <string name="flash_soft_torch">Soft LED Torch ON</string>
+    <string name="flash_dual_torch">Dual Flash + Soft LED ON</string>
+    <string name="flash_strength">LED</string>
+    <string name="beauty_off">Retouch Off</string>
+    <string name="beauty_soft">Retouch Soft</string>
+    <string name="beauty_med">Retouch Med</string>
+    <string name="beauty_high">Retouch High</string>
+    <string name="capture_saved">Saved</string>
+    <string name="video_snapshot_desc">Take photo while recording</string>
+    <string name="capture_108mp_hint">Hold steady · 108 MP</string>
+    <string name="capture_night_hint">Hold steady · Night capture</string>
+    <string name="macro_hint">Macro · Focus 2–10 cm</string>
+    <string name="camera_permission_needed">Camera and microphone permissions are required.</string>
+    <string name="camera_error">Could not open camera</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Camera settings</string>
+    <string name="settings_section_watermark">Watermark</string>
+    <string name="settings_watermark_device">Device watermark</string>
+    <string name="settings_watermark_time">Date &amp; time watermark</string>
+    <string name="settings_watermark_custom_hint">Custom watermark text (optional)</string>
+    <string name="settings_section_video">Video</string>
+    <string name="settings_video_quality">Video resolution</string>
+    <string name="settings_video_hevc">High efficiency video (HEVC)</string>
+    <string name="settings_video_stab">Video stabilization (OIS + EIS)</string>
+    <string name="settings_section_general">General</string>
+    <string name="settings_image_profile">Image profile (NR &amp; Sharpness)</string>
+    <string name="settings_mirror_front">Mirror front camera photos</string>
+    <string name="settings_grid">Composition grid (3×3)</string>
+    <string name="settings_shutter_sound">Shutter sound</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cam_bg">#FF000000</color>
+    <color name="cam_pill_bg">#88181A1F</color>
+    <color name="cam_pill_stroke">#33FFFFFF</color>
+    <color name="cam_accent">#FFFFD60A</color>
+    <color name="cam_text_primary">#FFFFFFFF</color>
+    <color name="cam_text_secondary">#B3FFFFFF</color>
+    <color name="cam_record_red">#FFFF3B30</color>
+    <color name="cam_shutter_ring">#FFFFFFFF</color>
+</resources>

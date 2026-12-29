@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cámara</string>
+    <string name="mode_pro">PRO</string>
+    <string name="mode_night">NOCHE</string>
+    <string name="mode_portrait">RETRATO</string>
+    <string name="mode_photo">FOTO</string>
+    <string name="mode_108mp">108 MP</string>
+    <string name="mode_video">VÍDEO</string>
+    <string name="mode_slowmo">C. LENTA</string>
+    <string name="mode_macro">MACRO</string>
+    <string name="lens_macro">Macro</string>
+    <string name="pro_iso">ISO</string>
+    <string name="pro_shutter">OBTUR.</string>
+    <string name="pro_wb">WB</string>
+    <string name="pro_focus">ENFOQUE</string>
+    <string name="pro_auto">AUTO</string>
+    <string name="pro_raw">RAW</string>
+    <string name="pro_jpg">JPG</string>
+    <string name="portrait_blur">Apertura</string>
+    <string name="video_4k">4K 30</string>
+    <string name="video_1080p60">FHD 60</string>
+    <string name="video_1080p">FHD 30</string>
+    <string name="video_slowmo">720p 120</string>
+    <string name="flash_soft_led">Soft LED (Enfoque/Disparo)</string>
+    <string name="flash_torch">Flash fijo activado</string>
+    <string name="flash_soft_torch">Soft LED fijo activado</string>
+    <string name="flash_dual_torch">Flash + Soft LED fijos</string>
+    <string name="flash_strength">LED</string>
+    <string name="beauty_off">Retoque No</string>
+    <string name="beauty_soft">Retoque Suave</string>
+    <string name="beauty_med">Retoque Medio</string>
+    <string name="beauty_high">Retoque Alto</string>
+    <string name="capture_saved">Guardada</string>
+    <string name="video_snapshot_desc">Capturar foto durante el vídeo</string>
+    <string name="capture_108mp_hint">Mantén firme · 108 MP</string>
+    <string name="capture_night_hint">Mantén firme · Captura nocturna</string>
+    <string name="macro_hint">Macro · Acércate a 2–10 cm</string>
+    <string name="camera_permission_needed">Se necesitan permisos de cámara y micrófono.</string>
+    <string name="camera_error">No se pudo abrir la cámara</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes de cámara</string>
+    <string name="settings_section_watermark">Marca de agua</string>
+    <string name="settings_watermark_device">Marca de agua del dispositivo</string>
+    <string name="settings_watermark_time">Marca de agua de fecha y hora</string>
+    <string name="settings_watermark_custom_hint">Texto personalizado (opcional)</string>
+    <string name="settings_section_video">Vídeo</string>
+    <string name="settings_video_quality">Resolución de vídeo</string>
+    <string name="settings_video_hevc">Vídeo de alta eficiencia (HEVC)</string>
+    <string name="settings_video_stab">Estabilización de vídeo (OIS + EIS)</string>
+    <string name="settings_section_general">General</string>
+    <string name="settings_image_profile">Perfil de imagen (Ruido y nitidez)</string>
+    <string name="settings_mirror_front">Guardar selfies en espejo</string>
+    <string name="settings_grid">Cuadrícula de encuadre (3×3)</string>
+    <string name="settings_shutter_sound">Sonido del obturador</string>
+</resources>
