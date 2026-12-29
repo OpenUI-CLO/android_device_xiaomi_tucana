@@ -1,13 +1,18 @@
+// QRTR name service. Copy of device/linaro/dragonboard/shared/utils/qrtr
+// (ks-aosp.lnx.16.0.r1-rel, 7922660). Changes, marked "OpenUI" in the code:
+//   lib/qrtr.c: NEW_SERVER carries the sender's node and port (msm-4.14 drops it otherwise).
+// The module names are the upstream ones: dragonboard's are in its own soong_namespace, which this
+// product does not import. The library is static and has its own name so that /vendor/lib64/libqrtr.so
+// stays free for the QTI blob of that name, should a later blob need it.
+
 package {
     default_applicable_licenses: [
-        "device_linaro_dragonboard_qcom_qrtr_license",
+        "device_xiaomi_tucana_qrtr_license",
     ],
 }
 
-// Added automatically by a large-scale-change
-// See: http://go/android-license-faq
 license {
-    name: "device_linaro_dragonboard_qcom_qrtr_license",
+    name: "device_xiaomi_tucana_qrtr_license",
     visibility: [":__subpackages__"],
     license_kinds: [
         "SPDX-license-identifier-BSD",
@@ -17,19 +22,20 @@ license {
     ],
 }
 
-cc_library {
-    name: "libqrtr",
+cc_library_static {
+    name: "libqrtr_tucana",
     vendor: true,
     srcs: [
         "lib/logging.c",
         "lib/qrtr.c",
         "lib/qmi.c",
     ],
-    cflags: ["-fPIC"],
     export_include_dirs: ["lib"],
     local_include_dirs: ["src"],
 }
 
+// /vendor/bin/qrtr-ns: started by vendor.qrtr-ns in init.qcom.rc (device/qcom/common) as
+// "qrtr-ns -f"; labelled vendor_qrtr_exec by sepolicy_vndr (qva/vendor/common/file_contexts).
 cc_binary {
     name: "qrtr-ns",
     vendor: true,
@@ -45,17 +51,7 @@ cc_binary {
     local_include_dirs: ["lib"],
 }
 
-cc_binary {
-    name: "qrtr-cfg",
-    vendor: true,
-    srcs: [
-        "lib/logging.c",
-        "src/addr.c",
-        "src/cfg.c",
-    ],
-    local_include_dirs: ["lib"],
-}
-
+// Debug tool: lists the services the name service knows ("qrtr-lookup", from a root shell).
 cc_binary {
     name: "qrtr-lookup",
     vendor: true,

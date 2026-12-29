@@ -107,6 +107,16 @@ int qrtr_new_server(int sock, uint32_t service, uint16_t version, uint16_t insta
 	pkt.cmd = cpu_to_le32(QRTR_TYPE_NEW_SERVER);
 	pkt.server.service = cpu_to_le32(service);
 	pkt.server.instance = cpu_to_le32(instance << 8 | version);
+	/*
+	 * OpenUI: msm-4.14 looks up server.node of every NEW_SERVER sent to the
+	 * control port and drops the packet when that node is a remote one
+	 * (qrtr_sendmsg(), qrtr_must_forward() in net/qrtr/qrtr.c). Left at 0
+	 * it would name remote node 0 once such a node is up. Send our own
+	 * address, as the kernel QMI helpers do; qrtr-ns takes node and port
+	 * of local servers from the sender address anyway.
+	 */
+	pkt.server.node = cpu_to_le32(sq.sq_node);
+	pkt.server.port = cpu_to_le32(sq.sq_port);
 
 	return qrtr_sendto(sock, sq.sq_node, QRTR_PORT_CTRL, &pkt, sizeof(pkt));
 }
