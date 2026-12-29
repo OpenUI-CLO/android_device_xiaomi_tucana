@@ -1,0 +1,18 @@
+cc_library_shared {
+    name: "libpiex_tucana",
+    stem: "libpiex",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["piex_compat.cpp"],
+    whole_static_libs: ["libpiex"],
+    static_libs: [
+        "libbinary_parse",
+        "libimage_type_recognition",
+        "libtiff_directory",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
