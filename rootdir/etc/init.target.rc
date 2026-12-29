@@ -1,0 +1,348 @@
+# Device part of init, imported by init.qcom.rc as init.target.rc. mount_all runs here: without it
+# /data, /cache and persist would not be mounted.
+
+# schedtune groups (/dev/stune is mounted from the vendor cgroups.json before early-init). The
+# kernel allows the root plus 5 groups (BOOSTGROUPS_COUNT, kernel/sched/tune.c) and one level: a
+# sixth mkdir fails with ENOSPC. Colocation and sched_boost_no_override as CLO for sm6150.
+on early-init
+    mkdir /dev/stune/top-app
+    mkdir /dev/stune/foreground
+    mkdir /dev/stune/background
+    mkdir /dev/stune/rt
+    mkdir /dev/stune/audio-app
+    chown system system /dev/stune
+    chown system system /dev/stune/top-app
+    chown system system /dev/stune/foreground
+    chown system system /dev/stune/background
+    chown system system /dev/stune/rt
+    chown system system /dev/stune/audio-app
+    chown system system /dev/stune/tasks
+    chown system system /dev/stune/top-app/tasks
+    chown system system /dev/stune/foreground/tasks
+    chown system system /dev/stune/background/tasks
+    chown system system /dev/stune/rt/tasks
+    chown system system /dev/stune/audio-app/tasks
+    chown system system /dev/stune/cgroup.procs
+    chown system system /dev/stune/top-app/cgroup.procs
+    chown system system /dev/stune/foreground/cgroup.procs
+    chown system system /dev/stune/background/cgroup.procs
+    chown system system /dev/stune/rt/cgroup.procs
+    chown system system /dev/stune/audio-app/cgroup.procs
+    chmod 0664 /dev/stune/tasks
+    chmod 0664 /dev/stune/top-app/tasks
+    chmod 0664 /dev/stune/foreground/tasks
+    chmod 0664 /dev/stune/background/tasks
+    chmod 0664 /dev/stune/rt/tasks
+    chmod 0664 /dev/stune/audio-app/tasks
+    chmod 0664 /dev/stune/cgroup.procs
+    chmod 0664 /dev/stune/top-app/cgroup.procs
+    chmod 0664 /dev/stune/foreground/cgroup.procs
+    chmod 0664 /dev/stune/background/cgroup.procs
+    chmod 0664 /dev/stune/rt/cgroup.procs
+    chmod 0664 /dev/stune/audio-app/cgroup.procs
+    write /dev/stune/schedtune.colocate 0
+    write /dev/stune/background/schedtune.colocate 0
+    write /dev/stune/foreground/schedtune.colocate 0
+    write /dev/stune/top-app/schedtune.colocate 1
+    write /dev/stune/foreground/schedtune.sched_boost_no_override 1
+    write /dev/stune/top-app/schedtune.sched_boost_no_override 1
+    write /dev/stune/top-app/schedtune.prefer_idle 1
+
+on init
+    # The scripts of QTI and ro.frp.pst use /dev/block/bootdevice.
+    wait /dev/block/platform/soc/${ro.boot.bootdevice}
+    symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
+
+on fs
+    # Without a file: the default fstab, fstab.default (androidboot.fstab_suffix=default).
+    mount_all --early
+    # persist/data is for the listeners of qseecomd. restorecon_recursive, as CLO for sm6150, only
+    # changes the SELinux xattrs.
+    chown root system /mnt/vendor/persist
+    chmod 0771 /mnt/vendor/persist
+    restorecon_recursive /mnt/vendor/persist
+    mkdir /mnt/vendor/persist/data 0700 system system
+    mkdir /mnt/vendor/persist/bluetooth 0770 bluetooth bluetooth
+
+on late-fs
+    mount_all --late
+
+# zram, from the zram0 line of fstab.default. lz4 instead of the kernel default lzo, written before
+# swapon_all sets disksize: comp_algorithm returns EBUSY once the device is initialised. The trigger
+# is the one fs_mgr asks for (fs_mgr.cpp, ShouldSkipZramSetup); init-mmd-prop.rc sets the property at
+# sys.boot_completed=1.
+on property:mmd.enabled_aconfig=*
+    write /sys/block/zram0/comp_algorithm lz4
+    swapon_all /vendor/etc/fstab.default
+
+# restart_level = related on every subsystem, so that a crash of one of them restarts it and not the
+# phone (the kernel default is SYSTEM, subsystem_restart.c). subsysN is numbered in probe order, so
+# 0-8 are all written; a missing one only logs an error. In post-fs, before anything boots a
+# subsystem.
+on post-fs
+    write /sys/bus/msm_subsys/devices/subsys0/restart_level related
+    write /sys/bus/msm_subsys/devices/subsys1/restart_level related
+    write /sys/bus/msm_subsys/devices/subsys2/restart_level related
+    write /sys/bus/msm_subsys/devices/subsys3/restart_level related
+    write /sys/bus/msm_subsys/devices/subsys4/restart_level related
+    write /sys/bus/msm_subsys/devices/subsys5/restart_level related
+    write /sys/bus/msm_subsys/devices/subsys6/restart_level related
+    write /sys/bus/msm_subsys/devices/subsys7/restart_level related
+    write /sys/bus/msm_subsys/devices/subsys8/restart_level related
+
+# The CDSP boots only on request: up and with nothing using it, it keeps the SoC out of deep sleep.
+# Persistent properties load in post-fs-data, so with =1 it boots after qrtr-ns and pd-mapper.
+on property:persist.vendor.openui.boot_cdsp=1
+    write /sys/kernel/boot_cdsp/boot 1
+
+# Audio kernel modules, ADSP and FastRPC daemons, each behind a volatile switch. The gate below sets
+# the three audio switches in every normal boot.
+#   vendor.openui.audio_modules=1          modprobe of /vendor/lib/modules/modules.load
+#   vendor.openui.boot_adsp=1              boot the ADSP and start its adsprpcd; waits for the modules
+#   vendor.openui.sensorspd=1              also start the adsprpcd of the sensors PD
+#   persist.vendor.openui.audio_off=1      manual off switch: the gate does not set the three above
+#   persist.vendor.openui.audio_pending    brake of the gate: written by init, cleared by the user
+#   vendor.openui.audio_gate               what the gate read in this boot: pending, then audio_off
+#   vendor.openui.audio_skipped            1: this boot was skipped by the brake; 2: by audio_off
+#   persist.vendor.openui.cdsprpcd=1       start cdsprpcd (the CDSP: persist.vendor.openui.boot_cdsp)
+# sensorspd has to be set before boot_adsp. In a boot that the gate skipped they can be set by hand.
+# Loading the modules does not boot the ADSP: adsp_loader only creates /sys/kernel/boot_adsp/boot.
+# init does not stop an action when an exec fails, so audio_modules_loaded=1 means "modprobe ran",
+# not "every module loaded"; -s copies what modprobe says to the kernel log.
+# modprobe also reads /vendor/lib/modules/modules.options (ampgain_cap of the speaker amplifier);
+# the options of the kernel command line come later and win.
+on property:vendor.openui.audio_modules=1
+    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s --all=/vendor/lib/modules/modules.load
+    setprop vendor.openui.audio_modules_loaded 1
+
+# The gate. Every normal boot turns the audio on through the three switches above, after the "boot"
+# actions, when pd-mapper is already running. panic_on_oops is 1 and the kernel reboots after a
+# panic, so an oops in an audio probe would be a boot loop. The brake:
+#   - early-boot copies persist.vendor.openui.audio_pending and audio_off into
+#     vendor.openui.audio_gate, each one as 0 when it is not set: an "on property:x=0" trigger does
+#     not match a property that does not exist.
+#   - gate 00: audio_pending is set to 1 before any switch; init returns from that setprop after
+#     writing the file and syncing it. sys.boot_completed=1 sets it back to 0.
+#   - gate 10 or 11: the previous boot turned the audio on and did not reach boot_completed, for any
+#     reason. Nothing is turned on until the user runs
+#     "setprop persist.vendor.openui.audio_pending 0" and reboots. It is sticky on purpose: retrying
+#     alone would only make the boot loop slower.
+#   - gate 01: audio_off=1. Nothing is turned on and pending is not touched.
+#   - any other gate: no action matches and nothing is turned on.
+# In charger mode early-boot does not run. The brake only covers the boot: after boot_completed a
+# panic is an ordinary reboot.
+on early-boot
+    setprop vendor.openui.audio_gate ${persist.vendor.openui.audio_pending:-0}${persist.vendor.openui.audio_off:-0}
+
+# The ACDB switch of this boot. The audio HAL reads this copy: the kernel and the ADSP keep the
+# topologies that the ACDB loader registered until the phone reboots, also when the audio service
+# starts again. With a ro. property every HAL process of a boot takes the same decision, and a
+# change of persist.vendor.openui.audio_acdb only counts after a reboot.
+on early-boot
+    setprop ro.vendor.openui.audio_acdb_boot ${persist.vendor.openui.audio_acdb:-1}
+
+# Which part of the ACDB the kernel lets through in this boot, for debugging: full (default),
+# nothing, no_afe, no_adm, no_asm, no_custom, only_afe or only_adm. The HAL hands it to the kernel
+# (mixer control "OpenUI ACDB Cut") before it opens the loader. Like the switch, it only counts after
+# a reboot.
+on early-boot
+    setprop ro.vendor.openui.audio_acdb_cut_boot ${persist.vendor.openui.audio_acdb_cut:-full}
+
+# The speaker guard of the boots with the ACDB, in dB of attenuation for the speaker, the earpiece
+# and the wired headphones (0 to 60, default 0). The HAL takes anything else as 60. Like the switch,
+# it only counts after a reboot. Without the ACDB: persist.vendor.openui.spk_guard_db.
+on early-boot
+    setprop ro.vendor.openui.guard_acdb_spk_boot ${persist.vendor.openui.guard_acdb_spk_db:-0}
+    setprop ro.vendor.openui.guard_acdb_ear_boot ${persist.vendor.openui.guard_acdb_ear_db:-0}
+    setprop ro.vendor.openui.guard_acdb_hph_boot ${persist.vendor.openui.guard_acdb_hph_db:-0}
+
+# Which audio HAL the service loads. hw_get_module() looks at ro.hardware.audio.primary first; unset,
+# it ends in audio.primary.sm6150 (the real HAL), and "default" is the stub, which never touches the
+# card. The stub is chosen with persist.vendor.openui.audio_hal_stub=1, and when this boot does not
+# turn the audio on (brake or audio_off): the real HAL would wait 40 s for a card that does not come.
+# Event triggers of early-boot: the property has to be there before "boot" starts the hal class. It
+# is a ro. property, so a second setprop only logs an error.
+on early-boot && property:persist.vendor.openui.audio_hal_stub=1
+    setprop ro.hardware.audio.primary default
+
+on early-boot && property:persist.vendor.openui.audio_pending=1
+    setprop ro.hardware.audio.primary default
+
+on early-boot && property:persist.vendor.openui.audio_off=1
+    setprop ro.hardware.audio.primary default
+
+on property:vendor.openui.audio_gate=00
+    setprop persist.vendor.openui.audio_pending 1
+    setprop vendor.openui.sensorspd 1
+    setprop vendor.openui.audio_modules 1
+    setprop vendor.openui.boot_adsp 1
+
+on property:sys.boot_completed=1 && property:vendor.openui.audio_gate=00
+    setprop persist.vendor.openui.audio_pending 0
+
+on property:vendor.openui.audio_gate=10
+    setprop vendor.openui.audio_skipped 1
+
+on property:vendor.openui.audio_gate=11
+    setprop vendor.openui.audio_skipped 1
+
+on property:vendor.openui.audio_gate=01
+    setprop vendor.openui.audio_skipped 2
+
+# The daemon of the sensors PD. Without it the PD does not finish its initialization, and its
+# watchdog takes the ADSP down 40 s after the reset. This action is written before the one that boots
+# the ADSP on purpose: init runs the actions of a property change in file order, so the daemon is
+# already there when the ADSP leaves reset.
+on property:vendor.openui.sensorspd=1 && property:vendor.openui.boot_adsp=1 && property:vendor.openui.audio_modules_loaded=1
+    start vendor.adsprpcd_sensorspd
+
+on property:vendor.openui.boot_adsp=1 && property:vendor.openui.audio_modules_loaded=1
+    write /sys/kernel/boot_adsp/boot 1
+    start vendor.adsprpcd
+    start vendor.adsprpcd_audiopd
+
+on property:persist.vendor.openui.cdsprpcd=1
+    start vendor.cdsprpcd
+
+# FastRPC daemons, stock blobs (proprietary-files.txt). They serve the requests of their DSP (files of
+# /vendor/dsp, the dynamic libraries of its protection domains). Users and groups as in the stock rc
+# files, but disabled: only the actions above start them, because a daemon whose DSP is down only
+# keeps retrying. "sensorspd" attaches to the static sensors PD, which reads and writes its registry
+# through the daemon. persist/sensors already belongs to system: no chown here.
+service vendor.adsprpcd /vendor/bin/adsprpcd
+    class main
+    user system
+    group media
+    disabled
+
+service vendor.adsprpcd_audiopd /vendor/bin/adsprpcd audiopd
+    class main
+    user media
+    group media
+    disabled
+
+service vendor.adsprpcd_sensorspd /vendor/bin/adsprpcd sensorspd
+    class core
+    user system
+    group system
+    disabled
+
+service vendor.cdsprpcd /vendor/bin/cdsprpcd
+    class main
+    user system
+    group system
+    disabled
+
+# IPA, as CLO for sm6150. The write queues the load of ipa_fws and then ipa3_post_init, which wakes
+# ipacm. It needs the firmware in /vendor/firmware: without it the PIL fails and ipa_assert() calls
+# BUG().
+on post-fs
+    # RLIMIT_MEMLOCK of 64 MB, as CLO.
+    setrlimit 8 67108864 67108864
+    write /dev/ipa 1
+    chown system system /dev/ir_spi
+    chmod 0660 /dev/ir_spi
+    chown system system /sys/devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/card0-DSI-1/disp_param
+    chmod 0664 /sys/devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/card0-DSI-1/disp_param
+    chown system system /sys/devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/card0-DSI-1/doze_backlight
+    chmod 0664 /sys/devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/card0-DSI-1/doze_backlight
+    chown system system /sys/devices/virtual/touch/touch_dev/palm_sensor
+    chmod 0660 /sys/devices/virtual/touch/touch_dev/palm_sensor
+    chown system system /dev/goodix_fp
+    chmod 0660 /dev/goodix_fp
+    chown system system /dev/xiaomi-touch
+    chmod 0660 /dev/xiaomi-touch
+    chown system system /sys/devices/platform/soc/soc:fingerprint_fpc/irq
+    chown system system /sys/devices/platform/soc/soc:fingerprint_fpc/hw_reset
+    chown system system /sys/devices/platform/soc/soc:fingerprint_fpc/wakeup_enable
+    chown system system /sys/devices/platform/soc/soc:fingerprint_fpc/clk_enable
+    chown system system /sys/devices/platform/soc/soc:fingerprint_fpc/device_prepare
+    chown system system /sys/devices/platform/soc/soc:fingerprint_fpc/regulator_enable
+    chown system system /sys/devices/platform/soc/soc:fingerprint_fpc/request_vreg
+    chown system system /sys/devices/platform/soc/soc:fingerprint_fpc/pinctl_set
+    chown system system /sys/devices/platform/soc/soc:fingerprint_fpc/finger_irq
+    chown system system /sys/devices/platform/soc/soc:fingerprint_fpc/handle_wakelock
+
+on post-fs-data
+    # Logs of ipacm.
+    mkdir /data/vendor/ipa 0770 radio radio
+    mkdir /data/vendor/nfc 0770 nfc nfc
+    mkdir /data/vendor/goodix 0770 system system
+    mkdir /data/vendor/fpc 0770 system system
+    mkdir /data/vendor/wifi 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
+
+on property:init.svc.vendor.rmtfs=running
+    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules wlan
+
+# Override legacy HIDL wpa_supplicant from init.qcom.rc with AOSP AIDL ISupplicant service.
+service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
+    -O/data/vendor/wifi/wpa/sockets -puse_p2p_group_interface=1 \
+    -g@android:wpa_wlan0
+    override
+    interface aidl android.hardware.wifi.supplicant.ISupplicant/default
+    interface aidl vendor.qti.hardware.wifi.supplicant.ISupplicantVendor/default
+    class main
+    socket wpa_wlan0 dgram 660 wifi wifi
+    user root
+    disabled
+    oneshot
+
+on charger
+    start vendor.hvdcp_opti
+    start vendor.batterysecret
+
+on property:sys.boot_completed=1
+    start vendor.batterysecret
+
+on property:persist.sys.openui.unverified_fast_charge=1
+    write /sys/class/power_supply/battery/unverified_full_current 1
+
+on property:persist.sys.openui.unverified_fast_charge=0
+    write /sys/class/power_supply/battery/unverified_full_current 0
+
+# Older builds kept the torch state in persistent properties: clear it once.
+on property:sys.boot_completed=1 && property:persist.sys.openui.flash_normal_on=0
+    setprop persist.sys.openui.flash_soft ""
+    setprop persist.sys.openui.flash_normal_val ""
+    setprop persist.sys.openui.flash_normal_on ""
+
+on property:sys.openui.flash_soft=*
+    write /sys/class/leds/softlight_torch_0/brightness ${sys.openui.flash_soft}
+    write /sys/class/leds/softlight_torch_1/brightness ${sys.openui.flash_soft}
+
+on property:sys.openui.flash_normal_val=*
+    write /sys/class/leds/led:torch_0/brightness ${sys.openui.flash_normal_val}
+    write /sys/class/leds/led:torch_1/brightness ${sys.openui.flash_normal_val}
+    write /sys/class/leds/led:switch_2/brightness 1
+
+on property:sys.openui.flash_normal_on=0
+    write /sys/class/leds/led:switch_2/brightness 0
+    write /sys/class/leds/led:torch_0/brightness 0
+    write /sys/class/leds/led:torch_1/brightness 0
+
+# QG + USB-PD / PPS fast charging via hvdcp_opti.
+service vendor.hvdcp_opti /vendor/bin/hvdcp_opti
+    class main
+    user root
+    group system wakelock
+    capabilities BLOCK_SUSPEND WAKE_ALARM
+
+# Xiaomi 30 W PPS UVDM charger verification daemon.
+service vendor.batterysecret /vendor/bin/batterysecret
+    class late_start
+    user root
+    group system wakelock
+    disabled
+
+# configstore, stopped. base_vendor.mk installs it because of the launch API level (28), but it is
+# only in FCM 4: with target-level 5 it cannot be in the manifest, and without it the service aborts
+# when it registers. This definition is read before the one in /vendor/etc/init, which init ignores.
+# SurfaceFlinger uses the ro.surface_flinger.* properties.
+service vendor.configstore-hal /vendor/bin/hw/android.hardware.configstore@1.1-service
+    override
+    class hal
+    user system
+    group system
+    disabled
