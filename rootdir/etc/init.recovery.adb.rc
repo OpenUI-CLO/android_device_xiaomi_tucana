@@ -1,0 +1,9 @@
+# Debug builds: adb in the recovery from the start. The AOSP recovery also enables it, but after
+# starting the display: if minui or DRM crash there would be neither screen nor adb. In user builds
+# the condition is false.
+on boot && property:ro.debuggable=1
+    setprop sys.usb.config adb
+
+# The init.rc of the recovery does not mount pstore, which has the console of the last boot.
+on init && property:ro.debuggable=1
+    mount pstore pstore /sys/fs/pstore nodev noexec nosuid
