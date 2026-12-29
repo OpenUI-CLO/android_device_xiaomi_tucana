@@ -1,0 +1,10 @@
+# Options passed by /vendor/bin/modprobe to vendor kernel modules. Installed as
+# /vendor/lib/modules/modules.options by BOARD_VENDOR_KERNEL_MODULES_OPTIONS_FILE.
+#
+# snd_soc_tfa98xx ampgain_cap=255: full container gain (AMPGAIN=190) and dynamic
+# boost converter (DCA=1) for the TFA9874 speaker amplifier, protected by ADSP
+# TFADSP with live PRI_MI2S_TX VI feedback and factory MTP Re25. The audio HAL
+# enforces a fail-safe attenuation whenever ACDB full calibration or live VI
+# feedback is inactive (allowing cap > 31 only while VI feedback is running).
+# A snd_soc_tfa98xx.ampgain_cap=N on the kernel command line still overrides this.
+options snd_soc_tfa98xx ampgain_cap=255
