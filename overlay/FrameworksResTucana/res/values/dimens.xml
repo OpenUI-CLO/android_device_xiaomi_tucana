@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Corner radii of the panel of tucana, as in stock. -->
+    <dimen name="rounded_corner_radius_top">102px</dimen>
+    <dimen name="rounded_corner_radius_bottom">102px</dimen>
+    <!-- Smallest side margin of the content of the status bar and of the keyguard. With 0dp (AOSP)
+         the clock and the battery fall under the curve of the corners. 19dp, as in stock. -->
+    <dimen name="rounded_corner_content_padding">19dp</dimen>
+    <!-- Corner radius of dialogs and sheets. -->
+    <dimen name="config_dialogCornerRadius">28dp</dimen>
+</resources>

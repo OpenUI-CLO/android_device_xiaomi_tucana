@@ -1,0 +1,5 @@
+// framework-res overlay for tucana: cutout, corners and auto-brightness.
+runtime_resource_overlay {
+    name: "FrameworksResTucana",
+    vendor: true,
+}
