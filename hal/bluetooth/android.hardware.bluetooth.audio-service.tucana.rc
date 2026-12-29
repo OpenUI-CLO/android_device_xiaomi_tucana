@@ -1,0 +1,11 @@
+# Only for boots on the stub audio HAL (ro.hardware.audio.primary=default): the stub does not
+# register IBluetoothAudioProviderFactory, which the manifest always declares.
+service vendor.bluetooth-audio-tucana /vendor/bin/hw/android.hardware.bluetooth.audio-service.tucana
+    class hal
+    user audioserver
+    group audio
+    disabled
+    task_profiles ProcessCapacityHigh HighPerformance
+
+on property:ro.hardware.audio.primary=default
+    start vendor.bluetooth-audio-tucana
