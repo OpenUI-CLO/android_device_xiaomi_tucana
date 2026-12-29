@@ -1,0 +1,13 @@
+# Recovery of tucana (format userdata and metadata, adb sideload).
+/dev/block/by-name/system               /system              ext4   ro,barrier=1                                               wait,avb
+/dev/block/by-name/vendor               /vendor              ext4   ro,barrier=1                                               wait,avb
+/dev/block/by-name/metadata             /metadata            ext4   noatime,nosuid,nodev,discard                               wait,check,formattable
+# /data as in fstab.default. The recovery does not mount it: it has neither vold nor keymaster. With
+# this line a wipe leaves what vold expects: format_volume only runs wipe_block_device because of
+# keydirectory= (roots.cpp), and wipe_data also erases /metadata. In the next boot fs_mgr asks vold
+# for encryptFstab with shouldFormat.
+/dev/block/by-name/userdata             /data                f2fs   noatime,nosuid,nodev,discard                               wait,check,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized+wrappedkey_v0,metadata_encryption=aes-256-xts:wrappedkey_v0,keydirectory=/metadata/vold/metadata_encryption
+/dev/block/by-name/cache                /cache               ext4   noatime,nosuid,nodev,barrier=1,data=ordered                wait,check
+/dev/block/by-name/boot                 /boot                emmc   defaults                                                   defaults
+/dev/block/by-name/recovery             /recovery            emmc   defaults                                                   defaults
+/dev/block/by-name/misc                 /misc                emmc   defaults                                                   defaults
