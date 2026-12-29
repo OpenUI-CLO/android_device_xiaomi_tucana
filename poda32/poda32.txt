@@ -1,0 +1,29 @@
+32-bit pruning of the vendor partition.
+
+tucana keeps running 32-bit apps (abilist32 = armeabi-v7a,armeabi, zygote64_32):
+/system/lib stays whole, and /vendor/lib keeps what a 32-bit app can load from the
+vendor partition, Adreno (EGL, GLES, Vulkan) and the gralloc mappers 3.0 and 4.0 with
+their dependencies.
+
+Taken out, because no 32-bit process uses them:
+- the OMX service (TARGET_SUPPORTS_OMX_SERVICE := false) and QTI's OMX core
+  (libstagefrighthw, libOmxCore, libmm-omxcore): Codec2 does the media work;
+- CAS 1.2 (android.hardware.cas@1.2-service, 32-bit) and the clearkey plugins of
+  mediacas and mediadrm: no CAS on this phone (broadcast TV only), and no DRM HAL
+  that would load clearkey;
+- AOSP's libreference-ril (32 and 64) and the 32-bit libril: qcrild and the RIL of MIUI
+  are 64-bit (libril:64);
+- the 32-bit copies of the display HAL libraries hwcomposer.qcom and
+  libdisplayconfig.qti (the composer service is 64-bit) and the legacy libhardware modules
+  local_time.default, power.default and vibrator.default (both bitnesses: nothing
+  loads them); gralloc.default stays in 64 bits only;
+- the 32-bit copies of the audio libraries (HIDL implementations, audio.primary.*,
+  r_submix, libsndmonitor, the soundfx libraries, libaudiopreprocessing and
+  android.hidl.memory@1.0-impl): the audio service is 64-bit.
+
+Kept in /vendor/lib: Adreno (egl/, libgsl, libadreno_utils, libllvm-glnext,
+libadreno_app_profiles, hw/vulkan.adreno), hw/gralloc.qcom (the 32-bit Adreno opens it
+with hw_get_module("gralloc"), a dlopen that a NEEDED check does not see),
+hw/android.hardware.graphics.mapper@3.0 and @4.0-impl-qti-display, and what they need (gralloc, qdMetaData, mapper interfaces,
+libbase, libc++, libcutils, libutils, libhidlbase, libhardware, libion, libz), the
+rfsa/ files of the ADSP and the kernel modules.
