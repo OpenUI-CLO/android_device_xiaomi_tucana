@@ -8,13 +8,11 @@
 vendor/lib64/libsdedrm.so
 
 # GPU (DV29): Adreno V@0502.0, GL y Vulkan, en 64 y 32 bits. Lo minimo para SurfaceFlinger y las apps:
-# fuera libllvm-qcom, libCB, OpenCL y RenderScript (C2D va con el video, mas abajo).
+# fuera libllvm-qcom, libCB, q3dtools (perfilador), OpenCL y RenderScript (C2D va con el video, mas abajo).
 vendor/lib64/egl/libEGL_adreno.so;SYMLINK=vendor/lib64/libEGL_adreno.so
 vendor/lib64/egl/libGLESv2_adreno.so;SYMLINK=vendor/lib64/libGLESv2_adreno.so
 vendor/lib64/egl/libGLESv1_CM_adreno.so
 vendor/lib64/egl/eglSubDriverAndroid.so
-vendor/lib64/egl/libq3dtools_adreno.so;SYMLINK=vendor/lib64/libq3dtools_adreno.so
-vendor/lib64/egl/libq3dtools_esx.so
 vendor/lib64/libgsl.so
 vendor/lib64/libadreno_utils.so
 vendor/lib64/libllvm-glnext.so
@@ -24,8 +22,6 @@ vendor/lib/egl/libEGL_adreno.so;SYMLINK=vendor/lib/libEGL_adreno.so
 vendor/lib/egl/libGLESv2_adreno.so;SYMLINK=vendor/lib/libGLESv2_adreno.so
 vendor/lib/egl/libGLESv1_CM_adreno.so
 vendor/lib/egl/eglSubDriverAndroid.so
-vendor/lib/egl/libq3dtools_adreno.so;SYMLINK=vendor/lib/libq3dtools_adreno.so
-vendor/lib/egl/libq3dtools_esx.so
 vendor/lib/libgsl.so
 vendor/lib/libadreno_utils.so
 vendor/lib/libllvm-glnext.so
@@ -231,9 +227,7 @@ vendor/lib/libsn100u_fw.so:vendor/lib64/libsn100u_fw.so
 # from source in device/xiaomi/tucana/hal/fingerprint/{goodix_fod,fpc_fod} talking directly
 # to the signed gftuc/fpctuc TrustZone TAs via libQSEEComAPI.
 
-# QMI & IPC Router security (64-bit, MIUI R V13.0.2.0.RFDMIXM)
-vendor/bin/irsc_util
-vendor/etc/sec_config
+# QMI (64-bit, MIUI R V13.0.2.0.RFDMIXM)
 vendor/lib64/libdsutils.so
 vendor/lib64/libidl.so
 vendor/lib64/libmdmdetect.so
