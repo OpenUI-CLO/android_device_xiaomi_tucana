@@ -266,6 +266,7 @@ PRODUCT_VENDOR_PROPERTIES += \
 PRODUCT_PACKAGES += \
     Dialer \
     Stk \
+    CarrierConfigOverlayTucana \
     libjson:64 \
     libril:64 \
     extphonelib \
