@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
 <config>
+    <allow-in-power-save package="com.qti.dpmserviceapp" />
     <allow-in-power-save package="com.qualcomm.qcrilmsgtunnel" />
     <allow-in-power-save package="com.qualcomm.qti.radioconfiginterface" />
     <allow-in-power-save package="com.qualcomm.qti.telephonyservice" />
 
+    <hidden-api-whitelisted-app package="com.qti.dpmserviceapp" />
     <hidden-api-whitelisted-app package="com.qualcomm.qcrilmsgtunnel" />
     <hidden-api-whitelisted-app package="com.qualcomm.qti.radioconfiginterface" />
     <hidden-api-whitelisted-app package="com.qualcomm.qti.telephonyservice" />
