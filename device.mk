@@ -55,6 +55,11 @@ PRODUCT_SYSTEM_PROPERTIES += \
     persist.sys.sf.disable_blurs=0 \
     debug.renderengine.blur_algorithm=kawase2
 
+# The background dexopt keeps SystemUI fully compiled (PRODUCT_DEXPREOPT_SPEED_APPS in
+# openui_tucana.mk) instead of recompiling it with a profile.
+PRODUCT_SYSTEM_PROPERTIES += \
+    dalvik.vm.systemuicompilerfilter=speed
+
 # Heap of a phone with 6 GB: the values of phone-xhdpi-6144-dalvik-heap.mk. Set with "=" to win over
 # the ones of a 1 GB phone that device/qcom/qssi/common64.mk inherits, which are set with "?=".
 PRODUCT_VENDOR_PROPERTIES += \
