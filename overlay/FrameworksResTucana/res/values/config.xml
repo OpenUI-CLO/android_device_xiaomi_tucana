@@ -3,6 +3,9 @@
     <!-- Cutout of tucana: path of stock, in pixels (without @dp), 146x72. -->
     <string name="config_mainBuiltInDisplayCutout" translatable="false">M73,72 C34.5904014,71.9994844 10.2575195,71.9993984 0.00135404332,71.9997422 C-10.2556836,72.0000859 -34.5894683,72.0001719 -73,72 L-73,0 L73,0 L73,72 Z</string>
 
+    <!-- OpenUI continuous squircle adaptive icon mask. -->
+    <string name="config_icon_mask" translatable="false">M 50,0 C 10,0 0,10 0,50 0,90 10,100 50,100 90,100 100,90 100,50 100,10 90,0 50,0 Z</string>
+
     <!-- Auto-brightness backed by tcs3701 ambient light sensor (hal/sensors). -->
     <bool name="config_automatic_brightness_available">true</bool>
     <integer-array name="config_autoBrightnessLevels">
