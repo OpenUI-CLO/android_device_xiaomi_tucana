@@ -38,5 +38,8 @@ PRODUCT_MANUFACTURER := Xiaomi
 # setprop persist.device_config.runtime_native_boot.force_disable_uffd_gc true, and reboot.
 PRODUCT_ENABLE_UFFD_GC := true
 
+# SystemUI ships no profile, and without one dexpreopt only verifies it: compile it.
+PRODUCT_DEXPREOPT_SPEED_APPS += SystemUI
+
 # With API 28 a 4.14 kernel is not checked at boot: let check_vintf check it at build time.
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := true
