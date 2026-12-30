@@ -357,6 +357,10 @@ PRODUCT_VENDOR_PROPERTIES += \
 PRODUCT_PACKAGES += \
     FrameworksResTucana
 
+# Settings overlay: three vibration intensity levels.
+PRODUCT_PACKAGES += \
+    SettingsOverlayTucana
+
 # ipacm comes in as a dependency, but its IPACM_cfg.xml does not (ipacm_vendor_product.mk is not
 # inherited).
 PRODUCT_PACKAGES += \

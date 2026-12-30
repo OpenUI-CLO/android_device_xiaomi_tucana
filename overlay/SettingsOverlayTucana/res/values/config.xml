@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sliders with the low, medium and high levels of the vibrator, not toggles. -->
+    <integer name="config_vibration_supported_intensity_levels">3</integer>
+</resources>

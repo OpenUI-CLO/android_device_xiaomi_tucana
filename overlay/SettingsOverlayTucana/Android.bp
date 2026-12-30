@@ -1,0 +1,5 @@
+// Settings RRO overlay for tucana (vibration intensity levels).
+runtime_resource_overlay {
+    name: "SettingsOverlayTucana",
+    vendor: true,
+}
