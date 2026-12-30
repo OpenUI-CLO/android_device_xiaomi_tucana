@@ -8,7 +8,7 @@
 vendor/lib64/libsdedrm.so
 
 # GPU (DV29): Adreno V@0502.0, GL y Vulkan, en 64 y 32 bits. Lo minimo para SurfaceFlinger y las apps:
-# fuera libllvm-qcom, libCB, C2D, OpenCL y RenderScript.
+# fuera libllvm-qcom, libCB, OpenCL y RenderScript (C2D va con el video, mas abajo).
 vendor/lib64/egl/libEGL_adreno.so;SYMLINK=vendor/lib64/libEGL_adreno.so
 vendor/lib64/egl/libGLESv2_adreno.so;SYMLINK=vendor/lib64/libGLESv2_adreno.so
 vendor/lib64/egl/libGLESv1_CM_adreno.so
@@ -216,9 +216,12 @@ vendor/etc/sensors/config/vl53l1_tof_0.json
 #   liblog y libc++, todos del vendor de A16; con nm, ningun simbolo sin resolver.
 # - libC2D2: la conversion de color por la GPU (C2D), que libqcodec2 abre con dlopen junto a libadreno_utils (ya
 #   arriba); sin ella el blob sigue con "c2d disabled" y sin conversion RGBA->YUV por hardware (grabar la pantalla).
-#   Solo pide libgsl (arriba) y bibliotecas de A16; no abre nada con dlopen.
+#   Solo pide libgsl (arriba) y bibliotecas de A16.
+# - libc2d30_bltlib: el motor que libC2D2 abre con dlopen. Sin ella no hay C2D: los codificadores fallan con
+#   "color conversion failed" y las grabaciones de pantalla salen vacias.
 vendor/lib64/libqcodec2.so
 vendor/lib64/libC2D2.so
+vendor/lib64/libc2d30_bltlib.so
 
 # NFC SN100U signed controller firmware (ELF64 data container, zero NEEDED; stored under
 # vendor/lib/ in stock MIUI, installed to /vendor/lib64/ for the 64-bit open-source NFC HAL).
