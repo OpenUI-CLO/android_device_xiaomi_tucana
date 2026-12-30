@@ -55,6 +55,15 @@ PRODUCT_SYSTEM_PROPERTIES += \
     persist.sys.sf.disable_blurs=0 \
     debug.renderengine.blur_algorithm=kawase2
 
+# Time SurfaceFlinger has to compose a frame. By default it is a single vsync for its own work and
+# the GPU's, and a frame with blur does not fit: while the GPU composes, start 27.6 ms before.
+PRODUCT_SYSTEM_PROPERTIES += \
+    debug.sf.use_phase_offsets_as_durations=1 \
+    debug.sf.early.sf.duration=27600000 \
+    debug.sf.early.app.duration=16600000 \
+    debug.sf.earlyGl.sf.duration=27600000 \
+    debug.sf.earlyGl.app.duration=16600000
+
 # persist.backup.ntpServer (device/qcom/qssi/common64.mk) is a system property read by
 # system_server. From vendor/build.prop vendor_init cannot set it (default_prop, neverallow outside
 # init), and vendor cannot label a name that is not of vendor.
