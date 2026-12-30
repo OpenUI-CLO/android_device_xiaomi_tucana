@@ -51,4 +51,17 @@
     <bool name="config_screen_off_udfps_enabled">true</bool>
     <bool name="config_screen_off_udfps_default_on">true</bool>
     <string name="config_dozeUdfpsLongPressSensorType" translatable="false">org.openui.sensor.udfps_long_press</string>
+
+    <!-- Telephony, Dual-SIM (DSDS), VoLTE/ViLTE/VoWiFi and QTI IWLAN -->
+    <bool name="config_suspendWhenScreenOffDueToProximity">true</bool>
+    <bool name="skip_restoring_network_selection" translatable="false">true</bool>
+    <bool name="config_switch_phone_on_voice_reg_state_change">false</bool>
+    <bool name="config_hotswapCapable">true</bool>
+    <integer name="config_num_physical_slots">2</integer>
+    <string-array name="radioAttributes" translatable="false">
+        <item>1,1</item>
+        <item>0,1</item>
+        <item>7,1</item>
+        <item>9,1</item>
+    </string-array>
 </resources>

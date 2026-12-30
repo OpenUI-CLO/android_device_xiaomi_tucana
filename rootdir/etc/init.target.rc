@@ -273,6 +273,13 @@ on post-fs-data
     mkdir /data/vendor/wifi/wpa 0770 wifi wifi
     mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
 
+on boot
+    # Enable Dual-SIM QCRIL and QTI data daemons (marked disabled in stock rc files).
+    enable vendor.qcrild
+    enable vendor.qcrild2
+    enable vendor.dataqti
+    enable vendor.dataadpl
+
 on property:init.svc.vendor.rmtfs=running
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules wlan
 

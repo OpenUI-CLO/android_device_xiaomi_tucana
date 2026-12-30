@@ -259,15 +259,59 @@ PRODUCT_VENDOR_PROPERTIES += \
     ro.opengles.version=196610 \
     debug.renderengine.backend=skiaglthreaded
 
-# Shared libraries of QTI. SystemUI, Settings and
+# Telephony, RIL, CNE, DPM and IMS (dual SIM QCRIL, VoLTE, VoWiFi, ViLTE). SystemUI, Settings and
 # TeleService ask for com.qti.extphone.extphonelib, and TeleService and Telecom for ims-ext-common,
 # as a mandatory uses-library; device/qcom/common/base.mk, the only one that adds them, is not
 # inherited.
 PRODUCT_PACKAGES += \
+    Dialer \
+    Stk \
+    libjson:64 \
+    libril:64 \
     extphonelib \
+    extphonelib-product \
     extphonelib.xml \
+    extphonelib_product.xml \
     ims-ext-common \
-    ims_ext_common.xml
+    ims_ext_common.xml \
+    qti-telephony-hidl-wrapper \
+    qti-telephony-hidl-wrapper-prd \
+    qti_telephony_hidl_wrapper.xml \
+    qti_telephony_hidl_wrapper_prd.xml \
+    qti-telephony-utils \
+    qti-telephony-utils-prd \
+    qti_telephony_utils.xml \
+    qti_telephony_utils_prd.xml \
+    telephony-ext
+
+PRODUCT_BOOT_JARS += \
+    telephony-ext
+
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/permissions/privapp-permissions-qti.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/privapp-permissions-qti.xml \
+    $(LOCAL_PATH)/configs/permissions/qti_whitelist.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/sysconfig/qti_whitelist.xml \
+    frameworks/native/data/etc/android.hardware.telephony.cdma.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.cdma.xml \
+    frameworks/native/data/etc/android.hardware.telephony.gsm.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.gsm.xml
+
+PRODUCT_VENDOR_PROPERTIES += \
+    persist.radio.multisim.config=dsds \
+    persist.vendor.data.mode=concurrent \
+    persist.vendor.radio.apm_sim_not_pwdn=1 \
+    persist.vendor.radio.custom_ecc=1 \
+    persist.vendor.radio.data_con_rprt=1 \
+    persist.vendor.radio.data_ltd_sys_ind=1 \
+    persist.vendor.radio.dynamic_sar=1 \
+    persist.vendor.radio.enableadvancedscan=true \
+    persist.vendor.radio.force_ltd_sys_ind=1 \
+    persist.vendor.radio.force_on_dc=true \
+    persist.vendor.radio.manual_nw_rej_ct=1 \
+    persist.vendor.radio.procedure_bytes=SKIP \
+    persist.vendor.radio.rat_on=combine \
+    persist.vendor.radio.report_codec=1 \
+    persist.vendor.radio.sib16_support=1 \
+    ro.telephony.default_cdma_sub=0 \
+    ro.telephony.default_network=22,22 \
+    telephony.lteOnCdmaDevice=1
 
 # framework-res overlay: cutout and corner radii of tucana, as in stock for the same panel, and the
 # auto-brightness curve for the tcs3701 light sensor. Static RRO in /vendor/overlay.
