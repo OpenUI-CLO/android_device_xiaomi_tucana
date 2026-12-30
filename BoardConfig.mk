@@ -141,10 +141,6 @@ BOARD_KERNEL_CMDLINE += printk.devkmsg=on
 # Everything goes to the consoles: init.qcom.sh lowers console_loglevel to 4 in late_start, and the
 # pstore console would lose the INFO lines of init. There is no serial console to slow down.
 BOARD_KERNEL_CMDLINE += ignore_loglevel
-# bpfloader rc without reboot_on_failure (Connectivity fork), kept as a safety net: a bpfloader
-# failure lets the boot go on with adb instead of a reboot loop (V12). Programs load since kernel
-# step 24.
-$(call soong_config_set_bool,openui,bpfloader_no_reboot,true)
 endif
 
 # Static partitions. product and system_ext live inside system.
