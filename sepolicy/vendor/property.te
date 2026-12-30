@@ -1,0 +1,5 @@
+# Whether the fast charging switch for unverified batteries applies: set by the health HAL, read by
+# Settings.
+vendor_restricted_prop(vendor_openui_battery_prop)
+
+get_prop(system_app, vendor_openui_battery_prop)

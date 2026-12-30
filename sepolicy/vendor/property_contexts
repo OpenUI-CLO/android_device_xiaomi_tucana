@@ -20,3 +20,6 @@ persist.vendor.openui.display.               u:object_r:vendor_openui_displayfea
 # Fingerprint vendor properties read/set by Goodix and FPC optical modules.
 persist.vendor.sys.fp.                       u:object_r:vendor_openui_fp_prop:s0
 persist.vendor.fpc.                          u:object_r:vendor_openui_fp_prop:s0
+
+# Whether the fast charging switch for unverified batteries applies, for Settings.
+vendor.openui.battery.unverified_fast_charge u:object_r:vendor_openui_battery_prop:s0 exact bool

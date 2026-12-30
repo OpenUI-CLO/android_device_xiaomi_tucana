@@ -17,6 +17,7 @@
 #include <android-base/file.h>
 #include <android-base/logging.h>
 #include <android-base/parseint.h>
+#include <android-base/properties.h>
 #include <android-base/strings.h>
 #include <android/binder_interface_utils.h>
 #include <fcntl.h>
@@ -56,6 +57,10 @@ constexpr const char* kCpChargingEnabledPath =
         "/sys/class/power_supply/bq2597x-standalone/charging_enabled";
 constexpr const char* kUfsHealthDir = "/sys/devices/platform/soc/1d84000.ufshc/health_descriptor/";
 constexpr const char* kDiskStatPath = "/sys/block/sda/stat";
+constexpr const char* kBatteryAuthenticPath = "/sys/class/power_supply/bms/authentic";
+constexpr const char* kUnverifiedFullCurrentPath =
+        "/sys/class/power_supply/battery/unverified_full_current";
+constexpr const char* kUnverifiedFastChargeProp = "vendor.openui.battery.unverified_fast_charge";
 
 bool readIntFile(const char* path, int32_t* out) {
     std::string raw;
@@ -101,8 +106,14 @@ bool readHexByte(const std::string& path, int32_t* out) {
 
 class TucanaHealth : public Health {
   public:
-    TucanaHealth(std::string_view instance_name, std::unique_ptr<struct healthd_config>&& config)
-        : Health(instance_name, std::move(config)) {}
+    TucanaHealth(std::string_view instance_name, std::unique_ptr<struct healthd_config>&& config,
+                 bool charger_mode)
+        : Health(instance_name, std::move(config)), charger_mode_(charger_mode) {}
+
+    void OnHealthInfoChanged(const HealthInfo& info) override {
+        if (!charger_mode_) publishUnverifiedFastCharge();
+        Health::OnHealthInfoChanged(info);
+    }
 
     ScopedAStatus getCurrentNowMicroamps(int32_t* out) override {
         ScopedAStatus st = Health::getCurrentNowMicroamps(out);
@@ -222,6 +233,26 @@ class TucanaHealth : public Health {
             }
         }
     }
+
+  private:
+    // Tells Settings whether the fast charging switch for unverified batteries applies. The kernel
+    // gives no result until it has checked the battery, and a failed check is retried, so this may
+    // go from true to false later. No result counts as false.
+    void publishUnverifiedFastCharge() {
+        int32_t authentic = 0;
+        int32_t fullCurrent = 0;
+        const char* value = readIntFile(kBatteryAuthenticPath, &authentic) && authentic == 0 &&
+                                            readIntFile(kUnverifiedFullCurrentPath, &fullCurrent)
+                                    ? "true"
+                                    : "false";
+        if (unverified_fast_charge_ == value) return;
+        if (android::base::SetProperty(kUnverifiedFastChargeProp, value)) {
+            unverified_fast_charge_ = value;
+        }
+    }
+
+    const bool charger_mode_;
+    std::string unverified_fast_charge_;
 };
 
 }  // namespace
@@ -229,11 +260,13 @@ class TucanaHealth : public Health {
 int main(int argc, char** argv) {
     waitForBatteryCapacity();
 
+    const bool chargerMode = argc >= 2 && argv[1] == kChargerArg;
     auto config = std::make_unique<healthd_config>();
     ::android::hardware::health::InitHealthdConfig(config.get());
-    auto binder = ndk::SharedRefBase::make<TucanaHealth>(kInstanceName, std::move(config));
+    auto binder =
+            ndk::SharedRefBase::make<TucanaHealth>(kInstanceName, std::move(config), chargerMode);
 
-    if (argc >= 2 && argv[1] == kChargerArg) {
+    if (chargerMode) {
         return ChargerModeMain(binder, std::make_shared<ChargerCallback>(binder));
     }
 
