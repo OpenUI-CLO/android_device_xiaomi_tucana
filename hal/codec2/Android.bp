@@ -30,6 +30,7 @@ cc_binary {
     srcs: [
         "service.cpp",
         "EmptyStore.cpp",
+        "VendorComponentStore.cpp",
         "VendorStoreQc2.cpp",
     ],
     shared_libs: [

@@ -48,6 +48,7 @@
 #include <hidl/HidlTransportSupport.h>
 
 #include "EmptyStore.h"
+#include "VendorComponentStore.h"
 #include "VendorStore.h"
 
 namespace {
@@ -120,7 +121,7 @@ int main(int /* argc */, char** /* argv */) {
         } else {
             // Also listed here, inside the guarded start, because the framework lists the components first.
             components = impl->listComponents().size();
-            store = new ComponentStore(impl);
+            store = new openui::c2::VendorComponentStore(impl);
             c2_status_t status = store->status();
             if (status != C2_OK) {
                 empty = "vendor store wrapper status " + std::to_string(status);
