@@ -22,7 +22,11 @@
 //   and chmod on it (proc_sys_setattr) and only root passes its write check (test_perm), so a HAL
 //   running as system cannot write it.
 // - Mode SUSTAINED_PERFORMANCE: silver max 1248000, gold max 1555200, kgsl max_pwrlevel 3.
-// - Mode LOW_POWER: gold max 1555200, and no INTERACTION or LAUNCH boosts.
+// - Mode LOW_POWER: gold max 1555200, and no INTERACTION, LAUNCH or EXPENSIVE_RENDERING boosts.
+// - Mode EXPENSIVE_RENDERING (SurfaceFlinger, while it draws a blur) and LAUNCH: kgsl min_pwrlevel
+//   2 (565 MHz). The governor takes several frames to ramp up from idle, and an animation with
+//   blur runs at 30 fps meanwhile; 430 MHz is not enough to hold 60. INTERACTION: min_pwrlevel 3.
+//   The GPU still collapses when idle, so the floor only counts while something is being drawn.
 // The limits go through msm_performance (cpu_min_freq/cpu_max_freq, "cpu:kHz" pairs, applied to
 // the policy of that cpu's cluster), which adds its own min/max to the cpufreq policy instead of
 // overwriting scaling_min/max_freq. Values from the LineageOS powerhint.json of tucana.
@@ -68,6 +72,7 @@ namespace {
 constexpr char kCpuMinFreqPath[] = "/sys/module/msm_performance/parameters/cpu_min_freq";
 constexpr char kCpuMaxFreqPath[] = "/sys/module/msm_performance/parameters/cpu_max_freq";
 constexpr char kGpuMaxPwrlevelPath[] = "/sys/class/kgsl/kgsl-3d0/max_pwrlevel";
+constexpr char kGpuMinPwrlevelPath[] = "/sys/class/kgsl/kgsl-3d0/min_pwrlevel";
 constexpr char kLittleMaxFreqPath[] = "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq";
 constexpr char kBigMaxFreqPath[] = "/sys/devices/system/cpu/cpu6/cpufreq/cpuinfo_max_freq";
 
@@ -79,14 +84,20 @@ constexpr unsigned kSustainedLittleMax = 1248000;
 constexpr unsigned kCappedBigMax = 1555200;
 constexpr char kSustainedGpuLevel[] = "3";
 constexpr char kDefaultGpuLevel[] = "0";
+constexpr char kRenderingGpuFloor[] = "2";
+constexpr char kInteractionGpuFloor[] = "3";
+constexpr char kDefaultGpuFloor[] = "6";
 
 constexpr auto kInteractionMin = 100ms;
 constexpr auto kInteractionMax = 5000ms;
 constexpr auto kLaunchMax = 3000ms;
+// The blur comes and goes between the frames of chained animations: do not drop the floor at once.
+constexpr auto kRenderingTail = 250ms;
 
 constexpr int64_t kSupportedModes = (1LL << static_cast<int32_t>(Mode::LOW_POWER)) |
                                     (1LL << static_cast<int32_t>(Mode::SUSTAINED_PERFORMANCE)) |
-                                    (1LL << static_cast<int32_t>(Mode::LAUNCH));
+                                    (1LL << static_cast<int32_t>(Mode::LAUNCH)) |
+                                    (1LL << static_cast<int32_t>(Mode::EXPENSIVE_RENDERING));
 constexpr int64_t kSupportedBoosts = 1LL << static_cast<int32_t>(Boost::INTERACTION);
 
 // "0:<silver> 6:<gold>", without a trailing space or newline: msm_performance counts the
@@ -107,7 +118,8 @@ unsigned readFreq(const char* path) {
 }
 
 bool isSupportedMode(Mode type) {
-    return type == Mode::LOW_POWER || type == Mode::SUSTAINED_PERFORMANCE || type == Mode::LAUNCH;
+    return type == Mode::LOW_POWER || type == Mode::SUSTAINED_PERFORMANCE ||
+           type == Mode::LAUNCH || type == Mode::EXPENSIVE_RENDERING;
 }
 
 }  // namespace
@@ -117,7 +129,8 @@ Power::Power()
       mBigMaxFreq(readFreq(kBigMaxFreqPath)),
       mCpuMinFreq{kCpuMinFreqPath, "", false},
       mCpuMaxFreq{kCpuMaxFreqPath, "", false},
-      mGpuMaxPwrlevel{kGpuMaxPwrlevelPath, "", false} {
+      mGpuMaxPwrlevel{kGpuMaxPwrlevelPath, "", false},
+      mGpuMinPwrlevel{kGpuMinPwrlevelPath, "", false} {
     LOG(INFO) << "cpuinfo_max_freq: silver " << mLittleMaxFreq << ", gold " << mBigMaxFreq;
     mThread = std::thread(&Power::worker, this);
 }
@@ -148,6 +161,7 @@ void Power::applyLocked(steady_clock::time_point now) {
     if (mLaunch && now >= mLaunchEnd) mLaunch = false;
     bool launch = mLaunch && !mLowPower;
     bool interaction = now < mInteractionEnd && !mLowPower;
+    bool rendering = (mRendering || now < mRenderingEnd) && !mLowPower;
 
     std::string minFreq;
     if (launch && mLittleMaxFreq != 0 && mBigMaxFreq != 0)
@@ -163,6 +177,13 @@ void Power::applyLocked(steady_clock::time_point now) {
     updateLocked(&mCpuMinFreq, minFreq);
     updateLocked(&mCpuMaxFreq, maxFreq);
     updateLocked(&mGpuMaxPwrlevel, mSustained ? kSustainedGpuLevel : kDefaultGpuLevel);
+
+    const char* gpuFloor = kDefaultGpuFloor;
+    if ((launch || rendering) && !mSustained)
+        gpuFloor = kRenderingGpuFloor;
+    else if (launch || rendering || interaction)
+        gpuFloor = kInteractionGpuFloor;
+    updateLocked(&mGpuMinPwrlevel, gpuFloor);
 }
 
 void Power::worker() {
@@ -175,6 +196,7 @@ void Power::worker() {
         steady_clock::time_point next = steady_clock::time_point::max();
         if (mInteractionEnd > now) next = std::min(next, mInteractionEnd);
         if (mLaunch) next = std::min(next, mLaunchEnd);
+        if (!mRendering && mRenderingEnd > now) next = std::min(next, mRenderingEnd);
 
         if (next == steady_clock::time_point::max())
             mCv.wait(lock);
@@ -197,6 +219,10 @@ ScopedAStatus Power::setMode(Mode type, bool enabled) {
             case Mode::LAUNCH:
                 mLaunch = enabled;
                 if (enabled) mLaunchEnd = steady_clock::now() + kLaunchMax;
+                break;
+            case Mode::EXPENSIVE_RENDERING:
+                if (mRendering && !enabled) mRenderingEnd = steady_clock::now() + kRenderingTail;
+                mRendering = enabled;
                 break;
             default:
                 return ScopedAStatus::ok();

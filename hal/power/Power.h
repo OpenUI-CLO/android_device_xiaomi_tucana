@@ -85,8 +85,10 @@ class Power : public BnPower {
     bool mLowPower = false;
     bool mSustained = false;
     bool mLaunch = false;
+    bool mRendering = false;
     std::chrono::steady_clock::time_point mLaunchEnd;
     std::chrono::steady_clock::time_point mInteractionEnd;
+    std::chrono::steady_clock::time_point mRenderingEnd;
 
     // cpuinfo_max_freq of the silver (cpu0-5) and gold (cpu6-7) clusters, 0 if unknown
     unsigned mLittleMaxFreq;
@@ -95,6 +97,7 @@ class Power : public BnPower {
     Node mCpuMinFreq;
     Node mCpuMaxFreq;
     Node mGpuMaxPwrlevel;
+    Node mGpuMinPwrlevel;
 
     std::thread mThread;
 };
