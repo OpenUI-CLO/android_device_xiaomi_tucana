@@ -30,6 +30,7 @@ COPY_OUT = {
     'system': '$(TARGET_COPY_OUT_SYSTEM)',
 }
 MAKE_LIBS = {'libjson'}
+CABECERA_MK = '# Generado por device/xiaomi/tucana/extract-files.py a partir de proprietary-files.txt. No editar.'
 
 
 def prop_particion(part):
@@ -71,6 +72,23 @@ def es_elf64(fichero):
     return cabecera[4] == 2
 
 
+def preparar_destino(dest):
+    """Files that are not in the list are deleted from the target: only accept an empty directory or
+    one this script generated, known by the header of its tucana-vendor.mk."""
+    marca = os.path.join(dest, 'tucana-vendor.mk')
+    if os.path.isfile(marca):
+        with open(marca, encoding='utf-8') as f:
+            if 'device/xiaomi/tucana/extract-files.py' in f.readline():
+                return
+    elif not os.path.lexists(dest) or (os.path.isdir(dest) and set(os.listdir(dest)) <= {'.git'}):
+        os.makedirs(dest, exist_ok=True)
+        # Written first, so that an interrupted run can be repeated.
+        with open(marca, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(CABECERA_MK + '\n')
+        return
+    sys.exit('el destino no esta vacio ni lo ha generado este script: ' + dest)
+
+
 def lista_bp(nombres):
     return '[' + ', '.join('"%s"' % n for n in nombres) + ']'
 
@@ -82,8 +100,6 @@ def main():
     dest = os.path.abspath(sys.argv[2]) if len(sys.argv) == 3 else os.path.join(ARBOL, 'vendor/xiaomi/tucana')
     if not os.path.isdir(os.path.join(rom, 'vendor')):
         sys.exit('no hay vendor/ en ' + rom)
-    if not os.path.isfile(os.path.join(dest, 'LEEME.md')):
-        sys.exit('el destino no parece vendor/xiaomi/tucana: ' + dest)
 
     entradas = []
     for n, linea in enumerate(open(LISTA, encoding='utf-8'), 1):
@@ -114,6 +130,7 @@ def main():
         entradas.append((src_ruta, ruta, enlaces, sufijo, add_needed))
     if len({r for _, r, _, _, _ in entradas}) != len(entradas):
         sys.exit('rutas repetidas en ' + LISTA)
+    preparar_destino(dest)
 
     # Only what is in neither camera-vendor.mk nor proprietary-files.txt is deleted; the rest keeps its mtime.
     prop = os.path.join(dest, 'proprietary')
@@ -314,7 +331,7 @@ def main():
         bp += ['}', '']
         paquetes.append(mod_name)
 
-    mk = ['# Generado por device/xiaomi/tucana/extract-files.py a partir de proprietary-files.txt. No editar.', '',
+    mk = [CABECERA_MK, '',
           'PRODUCT_PACKAGES += \\'] + ['    %s \\' % p for p in paquetes[:-1]] + ['    %s' % paquetes[-1], '']
     if copias:
         lineas = []
