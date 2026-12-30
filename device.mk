@@ -55,6 +55,16 @@ PRODUCT_SYSTEM_PROPERTIES += \
     persist.sys.sf.disable_blurs=0 \
     debug.renderengine.blur_algorithm=kawase2
 
+# Heap of a phone with 6 GB: the values of phone-xhdpi-6144-dalvik-heap.mk. Set with "=" to win over
+# the ones of a 1 GB phone that device/qcom/qssi/common64.mk inherits, which are set with "?=".
+PRODUCT_VENDOR_PROPERTIES += \
+    dalvik.vm.heapstartsize=16m \
+    dalvik.vm.heapgrowthlimit=256m \
+    dalvik.vm.heapsize=512m \
+    dalvik.vm.heaptargetutilization=0.5 \
+    dalvik.vm.heapminfree=8m \
+    dalvik.vm.heapmaxfree=32m
+
 # Time SurfaceFlinger has to compose a frame. By default it is a single vsync for its own work and
 # the GPU's, and a frame with blur does not fit: while the GPU composes, start 27.6 ms before.
 PRODUCT_SYSTEM_PROPERTIES += \
