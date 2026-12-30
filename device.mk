@@ -268,6 +268,7 @@ PRODUCT_PACKAGES += \
     Stk \
     CarrierConfigOverlayTucana \
     TelephonyOverlayTucana \
+    CneApp_libvndfwk_detect_jni_symlink \
     libgui_shim_ims \
     libjson:64 \
     libril:64 \
@@ -297,6 +298,7 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.telephony.cdma.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.cdma.xml \
     frameworks/native/data/etc/android.hardware.telephony.gsm.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.gsm.xml \
     frameworks/native/data/etc/android.hardware.telephony.ims.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.ims.xml \
+    frameworks/native/data/etc/android.software.ipsec_tunnels.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.ipsec_tunnels.xml \
     frameworks/native/data/etc/android.software.sip.voip.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.sip.voip.xml
 
 PRODUCT_VENDOR_PROPERTIES += \
@@ -305,6 +307,8 @@ PRODUCT_VENDOR_PROPERTIES += \
     persist.dbg.wfc_avail_ovr=1 \
     persist.radio.multisim.config=dsds \
     persist.rcs.supported=1 \
+    persist.vendor.cne.feature=1 \
+    persist.vendor.data.iwlan.enable=true \
     persist.vendor.data.mode=concurrent \
     persist.vendor.dpm.feature=1 \
     persist.vendor.dpm.nsrm.bkg.evt=3955 \

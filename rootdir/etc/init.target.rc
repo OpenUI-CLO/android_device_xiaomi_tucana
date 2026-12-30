@@ -266,6 +266,7 @@ on post-fs
 on post-fs-data
     # Logs of ipacm.
     mkdir /data/vendor/ipa 0770 radio radio
+    mkdir /data/vendor/connectivity 0771 radio radio
     mkdir /data/vendor/nfc 0770 nfc nfc
     mkdir /data/vendor/goodix 0770 system system
     mkdir /data/vendor/fpc 0770 system system
