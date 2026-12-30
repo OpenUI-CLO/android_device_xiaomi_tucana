@@ -11,3 +11,7 @@ allow hal_power_default vendor_sysfs_msm_perf:file rw_file_perms;
 # and the HAL does not touch it.
 allow hal_power_default vendor_sysfs_kgsl:dir search;
 allow hal_power_default vendor_sysfs_kgsl:file rw_file_perms;
+
+# /dev/stune/top-app/schedtune.boost
+allow hal_power_default cgroup:dir search;
+allow hal_power_default cgroup:file w_file_perms;

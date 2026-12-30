@@ -8,6 +8,8 @@ on early-boot
     chmod 0664 /sys/class/kgsl/kgsl-3d0/max_pwrlevel
     chown system system /sys/class/kgsl/kgsl-3d0/min_pwrlevel
     chmod 0664 /sys/class/kgsl/kgsl-3d0/min_pwrlevel
+    chown system system /dev/stune/top-app/schedtune.boost
+    chmod 0664 /dev/stune/top-app/schedtune.boost
 
 service vendor.power-tucana /vendor/bin/hw/android.hardware.power-service.tucana
     class hal

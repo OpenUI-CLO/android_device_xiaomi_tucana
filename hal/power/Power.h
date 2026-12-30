@@ -98,6 +98,7 @@ class Power : public BnPower {
     Node mCpuMaxFreq;
     Node mGpuMaxPwrlevel;
     Node mGpuMinPwrlevel;
+    Node mTopAppBoost;
 
     std::thread mThread;
 };
