@@ -276,8 +276,8 @@ PRODUCT_PACKAGES += \
     extphonelib-product \
     extphonelib.xml \
     extphonelib_product.xml \
-    ims-ext-common \
-    ims_ext_common.xml \
+    ims-ext-common-tucana \
+    ims_ext_common_tucana.xml \
     qspa_default.rc \
     qspa_system.rc \
     qti-telephony-hidl-wrapper \

@@ -1,0 +1,41 @@
+java_library {
+    name: "ims-ext-common-tucana-patch",
+    installable: false,
+    sdk_version: "system_current",
+    product_specific: true,
+    libs: ["ims-ext-common"],
+    srcs: ["src/**/*.java"],
+}
+
+java_genrule {
+    name: "ims-ext-common-tucana-merged",
+    product_specific: true,
+    tools: ["merge_zips"],
+    srcs: [
+        ":ims-ext-common-tucana-patch{.jar}",
+        ":ims-ext-common{.jar}",
+    ],
+    out: ["ims-ext-common-tucana-merged.jar"],
+    cmd: "$(location merge_zips) -j -ignore-duplicates $(out) $(location :ims-ext-common-tucana-patch{.jar}) $(location :ims-ext-common{.jar})",
+}
+
+java_import {
+    name: "ims-ext-common-tucana-imp",
+    product_specific: true,
+    jars: [":ims-ext-common-tucana-merged"],
+}
+
+java_library {
+    name: "ims-ext-common-tucana",
+    installable: true,
+    product_specific: true,
+    sdk_version: "system_current",
+    static_libs: ["ims-ext-common-tucana-imp"],
+}
+
+prebuilt_etc {
+    name: "ims_ext_common_tucana.xml",
+    src: "ims_ext_common_tucana.xml",
+    sub_dir: "permissions",
+    product_specific: true,
+}
