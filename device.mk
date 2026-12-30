@@ -220,7 +220,15 @@ PRODUCT_VENDOR_PROPERTIES += \
     vendor.audio.feature.compr_cap.enable=false \
     vendor.audio.feature.fm.enable=false \
     vendor.audio.feature.hfp.enable=false \
-    vendor.audio.feature.keep_alive.enable=false
+    vendor.audio.feature.keep_alive.enable=false \
+    vendor.audio.feature.fluence.enable=true \
+    vendor.audio.feature.multi_voice_session.enable=true \
+    vendor.audio.feature.incall_music.enable=true \
+    persist.vendor.audio.fluence.speaker=true \
+    persist.vendor.audio.fluence.voicecall=true \
+    persist.vendor.audio.fluence.voicecomm=true \
+    persist.vendor.audio.fluence.voicerec=false \
+    ro.config.vc_call_vol_steps=11
 # AudioService sends the display rotation to the audio HAL only with this. The HAL keeps its optional
 # stereo with the earpiece (persist.vendor.openui.stereo_ear) to landscape.
 PRODUCT_VENDOR_PROPERTIES += \
