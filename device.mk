@@ -267,6 +267,8 @@ PRODUCT_PACKAGES += \
     Dialer \
     Stk \
     CarrierConfigOverlayTucana \
+    TelephonyOverlayTucana \
+    libgui_shim_ims \
     libjson:64 \
     libril:64 \
     extphonelib \
@@ -293,10 +295,16 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/permissions/privapp-permissions-qti.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/privapp-permissions-qti.xml \
     $(LOCAL_PATH)/configs/permissions/qti_whitelist.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/sysconfig/qti_whitelist.xml \
     frameworks/native/data/etc/android.hardware.telephony.cdma.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.cdma.xml \
-    frameworks/native/data/etc/android.hardware.telephony.gsm.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.gsm.xml
+    frameworks/native/data/etc/android.hardware.telephony.gsm.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.gsm.xml \
+    frameworks/native/data/etc/android.hardware.telephony.ims.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.ims.xml \
+    frameworks/native/data/etc/android.software.sip.voip.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.sip.voip.xml
 
 PRODUCT_VENDOR_PROPERTIES += \
+    persist.dbg.volte_avail_ovr=1 \
+    persist.dbg.vt_avail_ovr=1 \
+    persist.dbg.wfc_avail_ovr=1 \
     persist.radio.multisim.config=dsds \
+    persist.rcs.supported=1 \
     persist.vendor.data.mode=concurrent \
     persist.vendor.dpm.feature=1 \
     persist.vendor.dpm.nsrm.bkg.evt=3955 \
@@ -316,6 +324,7 @@ PRODUCT_VENDOR_PROPERTIES += \
     persist.vendor.radio.sib16_support=1 \
     ro.telephony.default_cdma_sub=0 \
     ro.telephony.default_network=22,22 \
+    ro.vendor.qti.va_aosp.support=1 \
     telephony.lteOnCdmaDevice=1
 
 # framework-res overlay: cutout and corner radii of tucana, as in stock for the same panel, and the
