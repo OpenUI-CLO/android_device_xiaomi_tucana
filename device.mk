@@ -556,3 +556,4 @@ $(call inherit-product-if-exists, vendor/sony/dolby/dolby.mk)
 # vendor/xiaomi/tucana with the files.
 $(call inherit-product, vendor/xiaomi/tucana/tucana-vendor.mk)
 $(call inherit-product-if-exists, vendor/xiaomi/tucana/camera-vendor.mk)
+$(call inherit-product-if-exists, vendor/xiaomi/tucana/drm/drm-vendor.mk)
