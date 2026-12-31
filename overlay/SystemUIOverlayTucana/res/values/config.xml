@@ -21,6 +21,8 @@
         <item>0</item>
         <item>0</item>
     </integer-array>
+    <!-- One brightness level every 500 ms, once the panel is in its low power mode. -->
+    <integer name="config_openuiDozeBrightnessStepMs">500</integer>
     <!-- SystemUI only asks whether the phone is in a pocket. The proximity sensor is an ultrasound
          that keeps the ADSP awake, so it uses the pocket sensor of hal/sensors (0 near, 5 far). -->
     <string name="proximity_sensor_type" translatable="false">org.openui.sensor.pocket</string>
