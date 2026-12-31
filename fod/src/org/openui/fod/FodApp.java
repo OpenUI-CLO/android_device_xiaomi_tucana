@@ -40,11 +40,13 @@ import android.os.ServiceManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
-import android.view.Choreographer;
+import android.view.AttachedSurfaceControl;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.Surface;
+import android.view.SurfaceControl;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 
 import java.util.concurrent.ExecutorService;
@@ -62,6 +64,7 @@ public class FodApp extends Application {
     private static final String ACTION_HIDE_AREA_HINT = "org.openui.fod.ACTION_HIDE_AREA_HINT";
     private static final long ERROR_HINT_DURATION_MS = 3000;
     private static final long AREA_HINT_DURATION_MS = 3000;
+    private static final long LATCH_TIMEOUT_MS = 100;
 
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService mBgExecutor = Executors.newSingleThreadExecutor();
@@ -87,6 +90,7 @@ public class FodApp extends Application {
     private boolean mOverlayAttached = false;
     private boolean mVisible = false;
     private long mRequestGen = 0;
+    private long mShownGen = -1;
     private int mLastDisplayState = Display.STATE_ON;
     private int mLastRotation = Surface.ROTATION_0;
     private long mLastWakeFromOffMs = 0;
@@ -391,16 +395,38 @@ public class FodApp extends Application {
                 return;
             }
         }
-        mOverlayView.invalidate();
-        mOverlayView.getViewTreeObserver().registerFrameCommitCallback(() -> {
-            if (mVisible && mRequestGen == gen) {
-                Choreographer.getInstance().postFrameCallback(t -> {
-                    if (mVisible && mRequestGen == gen) {
-                        mBgExecutor.execute(() -> notifyShown(true));
+        // The window can only take a transaction once its surface is back, right before drawing.
+        mOverlayView.getViewTreeObserver().addOnPreDrawListener(
+                new ViewTreeObserver.OnPreDrawListener() {
+                    @Override
+                    public boolean onPreDraw() {
+                        mOverlayView.getViewTreeObserver().removeOnPreDrawListener(this);
+                        notifyWhenLatched(gen);
+                        return true;
                     }
                 });
-            }
-        });
+        mOverlayView.invalidate();
+    }
+
+    /**
+     * Tells the HAL when SurfaceFlinger takes the frame of the scrim, not when the app hands it
+     * over: the first one takes longer, and the high brightness would be on screen before it.
+     */
+    private void notifyWhenLatched(long gen) {
+        AttachedSurfaceControl root = mOverlayView.getRootSurfaceControl();
+        if (root != null) {
+            root.applyTransactionOnDraw(new SurfaceControl.Transaction()
+                    .addTransactionCommittedListener(getMainExecutor(), () -> notifyShownOnce(gen)));
+        }
+        mMainHandler.postDelayed(() -> notifyShownOnce(gen), LATCH_TIMEOUT_MS);
+    }
+
+    private void notifyShownOnce(long gen) {
+        if (!mVisible || mRequestGen != gen || mShownGen == gen) {
+            return;
+        }
+        mShownGen = gen;
+        mBgExecutor.execute(() -> notifyShown(true));
     }
 
     private String resolveNotRecognizedText() {
