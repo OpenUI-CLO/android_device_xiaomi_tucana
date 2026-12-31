@@ -226,6 +226,8 @@ class TucanaSensors : public BnSensors {
     std::atomic_bool mPocketDark{false};
     std::thread mProxThread;
 
+    uint32_t mPocketUpdates = 0;  // Guarded by mProxCvLock.
+    std::atomic_int mPocketGravity{0};  // Samples still to read.
     int mUdfpsWakeFd = -1;
     std::atomic_bool mUdfpsEnabled{false};
     std::atomic_bool mStopUdfps{false};

@@ -55,6 +55,8 @@ constexpr const char* kPalmSysfsPath = "/sys/devices/virtual/touch/touch_dev/pal
 constexpr int32_t kSensorTypePalm = 33171025;
 constexpr const char* kEllipticDevPath = "/dev/elliptic0";
 constexpr const char* kUltrasoundSockName = "openui_ultrasound";
+// The first samples of the gravity may still be settling.
+constexpr int kPocketGravitySamples = 3;
 constexpr const char* kPocketWakeLockName = "OpenUISensorsHAL_POCKET";
 using ::openui::sensors::classifyProximity;
 using ::openui::sensors::decodeEllipticProximity;
@@ -849,6 +851,10 @@ bool TucanaSensors::reconcileStreamsLocked() {
         uint32_t reqBatchUs = wantBatchUs[i];
         bool needSend = !st.running || st.fd < 0 || st.dirty ||
                         (!st.onChange && std::fabs(reqRate - st.activeRateHz) > 0.01f) ||
+    if (mPocketGravity.load() > 0) {
+        want[STREAM_GRAVITY] = true;
+        wantWakeup[STREAM_GRAVITY] = true;
+    }
                         (reqBatchUs != st.activeBatchUs);
         if (!needSend) continue;
 
@@ -1085,6 +1091,23 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
                             v.z = vals[2] - (mGyroCal.valid ? mGyroCal.bias[2] : 0.0f);
                             v.status = toSensorStatus(mGyroCal.valid ? mGyroCal.status : st);
                             ae.payload.set<Event::EventPayload::vec3>(v);
+                if (sid == STREAM_GRAVITY && nv >= 3 && mPocketGravity.load() > 0 &&
+                    --mPocketGravity == 0) {
+                    const float z = vals[2];
+                    const auto r =
+                            updatePocket([z](PocketGate& g) { return g.onPosture(z); });
+                    auto it = mSensors.find(mPocketHandle);
+                    if (r.report && it != mSensors.end() && it->second.enabled) {
+                        ALOGI("Pocket by darkness and posture: %d (z %.1f)", r.near, z);
+                        Event ae{};
+                        ae.timestamp = ::android::elapsedRealtimeNano();
+                        Event::EventPayload::Data data{};
+                        data.values[0] = r.near ? kProxNearValueCm : kProxFarValueCm;
+                        ae.payload.set<Event::EventPayload::data>(data);
+                        emitFor(it->second, ae);
+                    }
+                    needReconcile = true;
+                }
                             emitFor(e, ae);
                             break;
                         }
@@ -1151,7 +1174,7 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
                             if (nv < 1) continue;
                             const float lux = std::max(0.0f, vals[0]);
                             const auto r = updatePocket(
-                                    [lux](PocketGate& g) { return g.onLight(lux); });
+                                    [lux](PocketGate& g) { return g.onLight(lux, steadyMs()); });
                             if (r.report) {
                                 Event::EventPayload::Data data{};
                                 data.values[0] = r.near ? kProxNearValueCm : kProxFarValueCm;
@@ -1542,11 +1565,10 @@ PocketGate::Result TucanaSensors::updatePocket(
         if (!mPocketEnabled) return r;
         r = step(mPocketGate);
         if (r.measure) mPocketMeasure.store(true);
-        if (mPocketDark.exchange(mPocketGate.dark()) != mPocketGate.dark()) signalWorker();
-    }
-    if (r.measure) {
-        mProxCv.notify_all();
-        signalProx();
+        if (r.posture) mPocketGravity.store(kPocketGravitySamples);
+        const bool darkChanged = mPocketDark.exchange(mPocketGate.dark()) != mPocketGate.dark();
+        if (darkChanged || r.posture) signalWorker();
+        ++mPocketUpdates;
     }
     return r;
 }
@@ -1563,13 +1585,14 @@ void TucanaSensors::postPocket(bool near) {
         it->second.lastTimestampNs = ev.timestamp;
         Event::EventPayload::Data data{};
         data.values[0] = near ? kProxNearValueCm : kProxFarValueCm;
+        mPocketGravity.store(0);
         ev.payload.set<Event::EventPayload::data>(data);
     }
     postEvents({ev}, true);
 }
 
 void TucanaSensors::proxLoop() {
-    constexpr int kPocketSettleMs = 300;
+    constexpr int kPocketSettleMs = 600;
     constexpr int kPocketStartTries = 3;
     constexpr int kProxRetryMinMs = 250;
     constexpr int kProxRetryMaxMs = 2000;
@@ -1583,6 +1606,8 @@ void TucanaSensors::proxLoop() {
         }
         std::unique_lock<std::mutex> lock(mProxCvLock);
         mProxCv.wait_for(lock, std::chrono::milliseconds(backoffMs),
+    mProxCv.notify_all();
+    if (r.measure) signalProx();
                          [this]() {
                              return mStopProx.load() ||
                                     (!mProxEnabled.load() && !mPocketMeasure.load());
@@ -1614,7 +1639,6 @@ void TucanaSensors::proxLoop() {
     while (!mStopProx.load()) {
         const bool idle = !mProxEnabled.load() && !mPocketMeasure.load();
         if (idle) {
-            wakeLock.set(false);
             failStreak = 0;
             backoffMs = kProxRetryMinMs;
             bool expired = false;
@@ -1623,7 +1647,7 @@ void TucanaSensors::proxLoop() {
                 const bool wasEnabled = mPocketEnabled;
                 auto ready = [&]() {
                     return mStopProx.load() || mProxEnabled.load() || mPocketMeasure.load() ||
-                           mPocketEnabled != wasEnabled;
+                           mPocketEnabled != wasEnabled || mPocketUpdates != updates;
                 };
                 const int64_t waitMs = mPocketEnabled ? mPocketGate.timeoutMs(steadyMs()) : -1;
                 if (waitMs < 0) {
@@ -1656,10 +1680,12 @@ void TucanaSensors::proxLoop() {
         }
         if (!sendUltrasoundCmd(ctrlFd, '1', 2000)) {
             close(ctrlFd);
+                const uint32_t updates = mPocketUpdates;
             close(ellipticFd);
             retryLater("start command", 0);
             continue;
         }
+                wakeLock.set(mPocketEnabled && mPocketGate.settling());
         if (failStreak > 0) {
             ALOGI("Ultrasound proximity started after %d failed attempt(s)", failStreak);
         }
