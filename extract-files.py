@@ -3,7 +3,10 @@
 generates vendor/xiaomi/tucana with them: proprietary/, Android.bp, tucana-vendor.mk and SHA256SUMS.
 
 Use (from any directory):
-    python3 -I device/xiaomi/tucana/extract-files.py <extracted ROM> [<target>]
+    python3 -I device/xiaomi/tucana/extract-files.py <extracted ROM> [<target>] [<name>=<directory>...]
+
+The entries with SOURCE=<name> come from that directory, laid out like the ROM (vendor/lib64/...).
+Without it, they come from the ROM too.
 """
 import hashlib
 import os
@@ -94,14 +97,17 @@ def lista_bp(nombres):
 
 
 def main():
-    if len(sys.argv) not in (2, 3):
+    fuentes = dict(a.split('=', 1) for a in sys.argv[1:] if '=' in a)
+    args = [a for a in sys.argv[1:] if '=' not in a]
+    if len(args) not in (1, 2):
         sys.exit(__doc__)
-    rom = os.path.abspath(os.path.expanduser(sys.argv[1]))
-    dest = os.path.abspath(sys.argv[2]) if len(sys.argv) == 3 else os.path.join(ARBOL, 'vendor/xiaomi/tucana')
+    rom = os.path.abspath(os.path.expanduser(args[0]))
+    fuentes = {n: os.path.abspath(os.path.expanduser(d)) for n, d in fuentes.items()}
+    dest = os.path.abspath(args[1]) if len(args) == 2 else os.path.join(ARBOL, 'vendor/xiaomi/tucana')
     if not os.path.isdir(os.path.join(rom, 'vendor')):
         sys.exit('no hay vendor/ en ' + rom)
 
-    entradas = []
+    entradas, usadas = [], set()
     for n, linea in enumerate(open(LISTA, encoding='utf-8'), 1):
         linea = linea.split('#', 1)[0].strip()
         if not linea:
@@ -114,6 +120,7 @@ def main():
         enlaces = []
         sufijo = ''
         add_needed = []
+        base = rom
         for o in opciones:
             if o.startswith('SYMLINK='):
                 enlaces += o[len('SYMLINK='):].split(',')
@@ -121,20 +128,25 @@ def main():
                 sufijo = o[len('MODULE_SUFFIX='):]
             elif o.startswith('ADD_NEEDED='):
                 add_needed += o[len('ADD_NEEDED='):].split(',')
+            elif o.startswith('SOURCE='):
+                usadas.add(o[len('SOURCE='):])
+                base = fuentes.get(o[len('SOURCE='):], rom)
             else:
                 sys.exit('%s:%d: opcion desconocida %r' % (LISTA, n, o))
         if (not src_ruta.startswith(RAICES) or not ruta.startswith(RAICES)
                 or '..' in src_ruta or '..' in ruta
                 or any(not e.startswith(RAICES) or '..' in e for e in enlaces)):
             sys.exit('%s:%d: ruta fuera de vendor/system_ext/system' % (LISTA, n))
-        entradas.append((src_ruta, ruta, enlaces, sufijo, add_needed))
-    if len({r for _, r, _, _, _ in entradas}) != len(entradas):
+        entradas.append((base, src_ruta, ruta, enlaces, sufijo, add_needed))
+    if set(fuentes) - usadas:
+        sys.exit('fuentes que la lista no usa: ' + ' '.join(sorted(set(fuentes) - usadas)))
+    if len({r for _, _, r, _, _, _ in entradas}) != len(entradas):
         sys.exit('rutas repetidas en ' + LISTA)
     preparar_destino(dest)
 
     # Only what is in neither camera-vendor.mk nor proprietary-files.txt is deleted; the rest keeps its mtime.
     prop = os.path.join(dest, 'proprietary')
-    keep_paths = {os.path.normpath(os.path.join(prop, r)) for _, r, _, _, _ in entradas}
+    keep_paths = {os.path.normpath(os.path.join(prop, r)) for _, _, r, _, _, _ in entradas}
     cam_mk = os.path.join(dest, 'camera-vendor.mk')
     if os.path.isfile(cam_mk):
         for m_cam in re.finditer(r'vendor/xiaomi/tucana/(proprietary/\S+?):', open(cam_mk, encoding='utf-8').read()):
@@ -152,10 +164,10 @@ def main():
 
     libs, bins, rfsa, apks, jars, copias, sumas = {}, {}, [], {}, {}, [], []
     sufijos_por_part = {}
-    for src_ruta, ruta, enlaces, sufijo, add_needed in entradas:
-        origen = resolver_origen(rom, src_ruta)
+    for base, src_ruta, ruta, enlaces, sufijo, add_needed in entradas:
+        origen = resolver_origen(base, src_ruta)
         if os.path.islink(origen) or not os.path.isfile(origen):
-            sys.exit('no es un fichero regular en la ROM: ' + src_ruta)
+            sys.exit('no es un fichero regular en %s: %s' % (base, src_ruta))
         copia = os.path.join(prop, ruta)
         os.makedirs(os.path.dirname(copia), exist_ok=True)
         copia_tmp = copia + '.tmp'

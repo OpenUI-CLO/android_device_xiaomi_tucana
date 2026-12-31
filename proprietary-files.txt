@@ -9,24 +9,26 @@ vendor/lib64/libsdedrm.so
 
 # GPU (DV29): Adreno V@0502.0, GL y Vulkan, en 64 y 32 bits. Lo minimo para SurfaceFlinger y las apps:
 # fuera libllvm-qcom, libCB, q3dtools (perfilador), OpenCL y RenderScript (C2D va con el video, mas abajo).
-vendor/lib64/egl/libEGL_adreno.so;SYMLINK=vendor/lib64/libEGL_adreno.so
-vendor/lib64/egl/libGLESv2_adreno.so;SYMLINK=vendor/lib64/libGLESv2_adreno.so
-vendor/lib64/egl/libGLESv1_CM_adreno.so
-vendor/lib64/egl/eglSubDriverAndroid.so
-vendor/lib64/libgsl.so
-vendor/lib64/libadreno_utils.so
-vendor/lib64/libllvm-glnext.so
+# SOURCE=surya: el driver de noviembre de 2021 del POCO X3 NFC, que tambien es Adreno 618, en lugar del de
+# abril de la MIUI de tucana. Va entero, con C2D: comparten libgsl.
+vendor/lib64/egl/libEGL_adreno.so;SYMLINK=vendor/lib64/libEGL_adreno.so;SOURCE=surya
+vendor/lib64/egl/libGLESv2_adreno.so;SYMLINK=vendor/lib64/libGLESv2_adreno.so;SOURCE=surya
+vendor/lib64/egl/libGLESv1_CM_adreno.so;SOURCE=surya
+vendor/lib64/egl/eglSubDriverAndroid.so;SOURCE=surya
+vendor/lib64/libgsl.so;SOURCE=surya
+vendor/lib64/libadreno_utils.so;SOURCE=surya
+vendor/lib64/libllvm-glnext.so;SOURCE=surya
 vendor/lib64/libadreno_app_profiles.so
-vendor/lib64/hw/vulkan.adreno.so
-vendor/lib/egl/libEGL_adreno.so;SYMLINK=vendor/lib/libEGL_adreno.so
-vendor/lib/egl/libGLESv2_adreno.so;SYMLINK=vendor/lib/libGLESv2_adreno.so
-vendor/lib/egl/libGLESv1_CM_adreno.so
-vendor/lib/egl/eglSubDriverAndroid.so
-vendor/lib/libgsl.so
-vendor/lib/libadreno_utils.so
-vendor/lib/libllvm-glnext.so
+vendor/lib64/hw/vulkan.adreno.so;SOURCE=surya
+vendor/lib/egl/libEGL_adreno.so;SYMLINK=vendor/lib/libEGL_adreno.so;SOURCE=surya
+vendor/lib/egl/libGLESv2_adreno.so;SYMLINK=vendor/lib/libGLESv2_adreno.so;SOURCE=surya
+vendor/lib/egl/libGLESv1_CM_adreno.so;SOURCE=surya
+vendor/lib/egl/eglSubDriverAndroid.so;SOURCE=surya
+vendor/lib/libgsl.so;SOURCE=surya
+vendor/lib/libadreno_utils.so;SOURCE=surya
+vendor/lib/libllvm-glnext.so;SOURCE=surya
 vendor/lib/libadreno_app_profiles.so
-vendor/lib/hw/vulkan.adreno.so
+vendor/lib/hw/vulkan.adreno.so;SOURCE=surya
 
 # Firmware de la GPU (A618: chipid 0x06010800). El kernel lo carga de /vendor/firmware, sin ueventd; el
 # PIL pide el .mdt y los .bNN del zap, no el .elf.
@@ -216,8 +218,8 @@ vendor/etc/sensors/config/vl53l1_tof_0.json
 # - libc2d30_bltlib: el motor que libC2D2 abre con dlopen. Sin ella no hay C2D: los codificadores fallan con
 #   "color conversion failed" y las grabaciones de pantalla salen vacias.
 vendor/lib64/libqcodec2.so
-vendor/lib64/libC2D2.so
-vendor/lib64/libc2d30_bltlib.so
+vendor/lib64/libC2D2.so;SOURCE=surya
+vendor/lib64/libc2d30_bltlib.so;SOURCE=surya
 
 # NFC SN100U signed controller firmware (ELF64 data container, zero NEEDED; stored under
 # vendor/lib/ in stock MIUI, installed to /vendor/lib64/ for the 64-bit open-source NFC HAL).
