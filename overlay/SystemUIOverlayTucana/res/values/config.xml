@@ -6,7 +6,7 @@
 
     <!-- Auto AoD brightness driven by hal/sensors (tcs3701 lux -> buckets 1..4). -->
     <string name="doze_brightness_sensor_type" translatable="false">org.openui.sensor.doze_brightness</string>
-    <!-- Buckets 1..2 map to panel DOZE_LBM (<400/2047); buckets 3..4 map to DOZE_HBM (>=400/2047). -->
+    <!-- Each bucket has its own panel level, about 2, 6, 20 and 60 nits. The scrim darkens the first. -->
     <integer-array name="config_doze_brightness_sensor_to_brightness">
         <item>-1</item>
         <item>18</item>
@@ -18,7 +18,7 @@
         <item>-1</item>
         <item>30</item>
         <item>0</item>
-        <item>35</item>
+        <item>0</item>
         <item>0</item>
     </integer-array>
     <!-- Enable frosted-glass blur on the volume dialog. -->
