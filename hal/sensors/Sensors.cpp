@@ -669,7 +669,7 @@ void TucanaSensors::buildSensorCatalogLocked() {
         SensorEntry e{};
         e.kind = SensorKind::DOZE_BRIGHTNESS;
         e.stream = STREAM_LIGHT;
-        e.isWakeUp = false;
+        e.isWakeUp = true;
         e.isOneShot = false;
 
         auto& info = e.info;
@@ -687,7 +687,8 @@ void TucanaSensors::buildSensorCatalogLocked() {
         info.maxDelayUs = 0;
         info.fifoReservedEventCount = 0;
         info.fifoMaxEventCount = 0;
-        info.flags = SensorInfo::SENSOR_FLAG_BITS_ON_CHANGE_MODE;
+        info.flags = SensorInfo::SENSOR_FLAG_BITS_ON_CHANGE_MODE |
+                     SensorInfo::SENSOR_FLAG_BITS_WAKE_UP;
 
         mSensors[info.sensorHandle] = std::move(e);
     }
