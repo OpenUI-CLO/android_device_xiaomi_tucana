@@ -1,0 +1,26 @@
+//
+// Copyright (C) 2026 The OpenUI Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+// Linked into init in place of the empty vendor_init (BoardConfig.mk).
+cc_library_static {
+    name: "libinit_tucana",
+    recovery_available: true,
+    srcs: ["libinit_tucana.cpp"],
+    include_dirs: ["system/core/init"],
+    static_libs: ["libbase"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+}
+
+cc_test_host {
+    name: "libinit_tucana_test",
+    srcs: ["variant_test.cpp"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+}

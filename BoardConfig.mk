@@ -253,6 +253,9 @@ BOARD_VENDOR_SEPOLICY_DIRS += \
     device/qcom/sepolicy_vndr/qva/vendor/msmsteppe \
     $(DEVICE_PATH)/sepolicy/vendor
 
+# The name, the model number and the heap of each variant, set by init at boot.
+$(call soong_config_set,libinit,vendor_init_lib,libinit_tucana)
+
 -include vendor/sony/dolby/BoardConfigDolby.mk
 
 BUILD_BROKEN_USES_BUILD_COPY_HEADERS := true
