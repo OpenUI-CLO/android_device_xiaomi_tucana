@@ -259,6 +259,14 @@ PRODUCT_VENDOR_PROPERTIES += \
 PRODUCT_VENDOR_PROPERTIES += \
     ro.audio.monitorRotation=true
 
+# Color modes of libsdm-color: accurate sRGB and Display P3 (143261696), and their enhanced versions,
+# which are the default (2).
+PRODUCT_SYSTEM_PROPERTIES += \
+    persist.sys.sf.native_mode=2
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.surface_flinger.has_wide_color_display=true \
+    ro.surface_flinger.wcg_composition_dataspace=143261696
+
 # Display: AOSP composer 2.4 in passthrough, which loads hwcomposer.qcom; mapper, allocator and
 # gralloc of hardware/qcom/display. libsdedrm.so, which the HWC opens at start, is a stock blob.
 # hwcomposer.qcom and libdisplayconfig.qti only in 64 bits, where the composer service loads them.
@@ -272,6 +280,7 @@ PRODUCT_PACKAGES += \
     vendor.qti.hardware.display.allocator-service \
     gralloc.qcom \
     hwcomposer.qcom:64 \
+    libsdm-color:64 \
     libqdMetaData \
     libgralloc.qti \
     libdisplayconfig.qti:64

@@ -69,6 +69,13 @@
     </string-array>
     <bool name="config_device_volte_available">true</bool>
     <bool name="config_carrier_volte_available">true</bool>
+    <!-- Natural, boosted, saturated and adaptive colors (ColorDisplayManager.COLOR_MODE_*). -->
+    <integer-array name="config_availableColorModes">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </integer-array>
     <bool name="config_device_vt_available">true</bool>
     <bool name="config_carrier_vt_available">true</bool>
     <bool name="config_device_wfc_ims_available">true</bool>
