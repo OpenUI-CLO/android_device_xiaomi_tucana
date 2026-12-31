@@ -276,11 +276,14 @@ PRODUCT_PACKAGES += \
     libgralloc.qti \
     libdisplayconfig.qti:64
 
-# GPU: stock Adreno driver. The EGL loader only looks for libEGL_<ro.hardware.egl>.so in
-# /vendor/lib*/egl. Stock values.
+# GPU: the Adreno driver for OpenGL ES, and Turnip (external/mesa) for Vulkan 1.3. The EGL loader only
+# looks for libEGL_<ro.hardware.egl>.so in /vendor/lib*/egl, and the Vulkan loader for
+# hw/vulkan.<ro.hardware.vulkan>.so. vulkan.adreno (Vulkan 1.1) stays installed as a fallback.
+PRODUCT_PACKAGES += \
+    vulkan.freedreno
 PRODUCT_VENDOR_PROPERTIES += \
     ro.hardware.egl=adreno \
-    ro.hardware.vulkan=adreno \
+    ro.hardware.vulkan=freedreno \
     ro.opengles.version=196610 \
     debug.renderengine.backend=skiaglthreaded
 
@@ -512,11 +515,11 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.camera.full.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.full.xml \
     frameworks/native/data/etc/android.hardware.camera.raw.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.raw.xml
 
-# What the Adreno blob supports, with the levels that stock declares. Apps ask PackageManager for it.
+# What the GPU drivers support, with the levels that stock declares except for the Vulkan version. Apps ask PackageManager for it.
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.opengles.aep.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.opengles.aep.xml \
     frameworks/native/data/etc/android.hardware.vulkan.level-1.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.level.xml \
-    frameworks/native/data/etc/android.hardware.vulkan.version-1_1.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.version.xml \
+    frameworks/native/data/etc/android.hardware.vulkan.version-1_3.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.version.xml \
     frameworks/native/data/etc/android.hardware.vulkan.compute-0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.compute.xml \
     frameworks/native/data/etc/android.software.vulkan.deqp.level-2019-03-01.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.vulkan.deqp.level.xml
 # Ten-finger touch panel, and MIDI over USB and Bluetooth.

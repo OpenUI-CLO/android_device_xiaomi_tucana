@@ -41,3 +41,6 @@
 
 # AIDL DRM service; sepolicy_vndr only labels the HIDL ones.
 /(vendor|system/vendor)/bin/hw/android\.hardware\.drm-service\.widevine    u:object_r:vendor_hal_drm_widevine_exec:s0
+
+# Turnip, loaded by the apps
+/vendor/lib(64)?/hw/vulkan\.freedreno\.so    u:object_r:same_process_hal_file:s0

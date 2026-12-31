@@ -215,6 +215,11 @@ SOONG_CONFIG_qtidisplay_drmpp := true
 SOONG_CONFIG_qtidisplay_gralloc4 := true
 SOONG_CONFIG_qtidisplay_wide_color := true
 
+# Turnip, the open-source Vulkan driver, over KGSL (external/mesa).
+BOARD_MESA3D_USES_MESON_BUILD := true
+BOARD_MESA3D_VULKAN_DRIVERS := freedreno
+BOARD_MESA3D_MESON_ARGS := -Dfreedreno-kmds=kgsl -Dgbm=disabled
+
 # tucana uses FBE with wrapped keys (fstab.default). Without hardware FDE vold does not ask for
 # libcryptfs_hw, whose interface vendor.qti.hardware.cryptfshw@1.0 is not in the tree.
 TARGET_HW_DISK_ENCRYPTION := false
