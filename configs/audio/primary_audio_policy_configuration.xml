@@ -2,8 +2,10 @@
 <!-- The primary module of the audio policy of tucana, included by audio_policy_configuration.xml.
 
      The speaker, the earpiece and the wired outputs of the 3.5 mm jack (headset, headphones,
-     line) go through one mixed PCM output; the wired ones also have a direct PCM output for 24
-     and 32 bits. The built-in and wired headset microphones go through one PCM input. On purpose
+     line) go through two mixed PCM outputs: the primary one, with 40 ms buffers, and a fast one
+     (MultiMedia5) for games, touch sounds and instruments. Both pass through out_write() of the
+     HAL, with the speaker guard and the stereo. The wired ones also have a direct PCM output for
+     24 and 32 bits. The built-in and wired headset microphones go through one PCM input. On purpose
      there is
        - no compress offload, direct or MMAP output on the speaker and the earpiece: their
          samples would not pass through out_write() of the HAL, where the speaker guard
@@ -29,6 +31,10 @@
     <defaultOutputDevice>Speaker</defaultOutputDevice>
     <mixPorts>
         <mixPort name="primary output" role="source" flags="AUDIO_OUTPUT_FLAG_PRIMARY">
+            <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
+                     samplingRates="48000" channelMasks="AUDIO_CHANNEL_OUT_STEREO"/>
+        </mixPort>
+        <mixPort name="fast" role="source" flags="AUDIO_OUTPUT_FLAG_FAST">
             <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
                      samplingRates="48000" channelMasks="AUDIO_CHANNEL_OUT_STEREO"/>
         </mixPort>
@@ -66,15 +72,15 @@
     </devicePorts>
     <routes>
         <route type="mix" sink="Speaker"
-               sources="primary output"/>
+               sources="primary output,fast"/>
         <route type="mix" sink="Earpiece"
-               sources="primary output"/>
+               sources="primary output,fast"/>
         <route type="mix" sink="Wired Headset"
-               sources="primary output,direct_pcm"/>
+               sources="primary output,fast,direct_pcm"/>
         <route type="mix" sink="Wired Headphones"
-               sources="primary output,direct_pcm"/>
+               sources="primary output,fast,direct_pcm"/>
         <route type="mix" sink="Line"
-               sources="primary output,direct_pcm"/>
+               sources="primary output,fast,direct_pcm"/>
         <route type="mix" sink="primary input"
                sources="Built-In Mic,Built-In Back Mic,Wired Headset Mic"/>
     </routes>
