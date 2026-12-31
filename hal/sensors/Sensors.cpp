@@ -55,6 +55,10 @@ constexpr const char* kPalmSysfsPath = "/sys/devices/virtual/touch/touch_dev/pal
 constexpr int32_t kSensorTypePalm = 33171025;
 constexpr const char* kEllipticDevPath = "/dev/elliptic0";
 constexpr const char* kUltrasoundSockName = "openui_ultrasound";
+constexpr const char* kTouchDevPath = "/dev/xiaomi-touch";
+constexpr unsigned int kTouchIocSetMode = 0x5400;
+constexpr int32_t kTouchAodEnable = 11;
+constexpr size_t kTouchArgs = 256;  // The driver copies its whole buffer.
 // The first samples of the gravity may still be settling.
 constexpr int kPocketGravitySamples = 3;
 constexpr const char* kPocketWakeLockName = "OpenUISensorsHAL_POCKET";
@@ -247,6 +251,7 @@ TucanaSensors::TucanaSensors() {
 
 TucanaSensors::~TucanaSensors() {
     mStopUdfps = true;
+    mTapEnabled = false;
     setUdfpsEnabled(false);
     if (mUdfpsThread.joinable()) {
         mUdfpsThread.join();
@@ -754,6 +759,36 @@ void TucanaSensors::buildSensorCatalogLocked() {
         mPocketHandle = info.sensorHandle;
         mSensors[info.sensorHandle] = std::move(e);
     }
+
+    // 25: One tap with the screen off or in the AoD, from the touch controller (KEY_GOTO).
+    {
+        SensorEntry e{};
+        e.kind = SensorKind::TAP;
+        e.stream = STREAM_COUNT;
+        e.isWakeUp = true;
+        e.isOneShot = true;
+
+        auto& info = e.info;
+        info.sensorHandle = handleFor(e.kind);
+        info.name = "OpenUI Tap";
+        info.vendor = "OpenUI";
+        info.version = 1;
+        info.type = static_cast<SensorType>(
+                static_cast<int32_t>(SensorType::DEVICE_PRIVATE_BASE) + 4);
+        info.typeAsString = "org.openui.sensor.tap";
+        info.maxRange = 1.0f;
+        info.resolution = 1.0f;
+        info.power = 0.1f;
+        info.minDelayUs = -1;
+        info.maxDelayUs = 0;
+        info.fifoReservedEventCount = 0;
+        info.fifoMaxEventCount = 0;
+        info.flags = SensorInfo::SENSOR_FLAG_BITS_ONE_SHOT_MODE |
+                     SensorInfo::SENSOR_FLAG_BITS_WAKE_UP;
+
+        mTapHandle = info.sensorHandle;
+        mSensors[info.sensorHandle] = std::move(e);
+    }
 }
 
 void TucanaSensors::completeFlushesLocked(int sid) {
@@ -816,6 +851,10 @@ bool TucanaSensors::reconcileStreamsLocked() {
     }
 
     if (mPocketDark.load()) want[STREAM_TILT] = true;
+    if (mPocketGravity.load() > 0) {
+        want[STREAM_GRAVITY] = true;
+        wantWakeup[STREAM_GRAVITY] = true;
+    }
 
     // Automatically run calibration helpers whenever gyro or mag is active.
     if (want[STREAM_GYRO] && mStreams[STREAM_GYRO_CAL].present) {
@@ -851,10 +890,6 @@ bool TucanaSensors::reconcileStreamsLocked() {
         uint32_t reqBatchUs = wantBatchUs[i];
         bool needSend = !st.running || st.fd < 0 || st.dirty ||
                         (!st.onChange && std::fabs(reqRate - st.activeRateHz) > 0.01f) ||
-    if (mPocketGravity.load() > 0) {
-        want[STREAM_GRAVITY] = true;
-        wantWakeup[STREAM_GRAVITY] = true;
-    }
                         (reqBatchUs != st.activeBatchUs);
         if (!needSend) continue;
 
@@ -1056,6 +1091,23 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
             int nv = 0;
             uint32_t st = 0;
             if (parseFloatEventPayload(ev.payload, ev.payloadLen, vals, 16, &nv, &st)) {
+                if (sid == STREAM_GRAVITY && nv >= 3 && mPocketGravity.load() > 0 &&
+                    --mPocketGravity == 0) {
+                    const float z = vals[2];
+                    const auto r =
+                            updatePocket([z](PocketGate& g) { return g.onPosture(z); });
+                    auto it = mSensors.find(mPocketHandle);
+                    if (r.report && it != mSensors.end() && it->second.enabled) {
+                        ALOGI("Pocket by darkness and posture: %d (z %.1f)", r.near, z);
+                        Event ae{};
+                        ae.timestamp = ::android::elapsedRealtimeNano();
+                        Event::EventPayload::Data data{};
+                        data.values[0] = r.near ? kProxNearValueCm : kProxFarValueCm;
+                        ae.payload.set<Event::EventPayload::data>(data);
+                        emitFor(it->second, ae);
+                    }
+                    needReconcile = true;
+                }
                 for (auto& [h, e] : mSensors) {
                     if (!e.enabled || e.stream != sid) continue;
                     Event ae{};
@@ -1091,23 +1143,6 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
                             v.z = vals[2] - (mGyroCal.valid ? mGyroCal.bias[2] : 0.0f);
                             v.status = toSensorStatus(mGyroCal.valid ? mGyroCal.status : st);
                             ae.payload.set<Event::EventPayload::vec3>(v);
-                if (sid == STREAM_GRAVITY && nv >= 3 && mPocketGravity.load() > 0 &&
-                    --mPocketGravity == 0) {
-                    const float z = vals[2];
-                    const auto r =
-                            updatePocket([z](PocketGate& g) { return g.onPosture(z); });
-                    auto it = mSensors.find(mPocketHandle);
-                    if (r.report && it != mSensors.end() && it->second.enabled) {
-                        ALOGI("Pocket by darkness and posture: %d (z %.1f)", r.near, z);
-                        Event ae{};
-                        ae.timestamp = ::android::elapsedRealtimeNano();
-                        Event::EventPayload::Data data{};
-                        data.values[0] = r.near ? kProxNearValueCm : kProxFarValueCm;
-                        ae.payload.set<Event::EventPayload::data>(data);
-                        emitFor(it->second, ae);
-                    }
-                    needReconcile = true;
-                }
                             emitFor(e, ae);
                             break;
                         }
@@ -1551,6 +1586,7 @@ void TucanaSensors::setPocketEnabled(bool enabled) {
         mPocketEnabled = enabled;
         mPocketMeasure.store(false);
         mPocketDark.store(false);
+        mPocketGravity.store(0);
         if (enabled) mPocketGate.start(steadyMs());
     }
     mProxCv.notify_all();
@@ -1570,6 +1606,8 @@ PocketGate::Result TucanaSensors::updatePocket(
         if (darkChanged || r.posture) signalWorker();
         ++mPocketUpdates;
     }
+    mProxCv.notify_all();
+    if (r.measure) signalProx();
     return r;
 }
 
@@ -1585,7 +1623,6 @@ void TucanaSensors::postPocket(bool near) {
         it->second.lastTimestampNs = ev.timestamp;
         Event::EventPayload::Data data{};
         data.values[0] = near ? kProxNearValueCm : kProxFarValueCm;
-        mPocketGravity.store(0);
         ev.payload.set<Event::EventPayload::data>(data);
     }
     postEvents({ev}, true);
@@ -1606,8 +1643,6 @@ void TucanaSensors::proxLoop() {
         }
         std::unique_lock<std::mutex> lock(mProxCvLock);
         mProxCv.wait_for(lock, std::chrono::milliseconds(backoffMs),
-    mProxCv.notify_all();
-    if (r.measure) signalProx();
                          [this]() {
                              return mStopProx.load() ||
                                     (!mProxEnabled.load() && !mPocketMeasure.load());
@@ -1645,10 +1680,12 @@ void TucanaSensors::proxLoop() {
             {
                 std::unique_lock<std::mutex> lock(mProxCvLock);
                 const bool wasEnabled = mPocketEnabled;
+                const uint32_t updates = mPocketUpdates;
                 auto ready = [&]() {
                     return mStopProx.load() || mProxEnabled.load() || mPocketMeasure.load() ||
                            mPocketEnabled != wasEnabled || mPocketUpdates != updates;
                 };
+                wakeLock.set(mPocketEnabled && mPocketGate.settling());
                 const int64_t waitMs = mPocketEnabled ? mPocketGate.timeoutMs(steadyMs()) : -1;
                 if (waitMs < 0) {
                     mProxCv.wait(lock, ready);
@@ -1680,12 +1717,10 @@ void TucanaSensors::proxLoop() {
         }
         if (!sendUltrasoundCmd(ctrlFd, '1', 2000)) {
             close(ctrlFd);
-                const uint32_t updates = mPocketUpdates;
             close(ellipticFd);
             retryLater("start command", 0);
             continue;
         }
-                wakeLock.set(mPocketEnabled && mPocketGate.settling());
         if (failStreak > 0) {
             ALOGI("Ultrasound proximity started after %d failed attempt(s)", failStreak);
         }
@@ -1799,6 +1834,46 @@ void TucanaSensors::setUdfpsEnabled(bool enabled) {
     signalUdfps();
 }
 
+void TucanaSensors::setTapEnabled(bool enabled) {
+    int fd = open(kTouchDevPath, O_RDWR | O_CLOEXEC);
+    int32_t arg[kTouchArgs] = {kTouchAodEnable, enabled ? 1 : 0};
+    if (fd < 0 || ioctl(fd, kTouchIocSetMode, arg) != 0) {
+        ALOGE("Tap gesture %d: %s", enabled, strerror(errno));
+    }
+    if (fd >= 0) close(fd);
+    {
+        std::lock_guard<std::mutex> lock(mUdfpsCvLock);
+        mTapEnabled = enabled;
+    }
+    mUdfpsCv.notify_all();
+    signalUdfps();
+}
+
+void TucanaSensors::fireTouchTrigger(int32_t handle, std::atomic_bool* enabled, float x, float y,
+                                     float radius) {
+    Event out{};
+    {
+        std::lock_guard<std::mutex> lock(mStateLock);
+        auto it = mSensors.find(handle);
+        // The framework has just disabled it.
+        if (it == mSensors.end() || !it->second.enabled) return;
+        it->second.enabled = false;
+        // Under the lock, so that it cannot undo a new activate().
+        *enabled = false;
+        out.sensorType = it->second.info.type;
+    }
+    out.timestamp = ::android::elapsedRealtimeNano();
+    out.sensorHandle = handle;
+    Event::EventPayload::Data data{};
+    data.values[0] = x;
+    data.values[1] = y;
+    data.values[3] = radius;
+    data.values[4] = radius;
+    out.payload.set<Event::EventPayload::data>(data);
+    ALOGI("%s trigger fired", handle == mTapHandle ? "Tap" : "UDFPS screen-off/AoD");
+    postEvents({out}, true);
+}
+
 void TucanaSensors::udfpsLoop() {
     static constexpr uint16_t kKeyFod = 0x152;  // BTN_INFO
     static constexpr float kFodX = 540.0f;
@@ -1830,7 +1905,8 @@ void TucanaSensors::udfpsLoop() {
     while (!mStopUdfps) {
         {
             std::unique_lock<std::mutex> lock(mUdfpsCvLock);
-            mUdfpsCv.wait(lock, [this]() { return mStopUdfps.load() || mUdfpsEnabled.load(); });
+            mUdfpsCv.wait(lock, [this]() { return mStopUdfps.load() || mUdfpsEnabled.load() ||
+                                            mTapEnabled.load(); });
         }
         if (mStopUdfps) break;
 
@@ -1851,7 +1927,7 @@ void TucanaSensors::udfpsLoop() {
         pfds[1].fd = fd;
         pfds[1].events = POLLIN;
 
-        while (!mStopUdfps && mUdfpsEnabled) {
+        while (!mStopUdfps && (mUdfpsEnabled || mTapEnabled)) {
             int r = poll(pfds, 2, -1);
             if (r < 0) {
                 if (errno == EINTR) continue;
@@ -1863,31 +1939,11 @@ void TucanaSensors::udfpsLoop() {
             }
             if (pfds[1].revents & POLLIN) {
                 while (read(fd, &ev, sizeof(ev)) == static_cast<ssize_t>(sizeof(ev))) {
+                    if (ev.type == EV_KEY && ev.code == KEY_GOTO && ev.value == 1) {
+                        fireTouchTrigger(mTapHandle, &mTapEnabled, 0.0f, 0.0f, 0.0f);
+                    }
                     if (ev.type == EV_KEY && ev.code == kKeyFod && ev.value == 1) {
-                        Event out{};
-                        out.timestamp = ::android::elapsedRealtimeNano();
-                        out.sensorHandle = mUdfpsHandle;
-                        out.sensorType = static_cast<SensorType>(
-                                static_cast<int32_t>(SensorType::DEVICE_PRIVATE_BASE) + 2);
-                        Event::EventPayload::Data data{};
-                        data.values[0] = kFodX;
-                        data.values[1] = kFodY;
-                        data.values[2] = 0.0f;
-                        data.values[3] = kFodRadius;
-                        data.values[4] = kFodRadius;
-                        out.payload.set<Event::EventPayload::data>(data);
-
-                        {
-                            std::lock_guard<std::mutex> lock(mStateLock);
-                            auto it = mSensors.find(mUdfpsHandle);
-                            // The framework has just disabled it.
-                            if (it == mSensors.end() || !it->second.enabled) continue;
-                            it->second.enabled = false;
-                            // Under the lock, so that it cannot undo a new activate().
-                            mUdfpsEnabled = false;
-                        }
-                        ALOGI("UDFPS screen-off/AoD trigger fired");
-                        postEvents({out}, true);
+                        fireTouchTrigger(mUdfpsHandle, &mUdfpsEnabled, kFodX, kFodY, kFodRadius);
                         break;
                     }
                 }
@@ -1970,6 +2026,7 @@ ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) 
     bool proxChanged = false;
     bool isUdfps = false;
     bool udfpsChanged = false;
+    bool isTap = false;
     bool pocketChanged = false;
     {
         std::lock_guard<std::mutex> lock(mStateLock);
@@ -1995,6 +2052,9 @@ ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) 
                 it->second.enabled = in_enabled;
                 udfpsChanged = true;
             }
+        } else if (it->second.kind == SensorKind::TAP) {
+            isTap = true;
+            it->second.enabled = in_enabled;
         } else if (it->second.enabled != in_enabled) {
             if (it->second.kind == SensorKind::DOZE_BRIGHTNESS && in_enabled) {
                 mLastDozeBucket = -1;
@@ -2016,6 +2076,9 @@ ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) 
         if (udfpsChanged) {
             setUdfpsEnabled(in_enabled);
         }
+    } else if (isTap) {
+        // Always: a tap disables the sensor here, but not in the touch controller.
+        setTapEnabled(in_enabled);
     } else {
         if (pocketChanged) {
             setPocketEnabled(in_enabled);
@@ -2040,7 +2103,8 @@ ScopedAStatus TucanaSensors::batch(int32_t in_sensorHandle, int64_t in_samplingP
         it->second.samplingPeriodNs = in_samplingPeriodNs;
         it->second.maxReportLatencyNs = in_maxReportLatencyNs;
         if (it->second.kind == SensorKind::PALM || it->second.kind == SensorKind::PROXIMITY ||
-            it->second.kind == SensorKind::UDFPS_LONG_PRESS) {
+            it->second.kind == SensorKind::UDFPS_LONG_PRESS ||
+            it->second.kind == SensorKind::TAP) {
             isLocal = true;
         } else if (it->second.enabled) {
             mStreams[it->second.stream].dirty = true;

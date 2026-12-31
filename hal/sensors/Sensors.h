@@ -114,6 +114,7 @@ class TucanaSensors : public BnSensors {
         DOZE_BRIGHTNESS,
         UDFPS_LONG_PRESS,
         POCKET,
+        TAP,
     };
 
     // Does not depend on which sensors the ADSP reported. The framework of a running system keeps
@@ -182,6 +183,8 @@ class TucanaSensors : public BnSensors {
     void udfpsLoop();
     void setUdfpsEnabled(bool enabled);
     void signalUdfps();
+    void setTapEnabled(bool enabled);
+    void fireTouchTrigger(int32_t handle, std::atomic_bool* enabled, float x, float y, float radius);
 
     static constexpr const char* kWakeLockName = "OpenUISensorsHAL_WAKEUP";
 
@@ -196,6 +199,7 @@ class TucanaSensors : public BnSensors {
     int32_t mPalmHandle = -1;
     int32_t mProxHandle = -1;
     int32_t mUdfpsHandle = -1;
+    int32_t mTapHandle = -1;
     int32_t mPocketHandle = -1;
     int mLastDozeBucket = -1;
 
@@ -222,14 +226,15 @@ class TucanaSensors : public BnSensors {
     std::condition_variable mProxCv;
     PocketGate mPocketGate;       // Guarded by mProxCvLock.
     bool mPocketEnabled = false;  // Guarded by mProxCvLock.
+    uint32_t mPocketUpdates = 0;  // Guarded by mProxCvLock.
+    std::atomic_int mPocketGravity{0};  // Samples still to read.
     std::atomic_bool mPocketMeasure{false};
     std::atomic_bool mPocketDark{false};
     std::thread mProxThread;
 
-    uint32_t mPocketUpdates = 0;  // Guarded by mProxCvLock.
-    std::atomic_int mPocketGravity{0};  // Samples still to read.
     int mUdfpsWakeFd = -1;
     std::atomic_bool mUdfpsEnabled{false};
+    std::atomic_bool mTapEnabled{false};
     std::atomic_bool mStopUdfps{false};
     std::mutex mUdfpsCvLock;
     std::condition_variable mUdfpsCv;

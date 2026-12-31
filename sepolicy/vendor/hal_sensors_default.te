@@ -8,3 +8,6 @@ allow hal_sensors_default input_device:chr_file r_file_perms;
 # initialize() receives ISensorsCallback from system_server; binding it asks the
 # remote side for its interface descriptor.
 binder_call(hal_sensors_default, system_server)
+
+# Single tap with the screen off: /dev/xiaomi-touch
+allow hal_sensors_default vendor_touch_device:chr_file rw_file_perms;
