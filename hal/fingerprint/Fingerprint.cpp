@@ -54,6 +54,7 @@ constexpr uid_t kSystemUid = 1000;  // OpenUIFod runs as android.uid.system
 
 constexpr const char* kTouchDevPath = "/dev/xiaomi-touch";
 constexpr unsigned int kTouchIocSetMode = 0x5400;
+constexpr size_t kTouchArgs = 256;  // The driver copies its whole buffer, in and out.
 constexpr int32_t kTouchFodEnable = 10;
 constexpr int32_t kTouchFodOn = 1;
 // Value 100 disables FOD in both FTS521 (requires >= 0) and Goodix GT9886.
@@ -162,7 +163,7 @@ void FodController::setTouchFod(bool enable) {
         mTouchFd = open(kTouchDevPath, O_RDWR | O_CLOEXEC);
         if (mTouchFd < 0) return;
     }
-    int32_t arg[2] = {kTouchFodEnable, enable ? kTouchFodOn : kTouchFodOff};
+    int32_t arg[kTouchArgs] = {kTouchFodEnable, enable ? kTouchFodOn : kTouchFodOff};
     if (ioctl(mTouchFd, kTouchIocSetMode, &arg) != 0) {
         ALOGW("Touch FOD ioctl(%d) failed: %s", arg[1], strerror(errno));
     }
