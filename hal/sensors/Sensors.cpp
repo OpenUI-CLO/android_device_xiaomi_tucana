@@ -283,6 +283,10 @@ TucanaSensors::~TucanaSensors() {
         mWorkerThread.join();
     }
     if (mReadWakeLockRun.exchange(false)) {
+        {
+            std::lock_guard<std::mutex> lock(mWakeLockLock);
+        }
+        mWakeLockCv.notify_all();
         if (mWakeLockThread.joinable()) {
             mWakeLockThread.join();
         }
@@ -1430,6 +1434,12 @@ void TucanaSensors::deleteEventFlagLocked() {
 void TucanaSensors::wakeLockLoop() {
     while (mReadWakeLockRun.load()) {
         constexpr int64_t kReadTimeoutNs = 500 * 1000 * 1000;
+        {
+            // There is nothing to release until an event takes the wake lock.
+            std::unique_lock<std::mutex> lock(mWakeLockLock);
+            mWakeLockCv.wait(lock, [this]() { return mHasWakeLock || !mReadWakeLockRun.load(); });
+        }
+        if (!mReadWakeLockRun.load()) break;
         int32_t handled = 0;
         if (mWakeLockQueue) {
             mWakeLockQueue->readBlocking(
@@ -1453,6 +1463,7 @@ void TucanaSensors::updateWakeLock(int32_t eventsWritten, int32_t eventsHandled)
     if (!mHasWakeLock && mOutstandingWakeUpEvents > 0) {
         if (acquire_wake_lock(PARTIAL_WAKE_LOCK, kWakeLockName) == 0) {
             mHasWakeLock = true;
+            mWakeLockCv.notify_all();
         }
     } else if (mHasWakeLock) {
         if (::android::uptimeMillis() > mAutoReleaseWakeLockTimeMs) {
@@ -1989,6 +2000,10 @@ ScopedAStatus TucanaSensors::initialize(
     }
 
     if (mReadWakeLockRun.exchange(false)) {
+        {
+            std::lock_guard<std::mutex> lock(mWakeLockLock);
+        }
+        mWakeLockCv.notify_all();
         if (mWakeLockThread.joinable()) {
             mWakeLockThread.join();
         }

@@ -247,6 +247,7 @@ class TucanaSensors : public BnSensors {
     std::shared_ptr<ISensorsCallback> mCallback;
 
     std::mutex mWakeLockLock;
+    std::condition_variable mWakeLockCv;
     int32_t mOutstandingWakeUpEvents = 0;
     int64_t mAutoReleaseWakeLockTimeMs = 0;
     bool mHasWakeLock = false;
