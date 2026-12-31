@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Hardware LP1/LP2 Doze display states supported by the AMOLED panel. -->
+    <!-- AOD stays in DOZE (LP1). The display HAL drops every frame in DOZE_SUSPEND, so the clock froze. -->
     <bool name="doze_display_state_supported">true</bool>
-    <bool name="doze_suspend_display_state_supported">true</bool>
+    <bool name="doze_suspend_display_state_supported">false</bool>
 
     <!-- Auto AoD brightness driven by hal/sensors (tcs3701 lux -> buckets 1..4). -->
     <string name="doze_brightness_sensor_type" translatable="false">org.openui.sensor.doze_brightness</string>
