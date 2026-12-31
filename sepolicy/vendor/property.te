@@ -3,3 +3,8 @@
 vendor_restricted_prop(vendor_openui_battery_prop)
 
 get_prop(system_app, vendor_openui_battery_prop)
+
+# Options of Mesa: the Vulkan driver reads them in every process that loads it.
+vendor_public_prop(vendor_mesa_prop)
+
+get_prop(domain, vendor_mesa_prop)

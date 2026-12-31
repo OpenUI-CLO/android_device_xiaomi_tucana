@@ -23,3 +23,6 @@ persist.vendor.fpc.                          u:object_r:vendor_openui_fp_prop:s0
 
 # Whether the fast charging switch for unverified batteries applies, for Settings.
 vendor.openui.battery.unverified_fast_charge u:object_r:vendor_openui_battery_prop:s0 exact bool
+
+# Options of Mesa (Turnip).
+vendor.mesa.                                 u:object_r:vendor_mesa_prop:s0
