@@ -63,6 +63,7 @@ constexpr const char* kGoodixModulePath = "/vendor/lib64/hw/fingerprint.goodix_f
 constexpr const char* kFpcModulePath = "/vendor/lib64/hw/fingerprint.fpc_fod.so";
 
 constexpr int kEnumerateAttempts = 3;
+constexpr auto kOverlayRemovalTimeout = std::chrono::milliseconds(100);
 constexpr auto kLockoutPoll = std::chrono::seconds(1);
 
 int64_t boottimeMs() {
@@ -96,6 +97,7 @@ FodController::~FodController() {
     {
         std::lock_guard<std::mutex> lock(mLock);
         turnOffLocked();
+        setHbmLocked(false);
         mStopWorker = true;
         mCv.notify_all();
     }
@@ -118,7 +120,7 @@ void FodController::onCallbackDied(void* cookie) {
     if (!self) return;
     ALOGW("OpenUIFod overlay callback died; clearing illumination state");
     std::lock_guard<std::mutex> lock(self->mLock);
-    self->mCallback.reset();
+    self->mCallback.reset();  // HBM goes off at once: there is no overlay to wait for.
     self->turnOffLocked();
     self->mCv.notify_all();
 }
@@ -193,7 +195,10 @@ void FodController::turnOffLocked() {
         callExtCmd(mDevice, kCmdNit, kParamNitOff);
         mNitActive = false;
     }
-    setHbmLocked(false);
+    // The display driver leaves HBM with the first frame without the overlay, so that the brightness
+    // does not jump. The worker makes sure that it happened.
+    mHbmOffPending = mHbmActive && mCallback != nullptr;
+    if (!mHbmOffPending) setHbmLocked(false);
     sendOverlayLocked(false);
 }
 
@@ -217,8 +222,18 @@ void FodController::onFingerUp() {
 void FodController::workerLoop() {
     std::unique_lock<std::mutex> lock(mLock);
     while (!mStopWorker) {
-        mCv.wait(lock, [&] { return mStopWorker || mFingerDown; });
+        mCv.wait(lock, [&] { return mStopWorker || mFingerDown || mHbmOffPending; });
+        if (mHbmOffPending) {
+            const uint64_t offGen = mGeneration;
+            mCv.wait_for(lock, kOverlayRemovalTimeout,
+                         [&] { return mStopWorker || mGeneration != offGen; });
+            // Off is written even if the driver was first, and also before a new press: from here on
+            // mHbmActive tells the state of the panel again.
+            mHbmOffPending = false;
+            setHbmLocked(false);
+        }
         if (mStopWorker) break;
+        if (!mFingerDown) continue;
 
         const uint64_t gen = mGeneration;
 

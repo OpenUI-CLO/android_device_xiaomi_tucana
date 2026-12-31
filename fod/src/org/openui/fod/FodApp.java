@@ -78,7 +78,9 @@ public class FodApp extends Application {
     };
 
     private IFodIllumination mHal;
+    // The composer knows the light of the sensor by its window, so hints have one of their own.
     private FodOverlayView mOverlayView;
+    private FodOverlayView mHintView;
     private WindowManager mWindowManager;
     private DisplayManager mDisplayManager;
     private PowerManager mPowerManager;
@@ -93,22 +95,22 @@ public class FodApp extends Application {
     private boolean mShowingAreaHint = false;
     private final Runnable mHideErrorHintRunnable = () -> {
         mShowingErrorHint = false;
-        if (!mVisible && !mShowingAreaHint && mOverlayView != null) {
-            mOverlayView.setErrorText(null);
-            mOverlayView.setVisibility(View.GONE);
-        } else if (mOverlayView != null) {
-            mOverlayView.setErrorText(null);
-            mOverlayView.invalidate();
+        if (!mVisible && !mShowingAreaHint && mHintView != null) {
+            mHintView.setErrorText(null);
+            mHintView.setVisibility(View.GONE);
+        } else if (mHintView != null) {
+            mHintView.setErrorText(null);
+            mHintView.invalidate();
         }
     };
     private final Runnable mHideAreaHintRunnable = () -> {
         mShowingAreaHint = false;
-        if (!mVisible && !mShowingErrorHint && mOverlayView != null) {
-            mOverlayView.setShowAreaHint(false);
-            mOverlayView.setVisibility(View.GONE);
-        } else if (mOverlayView != null) {
-            mOverlayView.setShowAreaHint(false);
-            mOverlayView.invalidate();
+        if (!mVisible && !mShowingErrorHint && mHintView != null) {
+            mHintView.setShowAreaHint(false);
+            mHintView.setVisibility(View.GONE);
+        } else if (mHintView != null) {
+            mHintView.setShowAreaHint(false);
+            mHintView.invalidate();
         }
     };
 
@@ -155,6 +157,7 @@ public class FodApp extends Application {
                     if (display != null && display.getRotation() != mLastRotation) {
                         mLastRotation = display.getRotation();
                         mOverlayView.invalidate();
+                        mHintView.invalidate();
                     }
                 }
             };
@@ -188,6 +191,7 @@ public class FodApp extends Application {
             mDisplayManager.registerDisplayListener(mDisplayListener, mMainHandler);
         }
         mOverlayView = new FodOverlayView(this);
+        mHintView = new FodOverlayView(this);
         attachOverlay();
         IntentFilter filter = new IntentFilter();
         filter.addAction(ACTION_AUTH_FAILED);
@@ -209,6 +213,14 @@ public class FodApp extends Application {
         if (mOverlayAttached || mWindowManager == null) {
             return;
         }
+        mOverlayAttached = addWindow(mHintView, "OpenUIFodHint")
+                && addWindow(mOverlayView, "OpenUIFodIllumination");
+    }
+
+    private boolean addWindow(FodOverlayView view, String title) {
+        if (view.isAttachedToWindow()) {
+            return true;
+        }
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -224,13 +236,14 @@ public class FodApp extends Application {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         lp.setFitInsetsTypes(0);
         lp.privateFlags |= WindowManager.LayoutParams.PRIVATE_FLAG_TRUSTED_OVERLAY;
-        lp.setTitle("OpenUIFodIllumination");
-        mOverlayView.setVisibility(View.GONE);
+        lp.setTitle(title);
+        view.setVisibility(View.GONE);
         try {
-            mWindowManager.addView(mOverlayView, lp);
-            mOverlayAttached = true;
+            mWindowManager.addView(view, lp);
+            return true;
         } catch (RuntimeException e) {
-            Log.e(TAG, "Failed to attach FOD overlay view", e);
+            Log.e(TAG, "Failed to attach " + title, e);
+            return false;
         }
     }
 
@@ -405,14 +418,14 @@ public class FodApp extends Application {
         mMainHandler.removeCallbacks(mHideAreaHintRunnable);
         mShowingAreaHint = true;
         mShowingErrorHint = true;
-        mOverlayView.setShowAreaHint(true);
-        mOverlayView.setErrorText(
+        mHintView.setShowAreaHint(true);
+        mHintView.setErrorText(
                 (customMessage != null && !customMessage.isEmpty())
                         ? customMessage
                         : resolveNotRecognizedText());
-        mOverlayView.updateDimAndCircle(255, false);
-        mOverlayView.setVisibility(View.VISIBLE);
-        mOverlayView.invalidate();
+        mHintView.updateDimAndCircle(255, false);
+        mHintView.setVisibility(View.VISIBLE);
+        mHintView.invalidate();
         mMainHandler.postDelayed(mHideErrorHintRunnable, ERROR_HINT_DURATION_MS);
         mMainHandler.postDelayed(mHideAreaHintRunnable, AREA_HINT_DURATION_MS);
     }
@@ -428,11 +441,11 @@ public class FodApp extends Application {
         mMainHandler.removeCallbacks(mHideErrorHintRunnable);
         mShowingErrorHint = false;
         mShowingAreaHint = true;
-        mOverlayView.setErrorText(null);
-        mOverlayView.setShowAreaHint(true);
-        mOverlayView.updateDimAndCircle(255, false);
-        mOverlayView.setVisibility(View.VISIBLE);
-        mOverlayView.invalidate();
+        mHintView.setErrorText(null);
+        mHintView.setShowAreaHint(true);
+        mHintView.updateDimAndCircle(255, false);
+        mHintView.setVisibility(View.VISIBLE);
+        mHintView.invalidate();
         mMainHandler.postDelayed(mHideAreaHintRunnable, AREA_HINT_DURATION_MS);
     }
 
@@ -442,12 +455,12 @@ public class FodApp extends Application {
             return;
         }
         mShowingAreaHint = false;
-        if (mOverlayView != null) {
-            mOverlayView.setShowAreaHint(false);
+        if (mHintView != null) {
+            mHintView.setShowAreaHint(false);
             if (!mVisible && !mShowingErrorHint) {
-                mOverlayView.setVisibility(View.GONE);
+                mHintView.setVisibility(View.GONE);
             } else {
-                mOverlayView.invalidate();
+                mHintView.invalidate();
             }
         }
     }
@@ -462,8 +475,9 @@ public class FodApp extends Application {
             mMainHandler.removeCallbacks(mHideAreaHintRunnable);
             mShowingErrorHint = false;
             mShowingAreaHint = false;
-            mOverlayView.setErrorText(null);
-            mOverlayView.setShowAreaHint(false);
+            mHintView.setErrorText(null);
+            mHintView.setShowAreaHint(false);
+            mHintView.setVisibility(View.GONE);
             mVisible = true;
             long now = SystemClock.uptimeMillis();
             int state = getDisplayState();
@@ -495,12 +509,7 @@ public class FodApp extends Application {
                             : mLastWakeFromSuspendMs);
         } else {
             mVisible = false;
-            mOverlayView.setShowCircle(false);
-            if (!mShowingErrorHint && !mShowingAreaHint) {
-                mOverlayView.setVisibility(View.GONE);
-            } else {
-                mOverlayView.invalidate();
-            }
+            mOverlayView.setVisibility(View.GONE);
         }
     }
 
@@ -553,10 +562,6 @@ public class FodApp extends Application {
 
         void updateDimAndCircle(int dimAlpha, boolean showCircle) {
             mDimAlpha = dimAlpha;
-            mShowCircle = showCircle;
-        }
-
-        void setShowCircle(boolean showCircle) {
             mShowCircle = showCircle;
         }
 

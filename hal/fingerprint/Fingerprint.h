@@ -77,6 +77,7 @@ class FodController : public openui_fod::BnFodIllumination {
     bool mFingerDown = false;
     bool mOverlayShown = false;
     bool mHbmActive = false;
+    bool mHbmOffPending = false;
     bool mNitActive = false;
     uint64_t mGeneration = 0;
 
