@@ -214,7 +214,9 @@ void FodController::onFingerDown() {
 
 void FodController::onFingerUp() {
     std::lock_guard<std::mutex> lock(mLock);
-    if (!mFingerDown && !mHbmActive && !mNitActive) return;
+    // A match reports the end of the touch several times. Already turning off, another one would cut
+    // the wait of the worker short, and HBM would go off before the overlay.
+    if (!mFingerDown && (mHbmOffPending || (!mHbmActive && !mNitActive))) return;
     turnOffLocked();
     mCv.notify_all();
 }
