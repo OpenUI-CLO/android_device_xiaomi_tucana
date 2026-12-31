@@ -54,6 +54,7 @@
     <bool name="config_screen_off_udfps_enabled">true</bool>
     <bool name="config_screen_off_udfps_default_on">true</bool>
     <string name="config_dozeUdfpsLongPressSensorType" translatable="false">org.openui.sensor.udfps_long_press</string>
+    <bool name="config_supportDoubleTapWake">true</bool>
 
     <!-- Telephony, Dual-SIM (DSDS), VoLTE/ViLTE/VoWiFi and QTI IWLAN -->
     <bool name="config_suspendWhenScreenOffDueToProximity">true</bool>

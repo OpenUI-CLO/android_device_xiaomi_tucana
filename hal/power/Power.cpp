@@ -49,6 +49,7 @@
 #include <android-base/strings.h>
 #include <android-base/unique_fd.h>
 #include <fcntl.h>
+#include <sys/ioctl.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -71,6 +72,11 @@ using ::ndk::ScopedAStatus;
 using std::chrono::steady_clock;
 
 namespace {
+
+constexpr char kTouchDevPath[] = "/dev/xiaomi-touch";
+constexpr unsigned int kTouchIocSetMode = 0x5400;
+constexpr int32_t kTouchDoubleTap = 14;
+constexpr size_t kTouchArgs = 256;  // The driver copies its whole buffer.
 
 constexpr char kCpuMinFreqPath[] = "/sys/module/msm_performance/parameters/cpu_min_freq";
 constexpr char kCpuMaxFreqPath[] = "/sys/module/msm_performance/parameters/cpu_max_freq";
@@ -125,7 +131,17 @@ unsigned readFreq(const char* path) {
 
 bool isSupportedMode(Mode type) {
     return type == Mode::LOW_POWER || type == Mode::SUSTAINED_PERFORMANCE ||
-           type == Mode::LAUNCH || type == Mode::EXPENSIVE_RENDERING;
+           type == Mode::LAUNCH || type == Mode::EXPENSIVE_RENDERING ||
+           type == Mode::DOUBLE_TAP_TO_WAKE;
+}
+
+// The touch controller looks for the gesture while the panel is off.
+void setDoubleTapToWake(bool enabled) {
+    unique_fd fd(open(kTouchDevPath, O_RDWR | O_CLOEXEC));
+    int32_t arg[kTouchArgs] = {kTouchDoubleTap, enabled ? 1 : 0};
+    if (fd < 0 || ioctl(fd.get(), kTouchIocSetMode, arg) != 0) {
+        PLOG(ERROR) << "Double tap to wake " << enabled;
+    }
 }
 
 }  // namespace
@@ -215,6 +231,10 @@ void Power::worker() {
 
 ScopedAStatus Power::setMode(Mode type, bool enabled) {
     LOG(VERBOSE) << "setMode " << toString(type) << " " << enabled;
+    if (type == Mode::DOUBLE_TAP_TO_WAKE) {
+        setDoubleTapToWake(enabled);
+        return ScopedAStatus::ok();
+    }
     {
         std::lock_guard<std::mutex> lock(mLock);
         switch (type) {

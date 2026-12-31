@@ -15,3 +15,6 @@ allow hal_power_default vendor_sysfs_kgsl:file rw_file_perms;
 # /dev/stune/top-app/schedtune.boost
 allow hal_power_default cgroup:dir search;
 allow hal_power_default cgroup:file w_file_perms;
+
+# Double tap to wake: /dev/xiaomi-touch
+allow hal_power_default vendor_touch_device:chr_file rw_file_perms;
