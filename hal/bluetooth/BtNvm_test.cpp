@@ -100,11 +100,11 @@ TEST(BtNvm, ExtractRejectsBadFiles) {
 }
 
 TEST(BtNvm, PatchSetsAddressBaudAndSleep) {
-    auto n = nvm({{2, std::vector<uint8_t>(6, 0)}, {17, {0x85, 0x11, 0x00}}, {27, {0x03}}, {5, {0xAA}}});
+    auto n = nvm({{2, std::vector<uint8_t>(6, 0)}, {17, {0x05, 0x11, 0x00}}, {27, {0x02}}, {5, {0xAA}}});
     patchBtNvm(&n, 0x0E, kBda);
     EXPECT_EQ(tagValue(n, 2), (std::vector<uint8_t>{1, 2, 3, 4, 5, 6}));
-    EXPECT_EQ(tagValue(n, 17), (std::vector<uint8_t>{0x05, 0x11, 0x0E}));
-    EXPECT_EQ(tagValue(n, 27), (std::vector<uint8_t>{0x02}));
+    EXPECT_EQ(tagValue(n, 17), (std::vector<uint8_t>{0x85, 0x11, 0x0E}));
+    EXPECT_EQ(tagValue(n, 27), (std::vector<uint8_t>{0x03}));
     EXPECT_EQ(tagValue(n, 5), (std::vector<uint8_t>{0xAA}));
 }
 

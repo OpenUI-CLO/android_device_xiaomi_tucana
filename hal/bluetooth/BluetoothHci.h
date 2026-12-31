@@ -24,9 +24,12 @@
 #include <thread>
 #include <vector>
 
+#include "BtSleep.h"
+
 namespace aidl::android::hardware::bluetooth {
 
-class TucanaBluetoothHci : public BnBluetoothHci {
+class TucanaBluetoothHci : public BnBluetoothHci,
+                           private ::openui::bluetooth::InBandSleep::Link {
   public:
     TucanaBluetoothHci();
     ~TucanaBluetoothHci() override;
@@ -47,11 +50,17 @@ class TucanaBluetoothHci : public BnBluetoothHci {
     void teardownLocked();
     void rxLoop();
     void signalRxStop();
+    void kickRx();
+
+    // InBandSleep::Link, called with mTxLock held.
+    bool write(const uint8_t* data, size_t len) override;
+    void setClock(bool on) override;
 
     bool sendH4Packet(uint8_t pktType, const std::vector<uint8_t>& payload);
 
     std::mutex mStateLock;
     std::mutex mTxLock;
+    ::openui::bluetooth::InBandSleep mSleep{this};  // Guarded by mTxLock.
     std::shared_ptr<IBluetoothHciCallbacks> mCallback;
     ::ndk::ScopedAIBinder_DeathRecipient mDeathRecipient;
 

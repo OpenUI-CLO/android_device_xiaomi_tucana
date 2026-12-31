@@ -41,6 +41,7 @@ using ::ndk::ScopedAStatus;
 namespace {
 
 using ::openui::bluetooth::extractBtNvm;
+using ::openui::bluetooth::InBandSleep;
 using ::openui::bluetooth::patchBtNvm;
 
 constexpr const char* kBtPowerDev = "/dev/btpower";
@@ -63,6 +64,12 @@ constexpr uint8_t kH4Iso = 0x05;
 constexpr uint8_t kQcaBaud3M = 0x0E;
 constexpr size_t kMaxTlvSeg = 243;
 
+int64_t nowMs() {
+    struct timespec ts {};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return static_cast<int64_t>(ts.tv_sec) * 1000 + ts.tv_nsec / 1000000;
+}
+
 bool setUartConfig(int fd, speed_t baud, bool hwFlow) {
     struct termios t{};
     if (tcgetattr(fd, &t) < 0) return false;
@@ -84,7 +91,7 @@ bool setUartConfig(int fd, speed_t baud, bool hwFlow) {
 bool writeAll(int fd, const uint8_t* data, size_t len) {
     size_t off = 0;
     while (off < len) {
-        ssize_t n = write(fd, data + off, len - off);
+        ssize_t n = ::write(fd, data + off, len - off);
         if (n < 0) {
             if (errno == EINTR) continue;
             if (errno == EAGAIN) {
@@ -306,10 +313,25 @@ void TucanaBluetoothHci::handleClientDied() {
 
 void TucanaBluetoothHci::signalRxStop() {
     mStopRx.store(true);
+    kickRx();
+}
+
+void TucanaBluetoothHci::kickRx() {
     if (mWakeFd >= 0) {
         uint64_t one = 1;
-        ssize_t r = write(mWakeFd, &one, sizeof(one));
+        ssize_t r = ::write(mWakeFd, &one, sizeof(one));
         (void)r;
+    }
+}
+
+bool TucanaBluetoothHci::write(const uint8_t* data, size_t len) {
+    return writeAll(mUartFd, data, len);
+}
+
+void TucanaBluetoothHci::setClock(bool on) {
+    if (!on) tcdrain(mUartFd);
+    if (ioctl(mUartFd, on ? kTiocPmGet : kTiocPmPut, 0) < 0) {
+        ALOGW("UART clock %s failed: %s", on ? "on" : "off", strerror(errno));
     }
 }
 
@@ -431,7 +453,8 @@ void TucanaBluetoothHci::teardownLocked() {
         }
     }
     if (mUartFd >= 0) {
-        (void)ioctl(mUartFd, kTiocPmPut, 0);
+        std::lock_guard<std::mutex> txLock(mTxLock);
+        if (mSleep.clockOn()) (void)ioctl(mUartFd, kTiocPmPut, 0);
         ::close(mUartFd);
         mUartFd = -1;
     }
@@ -456,12 +479,26 @@ void TucanaBluetoothHci::rxLoop() {
                     {.fd = mWakeFd, .events = POLLIN},
                     {.fd = mUartFd, .events = POLLIN},
             };
-            int rc = poll(pfds, 2, -1);
+            int timeoutMs;
+            {
+                std::lock_guard<std::mutex> txLock(mTxLock);
+                if (!mSleep.onTimer(nowMs())) {
+                    ALOGE("The controller does not wake up");
+                    return false;
+                }
+                timeoutMs = mSleep.timeoutMs(nowMs());
+            }
+            int rc = poll(pfds, 2, timeoutMs);
             if (rc < 0) {
                 if (errno == EINTR) continue;
                 return false;
             }
-            if (pfds[0].revents & POLLIN) return false;
+            if (pfds[0].revents & POLLIN) {
+                // A stop, or a new timeout of mSleep.
+                uint64_t val = 0;
+                (void)read(mWakeFd, &val, sizeof(val));
+                continue;
+            }
             if (pfds[1].revents & (POLLERR | POLLHUP | POLLNVAL)) return false;
             if (pfds[1].revents & POLLIN) {
                 ssize_t n = read(mUartFd, dst + got, len - got);
@@ -485,6 +522,12 @@ void TucanaBluetoothHci::rxLoop() {
     while (!mStopRx.load()) {
         uint8_t type = 0;
         if (!readExact(&type, 1)) break;
+
+        if (InBandSleep::isSleepByte(type)) {
+            std::lock_guard<std::mutex> txLock(mTxLock);
+            if (!mSleep.onSleepByte(type, nowMs())) break;
+            continue;
+        }
 
         size_t hdrLen = 0;
         if (type == kH4Evt) {
@@ -546,14 +589,15 @@ void TucanaBluetoothHci::rxLoop() {
 
 bool TucanaBluetoothHci::sendH4Packet(uint8_t pktType, const std::vector<uint8_t>& payload) {
     std::lock_guard<std::mutex> txLock(mTxLock);
-    int fd = mUartFd;
-    if (fd < 0 || !mInitialized) return false;
+    if (mUartFd < 0 || !mInitialized) return false;
 
     std::vector<uint8_t> frame;
     frame.reserve(1 + payload.size());
     frame.push_back(pktType);
     frame.insert(frame.end(), payload.begin(), payload.end());
-    return writeAll(fd, frame.data(), frame.size());
+    const bool ok = mSleep.send(std::move(frame), nowMs());
+    if (mSleep.waking()) kickRx();
+    return ok;
 }
 
 ScopedAStatus TucanaBluetoothHci::initialize(
@@ -581,6 +625,10 @@ ScopedAStatus TucanaBluetoothHci::initialize(
     }
 
     mStopRx.store(false);
+    {
+        std::lock_guard<std::mutex> txLock(mTxLock);
+        mSleep.reset();
+    }
     mInitialized = true;
     mRxThread = std::thread(&TucanaBluetoothHci::rxLoop, this);
     (void)mCallback->initializationComplete(Status::SUCCESS);

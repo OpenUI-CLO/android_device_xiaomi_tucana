@@ -53,7 +53,8 @@ inline bool extractBtNvm(const std::vector<uint8_t>& raw, std::vector<uint8_t>* 
     return false;
 }
 
-// Sets the BD address (tag 2), plain H4 at baudCode (tag 17) and no controller deep sleep (tag 27).
+// Sets the BD address (tag 2), H4 with in-band sleep at baudCode (tag 17) and the deep sleep of the
+// controller (tag 27).
 inline void patchBtNvm(std::vector<uint8_t>* nvm, uint8_t baudCode, const uint8_t bdaLsb[6]) {
     if (nvm->size() < 4) return;
     uint8_t* buf = nvm->data();
@@ -72,10 +73,10 @@ inline void patchBtNvm(std::vector<uint8_t>* nvm, uint8_t baudCode, const uint8_
         if (tagId == 2 && tagLen >= 6) {
             std::memcpy(val, bdaLsb, 6);
         } else if (tagId == 17 && tagLen >= 3) {
-            val[0] &= ~0x80;  // Standard H4 without SIBS
+            val[0] |= 0x80;  // In-band sleep, see BtSleep.h
             val[2] = baudCode;
         } else if (tagId == 27 && tagLen >= 1) {
-            val[0] &= ~0x01;  // Disable controller deep sleep while H4 active
+            val[0] |= 0x01;
         }
         idx += 12 + tagLen;
     }

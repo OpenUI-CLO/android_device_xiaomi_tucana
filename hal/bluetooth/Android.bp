@@ -94,3 +94,13 @@ cc_test_host {
         "-Werror",
     ],
 }
+
+cc_test_host {
+    name: "tucana_bt_sleep_test",
+    srcs: ["BtSleep_test.cpp"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
