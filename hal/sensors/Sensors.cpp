@@ -55,12 +55,19 @@ constexpr const char* kPalmSysfsPath = "/sys/devices/virtual/touch/touch_dev/pal
 constexpr int32_t kSensorTypePalm = 33171025;
 constexpr const char* kEllipticDevPath = "/dev/elliptic0";
 constexpr const char* kUltrasoundSockName = "openui_ultrasound";
+constexpr const char* kPocketWakeLockName = "OpenUISensorsHAL_POCKET";
 using ::openui::sensors::classifyProximity;
 using ::openui::sensors::decodeEllipticProximity;
 using ::openui::sensors::kProxFarLimitCm;
 using ::openui::sensors::kProxFarValueCm;
 using ::openui::sensors::kProxNearLimitCm;
 using ::openui::sensors::kProxNearValueCm;
+
+int64_t steadyMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+}
 
 int connectUltrasoundCtl() {
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -714,6 +721,36 @@ void TucanaSensors::buildSensorCatalogLocked() {
         mUdfpsHandle = info.sensorHandle;
         mSensors[info.sensorHandle] = std::move(e);
     }
+
+    // 24: Pocket sensor for the lock screen and the AoD: the ultrasound only when it is dark.
+    if (mProxHandle >= 0 && mStreams[STREAM_LIGHT].present) {
+        SensorEntry e{};
+        e.kind = SensorKind::POCKET;
+        e.stream = STREAM_LIGHT;
+        e.isWakeUp = true;
+        e.isOneShot = false;
+
+        auto& info = e.info;
+        info.sensorHandle = handleFor(e.kind);
+        info.name = "OpenUI Pocket";
+        info.vendor = "OpenUI";
+        info.version = 1;
+        info.type = static_cast<SensorType>(
+                static_cast<int32_t>(SensorType::DEVICE_PRIVATE_BASE) + 3);
+        info.typeAsString = "org.openui.sensor.pocket";
+        info.maxRange = kProxFarValueCm;
+        info.resolution = kProxFarValueCm;
+        info.power = 0.2f;
+        info.minDelayUs = 0;
+        info.maxDelayUs = 0;
+        info.fifoReservedEventCount = 0;
+        info.fifoMaxEventCount = 0;
+        info.flags = SensorInfo::SENSOR_FLAG_BITS_ON_CHANGE_MODE |
+                     SensorInfo::SENSOR_FLAG_BITS_WAKE_UP;
+
+        mPocketHandle = info.sensorHandle;
+        mSensors[info.sensorHandle] = std::move(e);
+    }
 }
 
 void TucanaSensors::completeFlushesLocked(int sid) {
@@ -774,6 +811,8 @@ bool TucanaSensors::reconcileStreamsLocked() {
             hasBatch[sid] = true;
         }
     }
+
+    if (mPocketDark.load()) want[STREAM_TILT] = true;
 
     // Automatically run calibration helpers whenever gyro or mag is active.
     if (want[STREAM_GYRO] && mStreams[STREAM_GYRO_CAL].present) {
@@ -993,6 +1032,9 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
         } else if (sid == STREAM_TILT || sid == STREAM_PICKUP) {
             if (ev.msgId == kMsgTiltEvent || ev.msgId == kMsgStdSensorEvent ||
                 ev.msgId == kMsgStdSensorRecurrentEvent) {
+                if (sid == STREAM_TILT) {
+                    updatePocket([](PocketGate& g) { return g.onMotion(); });
+                }
                 for (auto& [h, e] : mSensors) {
                     if (!e.enabled || e.stream != sid) continue;
                     Event ae{};
@@ -1099,6 +1141,19 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
                                 mLastDozeBucket = bucket;
                                 Event::EventPayload::Data data{};
                                 data.values[0] = static_cast<float>(bucket);
+                                ae.payload.set<Event::EventPayload::data>(data);
+                                emitFor(e, ae);
+                            }
+                            break;
+                        }
+                        case SensorKind::POCKET: {
+                            if (nv < 1) continue;
+                            const float lux = std::max(0.0f, vals[0]);
+                            const auto r = updatePocket(
+                                    [lux](PocketGate& g) { return g.onLight(lux); });
+                            if (r.report) {
+                                Event::EventPayload::Data data{};
+                                data.values[0] = r.near ? kProxNearValueCm : kProxFarValueCm;
                                 ae.payload.set<Event::EventPayload::data>(data);
                                 emitFor(e, ae);
                             }
@@ -1466,7 +1521,55 @@ void TucanaSensors::setProxEnabled(bool enabled) {
     signalProx();
 }
 
+void TucanaSensors::setPocketEnabled(bool enabled) {
+    {
+        std::lock_guard<std::mutex> lock(mProxCvLock);
+        mPocketEnabled = enabled;
+        mPocketMeasure.store(false);
+        mPocketDark.store(false);
+        if (enabled) mPocketGate.start(steadyMs());
+    }
+    mProxCv.notify_all();
+    signalProx();
+}
+
+PocketGate::Result TucanaSensors::updatePocket(
+        const std::function<PocketGate::Result(PocketGate&)>& step) {
+    PocketGate::Result r;
+    {
+        std::lock_guard<std::mutex> lock(mProxCvLock);
+        if (!mPocketEnabled) return r;
+        r = step(mPocketGate);
+        if (r.measure) mPocketMeasure.store(true);
+        if (mPocketDark.exchange(mPocketGate.dark()) != mPocketGate.dark()) signalWorker();
+    }
+    if (r.measure) {
+        mProxCv.notify_all();
+        signalProx();
+    }
+    return r;
+}
+
+void TucanaSensors::postPocket(bool near) {
+    Event ev{};
+    {
+        std::lock_guard<std::mutex> lock(mStateLock);
+        auto it = mSensors.find(mPocketHandle);
+        if (it == mSensors.end() || !it->second.enabled) return;
+        ev.sensorHandle = mPocketHandle;
+        ev.sensorType = it->second.info.type;
+        ev.timestamp = std::max(SscTransport::boottimeNs(), it->second.lastTimestampNs + 1);
+        it->second.lastTimestampNs = ev.timestamp;
+        Event::EventPayload::Data data{};
+        data.values[0] = near ? kProxNearValueCm : kProxFarValueCm;
+        ev.payload.set<Event::EventPayload::data>(data);
+    }
+    postEvents({ev}, true);
+}
+
 void TucanaSensors::proxLoop() {
+    constexpr int kPocketSettleMs = 300;
+    constexpr int kPocketStartTries = 3;
     constexpr int kProxRetryMinMs = 250;
     constexpr int kProxRetryMaxMs = 2000;
     int backoffMs = kProxRetryMinMs;
@@ -1479,16 +1582,63 @@ void TucanaSensors::proxLoop() {
         }
         std::unique_lock<std::mutex> lock(mProxCvLock);
         mProxCv.wait_for(lock, std::chrono::milliseconds(backoffMs),
-                         [this]() { return mStopProx.load() || !mProxEnabled.load(); });
+                         [this]() {
+                             return mStopProx.load() ||
+                                    (!mProxEnabled.load() && !mPocketMeasure.load());
+                         });
         backoffMs = backoffMs * 2 > kProxRetryMaxMs ? kProxRetryMaxMs : backoffMs * 2;
     };
 
-    while (!mStopProx.load()) {
-        {
-            std::unique_lock<std::mutex> lock(mProxCvLock);
-            mProxCv.wait(lock, [this]() { return mStopProx.load() || mProxEnabled.load(); });
+    auto finishPocket = [this](bool near) {
+        mPocketMeasure.store(false);
+        const auto r = updatePocket(
+                [near](PocketGate& g) { return g.onMeasured(near, steadyMs()); });
+        if (r.report) postPocket(r.near);
+    };
+    // A measurement for the pocket sensor alone keeps the SoC awake until the ultrasound stops.
+    struct WakeLock {
+        bool held = false;
+        void set(bool on) {
+            if (on == held) return;
+            held = on;
+            if (on) {
+                acquire_wake_lock(PARTIAL_WAKE_LOCK, kPocketWakeLockName);
+            } else {
+                release_wake_lock(kPocketWakeLockName);
+            }
         }
-        if (mStopProx.load()) break;
+        ~WakeLock() { set(false); }
+    } wakeLock;
+
+    while (!mStopProx.load()) {
+        const bool idle = !mProxEnabled.load() && !mPocketMeasure.load();
+        if (idle) {
+            wakeLock.set(false);
+            failStreak = 0;
+            backoffMs = kProxRetryMinMs;
+            bool expired = false;
+            {
+                std::unique_lock<std::mutex> lock(mProxCvLock);
+                const bool wasEnabled = mPocketEnabled;
+                auto ready = [&]() {
+                    return mStopProx.load() || mProxEnabled.load() || mPocketMeasure.load() ||
+                           mPocketEnabled != wasEnabled;
+                };
+                const int64_t waitMs = mPocketEnabled ? mPocketGate.timeoutMs(steadyMs()) : -1;
+                if (waitMs < 0) {
+                    mProxCv.wait(lock, ready);
+                } else {
+                    expired = !mProxCv.wait_for(lock, std::chrono::milliseconds(waitMs), ready);
+                }
+            }
+            if (expired) updatePocket([](PocketGate& g) { return g.onTimer(steadyMs()); });
+            continue;
+        }
+        wakeLock.set(!mProxEnabled.load());
+        if (!mProxEnabled.load() && failStreak >= kPocketStartTries) {
+            finishPocket(false);
+            continue;
+        }
 
         int ellipticFd = open(kEllipticDevPath, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if (ellipticFd < 0) {
@@ -1540,13 +1690,23 @@ void TucanaSensors::proxLoop() {
             }
         };
 
-        while (!mStopProx.load() && mProxEnabled.load()) {
+        int64_t firstReportMs = 0;
+        while (!mStopProx.load() && (mProxEnabled.load() || mPocketMeasure.load())) {
+            if (hasReported && firstReportMs == 0) firstReportMs = steadyMs();
+            int64_t settleMs = -1;
+            if (hasReported && mPocketMeasure.load()) {
+                settleMs = firstReportMs + kPocketSettleMs - steadyMs();
+                if (settleMs <= 0) {
+                    finishPocket(lastDist == kProxNearValueCm);
+                    continue;
+                }
+            }
             struct pollfd pfds[3] = {
                     {.fd = mProxWakeFd, .events = POLLIN},
                     {.fd = ellipticFd, .events = POLLIN},
                     {.fd = ctrlFd, .events = POLLIN},
             };
-            int timeoutMs = hasReported ? -1 : 800;
+            int timeoutMs = hasReported ? static_cast<int>(settleMs) : 800;
             int rc = poll(pfds, 3, timeoutMs);
             if (rc < 0) {
                 if (errno == EINTR) continue;
@@ -1734,6 +1894,7 @@ ScopedAStatus TucanaSensors::initialize(
 
     setPalmEnabled(false);
     setProxEnabled(false);
+    setPocketEnabled(false);
     setUdfpsEnabled(false);
     {
         std::lock_guard<std::mutex> lock(mStateLock);
@@ -1782,6 +1943,7 @@ ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) 
     bool proxChanged = false;
     bool isUdfps = false;
     bool udfpsChanged = false;
+    bool pocketChanged = false;
     {
         std::lock_guard<std::mutex> lock(mStateLock);
         auto it = mSensors.find(in_sensorHandle);
@@ -1810,6 +1972,7 @@ ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) 
             if (it->second.kind == SensorKind::DOZE_BRIGHTNESS && in_enabled) {
                 mLastDozeBucket = -1;
             }
+            pocketChanged = it->second.kind == SensorKind::POCKET;
             it->second.enabled = in_enabled;
             mStreams[it->second.stream].dirty = true;
         }
@@ -1827,6 +1990,9 @@ ScopedAStatus TucanaSensors::activate(int32_t in_sensorHandle, bool in_enabled) 
             setUdfpsEnabled(in_enabled);
         }
     } else {
+        if (pocketChanged) {
+            setPocketEnabled(in_enabled);
+        }
         signalWorker();
     }
     return ScopedAStatus::ok();

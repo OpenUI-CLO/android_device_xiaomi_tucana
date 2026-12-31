@@ -21,6 +21,10 @@
         <item>0</item>
         <item>0</item>
     </integer-array>
+    <!-- SystemUI only asks whether the phone is in a pocket. The proximity sensor is an ultrasound
+         that keeps the ADSP awake, so it uses the pocket sensor of hal/sensors (0 near, 5 far). -->
+    <string name="proximity_sensor_type" translatable="false">org.openui.sensor.pocket</string>
+    <item name="proximity_sensor_threshold" translatable="false" format="float" type="dimen">2.5</item>
     <!-- Enable frosted-glass blur on the volume dialog. -->
     <bool name="config_volumeDialogUseBackgroundBlur">true</bool>
 </resources>

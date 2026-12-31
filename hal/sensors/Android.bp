@@ -50,3 +50,13 @@ cc_test_host {
         "-Werror",
     ],
 }
+
+cc_test_host {
+    name: "tucana_pocket_gate_test",
+    srcs: ["PocketGate_test.cpp"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}

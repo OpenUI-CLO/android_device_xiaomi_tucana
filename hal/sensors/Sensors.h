@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "PocketGate.h"
 #include "SscTransport.h"
 
 #include <aidl/android/hardware/common/fmq/SynchronizedReadWrite.h>
@@ -23,6 +24,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -36,6 +38,7 @@ using ::aidl::android::hardware::common::fmq::MQDescriptor;
 using ::aidl::android::hardware::common::fmq::SynchronizedReadWrite;
 using ::android::AidlMessageQueue;
 using ::android::hardware::EventFlag;
+using ::openui::sensors::PocketGate;
 using ::openui::sensors::SscAttributes;
 using ::openui::sensors::SscEndpoint;
 using ::openui::sensors::SscEvent;
@@ -110,6 +113,7 @@ class TucanaSensors : public BnSensors {
         PROXIMITY,
         DOZE_BRIGHTNESS,
         UDFPS_LONG_PRESS,
+        POCKET,
     };
 
     // Does not depend on which sensors the ADSP reported. The framework of a running system keeps
@@ -171,6 +175,10 @@ class TucanaSensors : public BnSensors {
     void proxLoop();
     void setProxEnabled(bool enabled);
     void signalProx();
+    // The pocket sensor: the light, the tilt and short measurements in proxLoop().
+    void setPocketEnabled(bool enabled);
+    void postPocket(bool near);
+    PocketGate::Result updatePocket(const std::function<PocketGate::Result(PocketGate&)>& step);
     void udfpsLoop();
     void setUdfpsEnabled(bool enabled);
     void signalUdfps();
@@ -188,6 +196,7 @@ class TucanaSensors : public BnSensors {
     int32_t mPalmHandle = -1;
     int32_t mProxHandle = -1;
     int32_t mUdfpsHandle = -1;
+    int32_t mPocketHandle = -1;
     int mLastDozeBucket = -1;
 
     CalData mGyroCal{};
@@ -211,6 +220,10 @@ class TucanaSensors : public BnSensors {
     std::atomic_bool mStopProx{false};
     std::mutex mProxCvLock;
     std::condition_variable mProxCv;
+    PocketGate mPocketGate;       // Guarded by mProxCvLock.
+    bool mPocketEnabled = false;  // Guarded by mProxCvLock.
+    std::atomic_bool mPocketMeasure{false};
+    std::atomic_bool mPocketDark{false};
     std::thread mProxThread;
 
     int mUdfpsWakeFd = -1;
