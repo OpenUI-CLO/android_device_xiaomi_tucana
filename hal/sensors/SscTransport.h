@@ -47,6 +47,9 @@ inline constexpr uint32_t kMsgStdSensorConfig = 513;
 inline constexpr uint32_t kMsgStdOnChangeConfig = 514;
 inline constexpr uint32_t kMsgStdSensorPhysicalConfigEvent = 768;
 inline constexpr uint32_t kMsgStdSensorEvent = 1025;
+// "Aod": 3 in the dark, 5 when some light comes back, 4 with more.
+inline constexpr uint32_t kMsgAodEvent = 1024;
+inline constexpr float kAodDark = 3.0f;
 inline constexpr uint32_t kMsgStdSensorRecurrentEvent = 1026;
 inline constexpr uint32_t kMsgCalEvent = 1022;
 

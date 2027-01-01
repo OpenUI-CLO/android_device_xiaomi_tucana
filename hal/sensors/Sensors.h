@@ -85,6 +85,7 @@ class TucanaSensors : public BnSensors {
         STREAM_SIG_MOTION,
         STREAM_TILT,
         STREAM_PICKUP,
+        STREAM_AOD,
         STREAM_COUNT,
     };
 
@@ -135,8 +136,8 @@ class TucanaSensors : public BnSensors {
         bool running = false;
         float activeRateHz = 0.0f;
         uint32_t activeBatchUs = 0;
-        bool dirty = false;
         bool activeWakeup = false;
+        bool dirty = false;
     };
 
     struct SensorEntry {
@@ -203,6 +204,15 @@ class TucanaSensors : public BnSensors {
     int32_t mTapHandle = -1;
     int32_t mPocketHandle = -1;
     int mLastDozeBucket = -1;
+
+    // In the dark the light sensor reports its noise, and each report wakes up the SoC. While
+    // mLightQuiet is set it may not, and the "Aod" sensor of the ADSP, which only reports when the
+    // light comes back, does it instead.
+    void updateLightQuietLocked(float lux, bool* needReconcile);
+    void leaveLightQuietLocked();
+    int64_t mLightDarkSinceNs = 0;
+    bool mLightQuiet = false;
+    bool mAodStarted = false;  // It has sent the state it starts with.
 
     CalData mGyroCal{};
     CalData mMagCal{};

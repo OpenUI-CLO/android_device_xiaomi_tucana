@@ -224,6 +224,7 @@ TucanaSensors::TucanaSensors() {
             {STREAM_SIG_MOTION, "sig_motion", true, true, true, false},
             {STREAM_TILT, "tilt", true, false, true, false},
             {STREAM_PICKUP, "pickup", true, true, true, false},
+            {STREAM_AOD, "Aod", true, false, true, false},
     };
     for (const auto& d : kDefs) {
         auto& s = mStreams[d.id];
@@ -820,6 +821,31 @@ void TucanaSensors::closeAllStreamsLocked() {
     }
 }
 
+void TucanaSensors::leaveLightQuietLocked() {
+    mLightQuiet = false;
+    mLightDarkSinceNs = 0;
+}
+
+void TucanaSensors::updateLightQuietLocked(float lux, bool* needReconcile) {
+    constexpr int64_t kDarkNs = 5000000000LL;
+    if (lux >= PocketGate::kNotPitchDarkLux) {
+        if (mLightQuiet) *needReconcile = true;
+        leaveLightQuietLocked();
+        return;
+    }
+    if (mLightQuiet || !mStreams[STREAM_AOD].present) return;
+    const int64_t nowNs = SscTransport::boottimeNs();
+    if (lux >= PocketGate::kPitchDarkLux) {
+        mLightDarkSinceNs = 0;
+    } else if (mLightDarkSinceNs == 0) {
+        mLightDarkSinceNs = nowNs;
+    } else if (nowNs - mLightDarkSinceNs >= kDarkNs) {
+        mLightQuiet = true;
+        mAodStarted = false;
+        *needReconcile = true;
+    }
+}
+
 bool TucanaSensors::reconcileStreamsLocked() {
     if (!mEndpointUp) return true;
     bool allRunning = true;
@@ -852,6 +878,13 @@ bool TucanaSensors::reconcileStreamsLocked() {
             wantBatchUs[sid] = batchUs;
             hasBatch[sid] = true;
         }
+    }
+
+    if (!want[STREAM_LIGHT] || !wantWakeup[STREAM_LIGHT]) leaveLightQuietLocked();
+    if (mLightQuiet) {
+        want[STREAM_AOD] = true;
+        // Only once the other one is listening.
+        if (mStreams[STREAM_AOD].running) wantWakeup[STREAM_LIGHT] = false;
     }
 
     if (mPocketDark.load()) want[STREAM_TILT] = true;
@@ -892,6 +925,7 @@ bool TucanaSensors::reconcileStreamsLocked() {
             reqRate = std::clamp(reqRate, minR, maxR);
         }
         uint32_t reqBatchUs = wantBatchUs[i];
+        const bool wakeup = st.wakeup || wantWakeup[i];
         bool needSend = !st.running || st.fd < 0 || st.dirty ||
                         (!st.onChange && std::fabs(reqRate - st.activeRateHz) > 0.01f) ||
                         (reqBatchUs != st.activeBatchUs) || wakeup != st.activeWakeup;
@@ -906,7 +940,6 @@ bool TucanaSensors::reconcileStreamsLocked() {
         }
 
         bool ok = false;
-        bool wakeup = st.wakeup || wantWakeup[i];
         if (st.onChange) {
             ok = SscTransport::sendClientRequest(st.fd, mEndpoint, st.suid,
                                                  ::openui::sensors::kMsgStdOnChangeConfig, nullptr,
@@ -923,6 +956,7 @@ bool TucanaSensors::reconcileStreamsLocked() {
             st.running = true;
             st.activeRateHz = reqRate;
             st.activeBatchUs = reqBatchUs;
+            st.activeWakeup = wakeup;
             st.dirty = false;
         } else {
             close(st.fd);
@@ -956,7 +990,6 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
 
     int64_t tsNs = ev.timestampTicks != 0 ? SscTransport::ticksToBoottimeNs(ev.timestampTicks)
                                           : SscTransport::boottimeNs();
-            st.activeWakeup = wakeup;
     std::vector<Event> outEvents;
     std::vector<Event> outWakeEvents;
     bool needReconcile = false;
@@ -1076,6 +1109,18 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
                     emitFor(e, ae);
                 }
             }
+        } else if (sid == STREAM_AOD) {
+            float vals[4] = {};
+            int nv = 0;
+            uint32_t st = 0;
+            if (ev.msgId == kMsgAodEvent && ev.payload &&
+                parseFloatEventPayload(ev.payload, ev.payloadLen, vals, 4, &nv, &st) && nv >= 1) {
+                if (mAodStarted && mLightQuiet && vals[0] != kAodDark) {
+                    leaveLightQuietLocked();
+                    needReconcile = true;
+                }
+                mAodStarted = true;
+            }
         } else if (sid == STREAM_TILT || sid == STREAM_PICKUP) {
             if (ev.msgId == kMsgTiltEvent || ev.msgId == kMsgStdSensorEvent ||
                 ev.msgId == kMsgStdSensorRecurrentEvent) {
@@ -1096,6 +1141,7 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
             int nv = 0;
             uint32_t st = 0;
             if (parseFloatEventPayload(ev.payload, ev.payloadLen, vals, 16, &nv, &st)) {
+                if (sid == STREAM_LIGHT && nv >= 1) updateLightQuietLocked(vals[0], &needReconcile);
                 if (sid == STREAM_GRAVITY && nv >= 3 && mPocketGravity.load() > 0 &&
                     --mPocketGravity == 0) {
                     const float z = vals[2];
