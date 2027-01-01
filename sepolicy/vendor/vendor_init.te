@@ -1,0 +1,2 @@
+# The health HAL stops and resumes charging.
+allow vendor_init vendor_sysfs_battery_supply:file setattr;

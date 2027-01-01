@@ -1,3 +1,7 @@
+on boot
+    chown system system /sys/class/power_supply/battery/charging_enabled
+    chown system system /sys/class/power_supply/battery/slowly_charging
+
 service vendor.health-tucana /vendor/bin/hw/android.hardware.health-service.tucana
     class hal
     user system

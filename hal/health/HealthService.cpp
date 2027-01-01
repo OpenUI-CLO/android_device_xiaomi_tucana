@@ -26,6 +26,7 @@
 #include <health/utils.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <climits>
 #include <cstdio>
 #include <string>
@@ -55,6 +56,10 @@ constexpr const char* kUsbPdVoltageMaxPath = "/sys/class/power_supply/usb/pd_vol
 constexpr const char* kUsbPdCurrentMaxPath = "/sys/class/power_supply/usb/pd_current_max";
 constexpr const char* kCpChargingEnabledPath =
         "/sys/class/power_supply/bq2597x-standalone/charging_enabled";
+constexpr const char* kChargingEnabledPath = "/sys/class/power_supply/battery/charging_enabled";
+constexpr const char* kSlowlyChargingPath = "/sys/class/power_supply/battery/slowly_charging";
+// The battery charges below this level whatever the policy is.
+constexpr int32_t kMinHoldLevel = 10;
 constexpr const char* kUfsHealthDir = "/sys/devices/platform/soc/1d84000.ufshc/health_descriptor/";
 constexpr const char* kDiskStatPath = "/sys/block/sda/stat";
 constexpr const char* kBatteryAuthenticPath = "/sys/class/power_supply/bms/authentic";
@@ -66,6 +71,12 @@ bool readIntFile(const char* path, int32_t* out) {
     std::string raw;
     if (!android::base::ReadFileToString(path, &raw)) return false;
     return android::base::ParseInt(android::base::Trim(raw), out);
+}
+
+void writeFlag(const char* path, bool on) {
+    if (!android::base::WriteStringToFile(on ? "1" : "0", path)) {
+        PLOG(ERROR) << "Cannot write " << path;
+    }
 }
 
 int32_t negateMicroamps(int32_t ua) {
@@ -135,9 +146,21 @@ class TucanaHealth : public Health {
 
     ScopedAStatus getChargingPolicy(BatteryChargingPolicy* out) override {
         if (out != nullptr) {
-            *out = BatteryChargingPolicy::DEFAULT;
+            *out = policy_.load();
         }
         return ScopedAStatus::ok();
+    }
+
+    // LONG_LIFE stops charging and leaves the phone running from the charger.
+    ScopedAStatus setChargingPolicy(BatteryChargingPolicy policy) override {
+        if (policy != BatteryChargingPolicy::DEFAULT &&
+            policy != BatteryChargingPolicy::LONG_LIFE) {
+            return ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+        }
+        if (policy_.exchange(policy) != policy) {
+            LOG(INFO) << "Charging policy: " << toString(policy);
+        }
+        return update();
     }
 
     ScopedAStatus getStorageInfo(std::vector<StorageInfo>* out) override {
@@ -192,8 +215,14 @@ class TucanaHealth : public Health {
             info->batteryCurrentAverageMicroamps =
                     negateMicroamps(info->batteryCurrentAverageMicroamps);
         }
-        info->chargingState = BatteryChargingState::NORMAL;
-        info->chargingPolicy = BatteryChargingPolicy::DEFAULT;
+        const bool powered =
+                info->chargerAcOnline || info->chargerUsbOnline || info->chargerWirelessOnline;
+        const bool hold = !charger_mode_ && policy_.load() == BatteryChargingPolicy::LONG_LIFE &&
+                          info->batteryLevel >= kMinHoldLevel;
+        if (!charger_mode_) applyHold(hold);
+        info->chargingState = hold && powered ? BatteryChargingState::LONG_LIFE
+                                              : BatteryChargingState::NORMAL;
+        info->chargingPolicy = policy_.load();
 
         // Enrich max charging wattage for Qualcomm QC3/3.5, USB-PD, and BQ25970 PPS charge pump
         // (libhealthd does not recognize USB_HVDCP_3 / USB_HVDCP_3P5 power supply types).
@@ -235,6 +264,16 @@ class TucanaHealth : public Health {
     }
 
   private:
+    void applyHold(bool hold) {
+        // "Slow charging" makes the charge pump of fast charging, which feeds the battery directly,
+        // give way to the main charger. The kernel clears it when the charger is unplugged.
+        int32_t slow = 0;
+        if (readIntFile(kSlowlyChargingPath, &slow) && (slow != 0) != hold) {
+            writeFlag(kSlowlyChargingPath, hold);
+        }
+        if (held_.exchange(hold) != hold) writeFlag(kChargingEnabledPath, !hold);
+    }
+
     // Tells Settings whether the fast charging switch for unverified batteries applies. The kernel
     // gives no result until it has checked the battery, and a failed check is retried, so this may
     // go from true to false later. No result counts as false.
@@ -252,6 +291,9 @@ class TucanaHealth : public Health {
     }
 
     const bool charger_mode_;
+    std::atomic<BatteryChargingPolicy> policy_{BatteryChargingPolicy::DEFAULT};
+    // A previous instance may have left it stopped: the first update always writes it.
+    std::atomic<bool> held_{true};
     std::string unverified_fast_charge_;
 };
 
