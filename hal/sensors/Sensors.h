@@ -136,6 +136,7 @@ class TucanaSensors : public BnSensors {
         float activeRateHz = 0.0f;
         uint32_t activeBatchUs = 0;
         bool dirty = false;
+        bool activeWakeup = false;
     };
 
     struct SensorEntry {

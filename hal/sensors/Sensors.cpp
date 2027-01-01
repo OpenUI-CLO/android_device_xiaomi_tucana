@@ -894,7 +894,7 @@ bool TucanaSensors::reconcileStreamsLocked() {
         uint32_t reqBatchUs = wantBatchUs[i];
         bool needSend = !st.running || st.fd < 0 || st.dirty ||
                         (!st.onChange && std::fabs(reqRate - st.activeRateHz) > 0.01f) ||
-                        (reqBatchUs != st.activeBatchUs);
+                        (reqBatchUs != st.activeBatchUs) || wakeup != st.activeWakeup;
         if (!needSend) continue;
 
         if (st.fd < 0) {
@@ -956,6 +956,7 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
 
     int64_t tsNs = ev.timestampTicks != 0 ? SscTransport::ticksToBoottimeNs(ev.timestampTicks)
                                           : SscTransport::boottimeNs();
+            st.activeWakeup = wakeup;
     std::vector<Event> outEvents;
     std::vector<Event> outWakeEvents;
     bool needReconcile = false;
@@ -2153,7 +2154,7 @@ ScopedAStatus TucanaSensors::flush(int32_t in_sensorHandle) {
                 it->second.pendingFlushes++;
                 if (!SscTransport::sendClientRequest(st.fd, mEndpoint, st.suid,
                                                      ::openui::sensors::kMsgStdFlushReq, nullptr, 0,
-                                                     st.wakeup)) {
+                                                     st.activeWakeup)) {
                     it->second.pendingFlushes--;
                     sendImmediate = true;
                 }
