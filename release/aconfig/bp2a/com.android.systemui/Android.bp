@@ -1,0 +1,5 @@
+aconfig_values {
+    name: "aconfig-values-openui-bp2a-com.android.systemui-all",
+    package: "com.android.systemui",
+    srcs: ["*_flag_values.textproto"],
+}
