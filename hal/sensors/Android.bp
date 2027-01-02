@@ -60,3 +60,13 @@ cc_test_host {
         "-Werror",
     ],
 }
+
+cc_test_host {
+    name: "tucana_doze_bucket_test",
+    srcs: ["DozeBucket_test.cpp"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}

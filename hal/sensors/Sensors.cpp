@@ -1243,10 +1243,7 @@ void TucanaSensors::handleStreamEvent(StreamId sid, const SscEvent& ev) {
                         case SensorKind::DOZE_BRIGHTNESS: {
                             if (nv < 1) continue;
                             const float lux = std::max(0.0f, vals[0]);
-                            const int bucket = (lux < 3.0f)     ? 1
-                                               : (lux < 40.0f)  ? 2
-                                               : (lux < 400.0f) ? 3
-                                                                : 4;
+                            const int bucket = dozeBucket(lux, mLastDozeBucket);
                             if (bucket != mLastDozeBucket) {
                                 mLastDozeBucket = bucket;
                                 Event::EventPayload::Data data{};

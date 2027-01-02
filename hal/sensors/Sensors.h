@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "DozeBucket.h"
 #include "PocketGate.h"
 #include "SscTransport.h"
 
