@@ -236,6 +236,18 @@ void loadOrCreateBdAddr(uint8_t bdaLsb[6]) {
     }
 }
 
+// Wi-Fi shares the supplies of the chip, so cutting them may not reset it. A circuit on its RX line
+// turns the Bluetooth side off with a long pulse, this byte at 2400 bps.
+bool sendPowerOffPulse(int ufd) {
+    constexpr uint8_t kPowerOffPulse = 0xC0;
+    if (!setUartConfig(ufd, B2400, false)) return false;
+    tcflush(ufd, TCIOFLUSH);
+    const bool ok = writeAll(ufd, &kPowerOffPulse, 1);
+    tcdrain(ufd);
+    usleep(10000);
+    return ok;
+}
+
 bool downloadTlv(int ufd, const std::vector<uint8_t>& data, const char* label, bool ackEach) {
     size_t off = 0;
     uint8_t cmd[6 + kMaxTlvSeg];
@@ -357,6 +369,14 @@ bool TucanaBluetoothHci::powerUpAndDownloadLocked() {
     if (ioctl(mUartFd, kTiocPmGet, 0) < 0) {
         ALOGW("TIOCPMGET failed: %s", strerror(errno));
     }
+    {
+        // For teardownLocked(), if this fails halfway.
+        std::lock_guard<std::mutex> txLock(mTxLock);
+        mSleep.reset();
+    }
+    // It may still be running from a client that died.
+    if (!sendPowerOffPulse(mUartFd)) ALOGW("Power off pulse failed: %s", strerror(errno));
+    usleep(100000);
     if (!setUartConfig(mUartFd, B115200, false)) {
         ALOGE("setUartConfig(115200) failed: %s", strerror(errno));
         return false;
@@ -454,7 +474,9 @@ void TucanaBluetoothHci::teardownLocked() {
     }
     if (mUartFd >= 0) {
         std::lock_guard<std::mutex> txLock(mTxLock);
-        if (mSleep.clockOn()) (void)ioctl(mUartFd, kTiocPmPut, 0);
+        if (!mSleep.clockOn()) setClock(true);
+        (void)sendPowerOffPulse(mUartFd);
+        setClock(false);
         ::close(mUartFd);
         mUartFd = -1;
     }
